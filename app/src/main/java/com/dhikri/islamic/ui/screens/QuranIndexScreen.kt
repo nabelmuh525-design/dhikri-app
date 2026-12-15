@@ -31,7 +31,7 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 @Composable
 fun QuranIndexScreen(
     viewModel: DhikriViewModel,
-    onOpenPage: (Int) -> Unit,
+    onOpenPage: (Int, Int, Int) -> Unit,
     onOpenSearch: () -> Unit,
     onBack: (() -> Unit)? = null
 ) {
@@ -72,7 +72,7 @@ fun QuranIndexScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .clickable { onOpenPage(lr.pageNumber) },
+                        .clickable { onOpenPage(lr.pageNumber, lr.surahId, lr.ayahNumber) },
                     shape = RoundedCornerShape(16.dp),
                     color = EmeraldDark,
                     border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.75f))
@@ -109,7 +109,7 @@ fun QuranIndexScreen(
                 ) {
                     items(surahs, key = { it.id }) { surah ->
                         Card(
-                            modifier = Modifier.fillMaxWidth().clickable { onOpenPage(surah.startPage) },
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenPage(surah.startPage, surah.id, 1) },
                             shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(0.7.dp, SoftGold.copy(alpha = 0.35f))
                         ) {
@@ -147,7 +147,7 @@ fun QuranIndexScreen(
                 ) {
                     items(juzs, key = { it.juzNumber }) { juz ->
                         Card(
-                            modifier = Modifier.fillMaxWidth().clickable { onOpenPage(juz.startPage) },
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenPage(juz.startPage, juz.startSurahId, juz.startAyahNumber) },
                             shape = RoundedCornerShape(16.dp)
                         ) {
                             Row(
@@ -168,7 +168,7 @@ fun QuranIndexScreen(
                 ) {
                     items(hizbs, key = { "${it.hizbNumber}_${it.quarterInHizb}" }) { q ->
                         Card(
-                            modifier = Modifier.fillMaxWidth().clickable { onOpenPage(q.startPage) },
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenPage(q.startPage, q.startSurahId, q.startAyahNumber) },
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Row(
@@ -190,7 +190,7 @@ fun QuranIndexScreen(
                     items(sajdahs, key = { it.id }) { ayah ->
                         val sName = surahs.firstOrNull { it.id == ayah.surahId }?.nameArabic ?: ""
                         Card(
-                            modifier = Modifier.fillMaxWidth().clickable { onOpenPage(ayah.pageNumber) },
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenPage(ayah.pageNumber, ayah.surahId, ayah.ayahNumber) },
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Row(
@@ -226,7 +226,7 @@ fun QuranIndexScreen(
                     if (p != null && p in 1..604) {
                         showJumpDialog = false
                         jumpInput = ""
-                        onOpenPage(p)
+                        onOpenPage(p, 0, 0)
                     }
                 }) { Text("انتقال") }
             },

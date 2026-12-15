@@ -60,7 +60,7 @@ sealed class BottomTab(val route: String, val label: String, val icon: ImageVect
 }
 
 object Routes {
-    const val MUSHAF_PAGE = "mushaf/{page}"
+    const val MUSHAF_PAGE = "mushaf/{page}?surahId={surahId}&ayahNumber={ayahNumber}"
     const val QURAN_SEARCH = "quran_search"
     const val ADHKAR_DETAIL = "adhkar_detail/{categoryId}/{mode}"
     const val MORE = "more"
@@ -77,7 +77,8 @@ object Routes {
     const val HIJRI = "hijri"
     const val PODCASTS = "podcasts"
 
-    fun mushafPage(page: Int) = "mushaf/${page.coerceIn(1, 604)}"
+    fun mushafPage(page: Int, surahId: Int = 0, ayahNumber: Int = 0) =
+        "mushaf/${page.coerceIn(1, 604)}?surahId=$surahId&ayahNumber=$ayahNumber"
     fun adhkarDetail(categoryId: Int, mode: String = "all") = "adhkar_detail/$categoryId/$mode"
 }
 
@@ -179,18 +180,28 @@ fun DhikriAppShell(viewModel: DhikriViewModel) {
                 composable(BottomTab.Quran.route) {
                     QuranIndexScreen(
                         viewModel = viewModel,
-                        onOpenPage = { page -> navController.navigate(Routes.mushafPage(page)) },
+                        onOpenPage = { page, surahId, ayahNumber ->
+                            navController.navigate(Routes.mushafPage(page, surahId, ayahNumber))
+                        },
                         onOpenSearch = { navController.navigate(Routes.QURAN_SEARCH) },
                         onBack = { navigateToTab(BottomTab.Home) }
                     )
                 }
                 composable(
                     route = Routes.MUSHAF_PAGE,
-                    arguments = listOf(navArgument("page") { type = NavType.IntType })
+                    arguments = listOf(
+                        navArgument("page") { type = NavType.IntType },
+                        navArgument("surahId") { type = NavType.IntType; defaultValue = 0 },
+                        navArgument("ayahNumber") { type = NavType.IntType; defaultValue = 0 }
+                    )
                 ) { entry ->
                     val page = entry.arguments?.getInt("page") ?: 1
+                    val surahId = entry.arguments?.getInt("surahId") ?: 0
+                    val ayahNumber = entry.arguments?.getInt("ayahNumber") ?: 0
                     MushafReaderScreen(
                         initialPage = page,
+                        initialSurahId = surahId,
+                        initialAyahNumber = ayahNumber,
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() },
                         onOpenDownloads = { navController.navigate(Routes.DOWNLOADS) }
@@ -200,7 +211,9 @@ fun DhikriAppShell(viewModel: DhikriViewModel) {
                     QuranSearchScreen(
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() },
-                        onOpenPage = { page -> navController.navigate(Routes.mushafPage(page)) }
+                        onOpenPage = { page, surahId, ayahNumber ->
+                            navController.navigate(Routes.mushafPage(page, surahId, ayahNumber))
+                        }
                     )
                 }
                 composable(BottomTab.Adhkar.route) {

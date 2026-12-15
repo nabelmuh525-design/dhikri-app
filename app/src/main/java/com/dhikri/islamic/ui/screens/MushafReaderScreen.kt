@@ -53,11 +53,17 @@ import java.util.Locale
 @Composable
 fun MushafReaderScreen(
     initialPage: Int,
+    initialSurahId: Int = 0,
+    initialAyahNumber: Int = 0,
     viewModel: DhikriViewModel,
     onBack: () -> Unit,
     onOpenDownloads: () -> Unit
 ) {
     var currentPage by remember { mutableIntStateOf(initialPage.coerceIn(1, 604)) }
+    var pendingSurahId by remember { mutableIntStateOf(initialSurahId) }
+    var pendingAyahNumber by remember { mutableIntStateOf(initialAyahNumber) }
+    var selectedSurahOverride by remember { mutableIntStateOf(initialSurahId) }
+    var hasScrolledToTarget by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val cachedInitial = remember(currentPage) { viewModel.getCachedPageAyahs(currentPage) }
     val ayahs by viewModel.observePageAyahs(currentPage).collectAsState(initial = cachedInitial)
@@ -199,13 +205,45 @@ fun MushafReaderScreen(
     }
 
     LaunchedEffect(currentPage) {
-        listState.scrollToItem(0)
+        if (pendingSurahId <= 0) {
+            listState.scrollToItem(0)
+        }
         viewModel.prefetchAdjacentPages(currentPage)
     }
 
-    LaunchedEffect(currentPage, ayahs) {
-        ayahs.firstOrNull()?.let { first ->
-            viewModel.saveLastRead(first.surahId, first.ayahNumber, currentPage)
+    LaunchedEffect(currentPage, ayahs, pendingSurahId, pendingAyahNumber) {
+        if (pendingSurahId > 0 && ayahs.isNotEmpty() && !hasScrolledToTarget) {
+            val targetIdx = ayahs.indexOfFirst { ayah ->
+                ayah.surahId == pendingSurahId && (pendingAyahNumber <= 0 || ayah.ayahNumber == pendingAyahNumber)
+            }.takeIf { it >= 0 } ?: ayahs.indexOfFirst { it.surahId == pendingSurahId }
+            if (targetIdx >= 0) {
+                listState.scrollToItem(targetIdx)
+            }
+            hasScrolledToTarget = true
+            pendingSurahId = 0
+            pendingAyahNumber = 0
+        }
+    }
+
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }
+            .collect { scrolling ->
+                if (scrolling && hasScrolledToTarget) {
+                    selectedSurahOverride = 0
+                }
+            }
+    }
+
+    LaunchedEffect(currentPage, ayahs, pendingSurahId, selectedSurahOverride) {
+        if (pendingSurahId <= 0) {
+            val targetToSave = if (selectedSurahOverride > 0) {
+                ayahs.firstOrNull { it.surahId == selectedSurahOverride } ?: ayahs.firstOrNull()
+            } else {
+                ayahs.firstOrNull()
+            }
+            targetToSave?.let { first ->
+                viewModel.saveLastRead(first.surahId, first.ayahNumber, currentPage)
+            }
         }
     }
 
@@ -229,8 +267,15 @@ fun MushafReaderScreen(
         }
     }
 
-    val firstAyah = ayahs.firstOrNull()
-    val headerSurah = surahs.firstOrNull { it.id == (firstAyah?.surahId ?: 1) }
+    val visibleAyah by remember(ayahs) {
+        derivedStateOf {
+            if (ayahs.isEmpty()) null
+            else ayahs.getOrNull(listState.firstVisibleItemIndex.coerceIn(0, ayahs.lastIndex))
+        }
+    }
+    val activeAyah = visibleAyah ?: ayahs.firstOrNull()
+    val displaySurahId = if (selectedSurahOverride > 0) selectedSurahOverride else (activeAyah?.surahId ?: 1)
+    val headerSurah = surahs.firstOrNull { it.id == displaySurahId }
 
     Scaffold(
         containerColor = palette.background,
@@ -238,7 +283,7 @@ fun MushafReaderScreen(
             if (!isFullScreen) {
                 DhikriCompactTopBar(
                     title = headerSurah?.let { "سورة ${it.nameArabic}" } ?: "المصحف الشريف",
-                    subtitle = "صفحة $currentPage / 604 • الجزء ${firstAyah?.juzNumber ?: 1} • الحزب ${firstAyah?.hizbNumber ?: 1}",
+                    subtitle = "صفحة $currentPage / 604 • الجزء ${activeAyah?.juzNumber ?: 1} • الحزب ${activeAyah?.hizbNumber ?: 1}",
                     onBack = onBack,
                     actions = {
                         IconButton(onClick = { viewModel.setMushafFontSize(settings.mushafFontSizeSp - 2f) }) {
@@ -269,14 +314,30 @@ fun MushafReaderScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedButton(
-                            onClick = { if (currentPage > 1) currentPage-- },
+                            onClick = {
+                                if (currentPage > 1) {
+                                    pendingSurahId = 0
+                                    pendingAyahNumber = 0
+                                    selectedSurahOverride = 0
+                                    hasScrolledToTarget = false
+                                    currentPage--
+                                }
+                            },
                             enabled = currentPage > 1
                         ) { Text("الصفحة السابقة") }
 
                         Text("$currentPage / 604", fontWeight = FontWeight.Bold, color = palette.textColor)
 
                         Button(
-                            onClick = { if (currentPage < 604) currentPage++ },
+                            onClick = {
+                                if (currentPage < 604) {
+                                    pendingSurahId = 0
+                                    pendingAyahNumber = 0
+                                    selectedSurahOverride = 0
+                                    hasScrolledToTarget = false
+                                    currentPage++
+                                }
+                            },
                             enabled = currentPage < 604
                         ) { Text("الصفحة التالية") }
                     }

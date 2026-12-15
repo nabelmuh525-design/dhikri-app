@@ -21,7 +21,7 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 fun QuranSearchScreen(
     viewModel: DhikriViewModel,
     onBack: () -> Unit,
-    onOpenPage: (Int) -> Unit
+    onOpenPage: (Int, Int, Int) -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var searchInTafsir by remember { mutableStateOf(false) }
@@ -71,7 +71,7 @@ fun QuranSearchScreen(
                     items(ayahResults, key = { it.id }) { ayah ->
                         val sName = surahs.firstOrNull { it.id == ayah.surahId }?.nameArabic ?: "${ayah.surahId}"
                         Card(
-                            modifier = Modifier.fillMaxWidth().clickable { onOpenPage(ayah.pageNumber) },
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenPage(ayah.pageNumber, ayah.surahId, ayah.ayahNumber) },
                             shape = RoundedCornerShape(14.dp)
                         ) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
