@@ -32,6 +32,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.dhikri.islamic.data.local.entity.AyahEntity
 import com.dhikri.islamic.data.local.entity.TafsirEntryEntity
 import com.dhikri.islamic.ui.components.DhikriCompactTopBar
@@ -75,7 +77,12 @@ fun MushafReaderScreen(
     var selectedTafsirEntries by remember { mutableStateOf<List<TafsirEntryEntity>>(emptyList()) }
     var showThemePicker by remember { mutableStateOf(false) }
     var isFullScreen by remember { mutableStateOf(false) }
+    var showAyahPlayer by remember { mutableStateOf(false) }
     var isPlayingAyahAudio by remember { mutableStateOf(false) }
+    var isPausedAyahAudio by remember { mutableStateOf(false) }
+    var repeatMode by remember { mutableIntStateOf(0) } // 0=إيقاف, 1=مرة, 2=3 مرات, 3=مستمر
+    var remainingRepeats by remember { mutableIntStateOf(0) }
+    var pendingPlayerEdge by remember { mutableIntStateOf(0) } // 1=first on next page, -1=last on prev page
     var audioStatusText by remember { mutableStateOf<String?>(null) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
@@ -114,17 +121,26 @@ fun MushafReaderScreen(
         tts = created
     }
 
-    fun stopAllAudio() {
+    fun stopAllAudio(clearStatus: Boolean = true) {
         runCatching { mediaPlayer?.stop(); mediaPlayer?.release() }
         mediaPlayer = null
         isPlayingAyahAudio = false
-        audioStatusText = null
+        isPausedAyahAudio = false
+        remainingRepeats = 0
+        if (clearStatus) audioStatusText = null
         runCatching { tts?.stop() }
+    }
+
+    fun repeatCountForMode(mode: Int): Int = when (mode) {
+        1 -> 1
+        2 -> 2
+        else -> 0
     }
 
     // Fast cached single-ayah pronunciation (64kbps -> ~35KB, downloads in ~0.3s and plays from local cache!)
     fun playAyahPronunciation(surahId: Int, ayahNumber: Int, globalAyahId: Int) {
         stopAllAudio()
+        remainingRepeats = repeatCountForMode(repeatMode)
         val s3 = "%03d".format(surahId)
         val a3 = "%03d".format(ayahNumber)
         audioStatusText = "جاري تجهيز النطق المجوّد..."
@@ -188,18 +204,88 @@ fun MushafReaderScreen(
                     )
                     setDataSource(localFile.absolutePath)
                     prepare()
-                    setOnCompletionListener {
-                        isPlayingAyahAudio = false
-                        audioStatusText = null
+                    setOnCompletionListener { player ->
+                        if (repeatMode == 3) {
+                            runCatching {
+                                player.seekTo(0)
+                                player.start()
+                            }.onFailure {
+                                isPlayingAyahAudio = false
+                                isPausedAyahAudio = false
+                                audioStatusText = null
+                            }
+                        } else if (remainingRepeats > 0) {
+                            remainingRepeats--
+                            runCatching {
+                                player.seekTo(0)
+                                player.start()
+                            }.onFailure {
+                                isPlayingAyahAudio = false
+                                isPausedAyahAudio = false
+                                audioStatusText = null
+                            }
+                        } else {
+                            isPlayingAyahAudio = false
+                            isPausedAyahAudio = false
+                            audioStatusText = "انتهت تلاوة الآية"
+                        }
                     }
                     start()
                 }
                 mediaPlayer = mp
                 isPlayingAyahAudio = true
+                isPausedAyahAudio = false
                 audioStatusText = "يُقرأ الآن بصوت الشيخ الحصري"
             }.onFailure {
                 isPlayingAyahAudio = false
+                isPausedAyahAudio = false
                 audioStatusText = "تعذّر تشغيل الصوت"
+            }
+        }
+    }
+
+    fun togglePlayPause(ayah: AyahEntity) {
+        val mp = mediaPlayer
+        if (isPlayingAyahAudio && mp != null) {
+            runCatching { mp.pause() }
+            isPlayingAyahAudio = false
+            isPausedAyahAudio = true
+            audioStatusText = "متوقف مؤقتًا"
+        } else if (isPausedAyahAudio && mp != null) {
+            runCatching { mp.start() }
+            isPlayingAyahAudio = true
+            isPausedAyahAudio = false
+            audioStatusText = "يُقرأ الآن بصوت الشيخ الحصري"
+        } else {
+            playAyahPronunciation(ayah.surahId, ayah.ayahNumber, ayah.id)
+        }
+    }
+
+    fun movePlayerAyah(step: Int) {
+        val current = selectedAyah ?: return
+        val idx = ayahs.indexOfFirst { it.id == current.id }
+        if (idx >= 0) {
+            val targetIdx = idx + step
+            if (targetIdx in ayahs.indices) {
+                val nextAyah = ayahs[targetIdx]
+                selectedAyah = nextAyah
+                playAyahPronunciation(nextAyah.surahId, nextAyah.ayahNumber, nextAyah.id)
+            } else if (step > 0 && currentPage < 604) {
+                stopAllAudio()
+                pendingPlayerEdge = 1
+                pendingSurahId = 0
+                pendingAyahNumber = 0
+                selectedSurahOverride = 0
+                hasScrolledToTarget = false
+                currentPage++
+            } else if (step < 0 && currentPage > 1) {
+                stopAllAudio()
+                pendingPlayerEdge = -1
+                pendingSurahId = 0
+                pendingAyahNumber = 0
+                selectedSurahOverride = 0
+                hasScrolledToTarget = false
+                currentPage--
             }
         }
     }
@@ -209,6 +295,15 @@ fun MushafReaderScreen(
             listState.scrollToItem(0)
         }
         viewModel.prefetchAdjacentPages(currentPage)
+    }
+
+    LaunchedEffect(currentPage, ayahs, pendingPlayerEdge) {
+        if (pendingPlayerEdge != 0 && ayahs.isNotEmpty() && showAyahPlayer) {
+            val edgeAyah = if (pendingPlayerEdge > 0) ayahs.first() else ayahs.last()
+            pendingPlayerEdge = 0
+            selectedAyah = edgeAyah
+            playAyahPronunciation(edgeAyah.surahId, edgeAyah.ayahNumber, edgeAyah.id)
+        }
     }
 
     LaunchedEffect(currentPage, ayahs, pendingSurahId, pendingAyahNumber) {
@@ -256,8 +351,12 @@ fun MushafReaderScreen(
         }
     }
 
-    BackHandler(enabled = selectedAyah != null || showThemePicker || isFullScreen) {
+    BackHandler(enabled = showAyahPlayer || selectedAyah != null || showThemePicker || isFullScreen) {
         when {
+            showAyahPlayer -> {
+                stopAllAudio()
+                showAyahPlayer = false
+            }
             showThemePicker -> showThemePicker = false
             selectedAyah != null -> {
                 stopAllAudio()
@@ -501,19 +600,19 @@ fun MushafReaderScreen(
                 Text("سورة $surahName — آية ${ayah.ayahNumber}", style = MaterialTheme.typography.titleLarge, color = SoftGold)
                 Text(ayah.textHafsV20, fontFamily = HafsFontFamily, fontSize = 22.sp, lineHeight = 38.sp)
 
-                // Fast Play Pronunciation Button
+                // Open Dedicated Ayah Player Button
                 Button(
                     onClick = {
-                        if (isPlayingAyahAudio) stopAllAudio()
-                        else playAyahPronunciation(ayah.surahId, ayah.ayahNumber, ayah.id)
+                        showAyahPlayer = true
+                        playAyahPronunciation(ayah.surahId, ayah.ayahNumber, ayah.id)
                     },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark, contentColor = SoftGold)
                 ) {
-                    Icon(if (isPlayingAyahAudio) Icons.Default.StopCircle else Icons.Default.VolumeUp, contentDescription = null)
+                    Icon(Icons.Default.PlayCircleFilled, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text(if (isPlayingAyahAudio) "إيقاف النطق" else "اسمع النطق المجوّد للآية", fontWeight = FontWeight.Bold)
+                    Text("فتح مشغل الآية والاستماع", fontWeight = FontWeight.Bold)
                 }
 
                 audioStatusText?.let { msg ->
@@ -586,6 +685,276 @@ fun MushafReaderScreen(
                                     }
                                 }
                                 Text(entry.textContent, lineHeight = 24.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showAyahPlayer && selectedAyah != null) {
+        val playerAyah = selectedAyah!!
+        val playerSurah = surahs.firstOrNull { it.id == playerAyah.surahId }
+        val playerSurahName = playerSurah?.nameArabic ?: ""
+        val totalAyahsInSurah = playerSurah?.ayahCount ?: 0
+        val idxInPage = ayahs.indexOfFirst { it.id == playerAyah.id }
+        val canGoPrev = idxInPage > 0 || currentPage > 1
+        val canGoNext = (idxInPage >= 0 && idxInPage < ayahs.lastIndex) || currentPage < 604
+        val repeatLabel = when (repeatMode) {
+            1 -> "مرة"
+            2 -> "3 مرات"
+            3 -> "مستمر ∞"
+            else -> "إيقاف"
+        }
+
+        Dialog(
+            onDismissRequest = {
+                stopAllAudio()
+                showAyahPlayer = false
+            },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = EmeraldDark
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .statusBarsPadding()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    // Top Bar
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "مشغل الآية — سورة $playerSurahName",
+                                color = SoftGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp
+                            )
+                            Text(
+                                text = "الشيخ محمود خليل الحصري",
+                                color = Color.White.copy(alpha = 0.72f),
+                                fontSize = 13.sp
+                            )
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = SoftGold.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.55f))
+                        ) {
+                            Text(
+                                text = if (totalAyahsInSurah > 0) "آية ${playerAyah.ayahNumber} / $totalAyahsInSurah" else "آية ${playerAyah.ayahNumber}",
+                                color = SoftGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        IconButton(
+                            onClick = {
+                                stopAllAudio()
+                                showAyahPlayer = false
+                            }
+                        ) {
+                            Icon(Icons.Default.Close, contentDescription = "إغلاق المشغل", tint = Color.White)
+                        }
+                    }
+
+                    // Center Ayah Card
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .padding(vertical = 18.dp),
+                        shape = RoundedCornerShape(22.dp),
+                        color = Color(0xFF122B4F),
+                        border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.4f))
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                                .padding(horizontal = 20.dp, vertical = 24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "﴿ الآية ${playerAyah.ayahNumber} ﴾",
+                                color = SoftGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 15.sp
+                            )
+                            Spacer(Modifier.height(14.dp))
+                            Text(
+                                text = playerAyah.textHafsV20,
+                                fontFamily = HafsFontFamily,
+                                fontSize = 25.sp,
+                                lineHeight = 44.sp,
+                                color = Color.White,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
+
+                    // Status + Controls
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color.White.copy(alpha = 0.05f),
+                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(9.dp)
+                                            .clip(CircleShape)
+                                            .background(if (isPlayingAyahAudio) Color(0xFF34D399) else SoftGold)
+                                    )
+                                    Text(
+                                        text = audioStatusText ?: "جاهز للتشغيل",
+                                        color = Color.White,
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                                Text(
+                                    text = "التكرار: $repeatLabel",
+                                    color = SoftGold,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(24.dp),
+                            color = Color(0xFF122B4F),
+                            border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.45f))
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(18.dp),
+                                verticalArrangement = Arrangement.spacedBy(16.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceEvenly,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        FilledTonalIconButton(
+                                            onClick = { movePlayerAyah(-1) },
+                                            enabled = canGoPrev,
+                                            modifier = Modifier.size(54.dp),
+                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = Color(0xFF193764),
+                                                contentColor = Color.White
+                                            )
+                                        ) {
+                                            Icon(Icons.Default.SkipPrevious, contentDescription = "الآية السابقة", modifier = Modifier.size(28.dp))
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        Text("السابقة", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                                    }
+
+                                    FilledIconButton(
+                                        onClick = { togglePlayPause(playerAyah) },
+                                        modifier = Modifier.size(72.dp),
+                                        colors = IconButtonDefaults.filledIconButtonColors(
+                                            containerColor = SoftGold,
+                                            contentColor = EmeraldDark
+                                        )
+                                    ) {
+                                        Icon(
+                                            imageVector = if (isPlayingAyahAudio) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                            contentDescription = if (isPlayingAyahAudio) "إيقاف مؤقت" else "تشغيل",
+                                            modifier = Modifier.size(36.dp)
+                                        )
+                                    }
+
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        FilledTonalIconButton(
+                                            onClick = { movePlayerAyah(1) },
+                                            enabled = canGoNext,
+                                            modifier = Modifier.size(54.dp),
+                                            colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                                containerColor = Color(0xFF193764),
+                                                contentColor = Color.White
+                                            )
+                                        ) {
+                                            Icon(Icons.Default.SkipNext, contentDescription = "الآية التالية", modifier = Modifier.size(28.dp))
+                                        }
+                                        Spacer(Modifier.height(4.dp))
+                                        Text("التالية", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            repeatMode = (repeatMode + 1) % 4
+                                            remainingRepeats = repeatCountForMode(repeatMode)
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = if (repeatMode != 0) SoftGold.copy(alpha = 0.2f) else Color(0xFF193764),
+                                            contentColor = if (repeatMode != 0) SoftGold else Color.White
+                                        ),
+                                        border = BorderStroke(1.dp, if (repeatMode != 0) SoftGold else SoftGold.copy(alpha = 0.35f))
+                                    ) {
+                                        Icon(Icons.Default.Repeat, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("تكرار: $repeatLabel", fontWeight = FontWeight.Bold, fontSize = 12.sp, maxLines = 1)
+                                    }
+
+                                    OutlinedButton(
+                                        onClick = {
+                                            stopAllAudio(clearStatus = false)
+                                            audioStatusText = "تم الإيقاف"
+                                        },
+                                        modifier = Modifier.weight(1f),
+                                        shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = Color(0xFF3B1D2A),
+                                            contentColor = Color(0xFFFCA5A5)
+                                        ),
+                                        border = BorderStroke(1.dp, Color(0xFFEF4444).copy(alpha = 0.45f))
+                                    ) {
+                                        Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("إيقاف", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    }
+                                }
                             }
                         }
                     }
