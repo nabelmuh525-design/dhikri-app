@@ -50,6 +50,7 @@ data class PodcastPlaybackState(
     val durationMs: Int = 0,
     val playbackSpeed: Float = 1.0f,
     val autoPlayNext: Boolean = true,
+    val repeatCurrent: Boolean = false,
     val errorMessage: String? = null
 )
 
@@ -144,6 +145,10 @@ class PodcastPlaybackService : Service() {
                 playQueueAtIndex(idx)
             }
             ACTION_SKIP_NEXT -> playAdjacentInQueue(+1)
+            ACTION_SKIP_PREV -> playAdjacentInQueue(-1)
+            ACTION_TOGGLE_REPEAT -> {
+                _state.value = _state.value.copy(repeatCurrent = !_state.value.repeatCurrent)
+            }
             ACTION_SET_AUTO_PLAY -> {
                 val enabled = intent.getBooleanExtra(EXTRA_AUTO_PLAY, true)
                 saveAutoPlayNext(this, enabled)
@@ -240,10 +245,20 @@ class PodcastPlaybackService : Service() {
                 mainHandler.removeCallbacks(progressRunnable)
                 mainHandler.post(progressRunnable)
             }
-            setOnCompletionListener {
+            setOnCompletionListener { player ->
                 val st = _state.value
                 PodcastStorage.savePosition(this@PodcastPlaybackService, st.episodeId, st.durationMs, st.durationMs)
-                if (st.autoPlayNext && activeQueueIndex + 1 < activeQueue.size) {
+                if (st.repeatCurrent) {
+                    runCatching {
+                        player.seekTo(0)
+                        player.start()
+                        _state.value = st.copy(isPlaying = true, currentPositionMs = 0)
+                        updateMediaSessionPlaybackState()
+                        updateForegroundNotification()
+                    }.onFailure {
+                        _state.value = st.copy(isPlaying = false, currentPositionMs = st.durationMs)
+                    }
+                } else if (st.autoPlayNext && activeQueueIndex + 1 < activeQueue.size) {
                     playQueueAtIndex(activeQueueIndex + 1)
                 } else {
                     _state.value = st.copy(isPlaying = false, currentPositionMs = st.durationMs)
@@ -556,6 +571,8 @@ class PodcastPlaybackService : Service() {
         const val ACTION_STOP = "com.dhikri.islamic.podcast.STOP"
         const val ACTION_PLAY_QUEUE_INDEX = "com.dhikri.islamic.podcast.PLAY_QUEUE_INDEX"
         const val ACTION_SKIP_NEXT = "com.dhikri.islamic.podcast.SKIP_NEXT"
+        const val ACTION_SKIP_PREV = "com.dhikri.islamic.podcast.SKIP_PREV"
+        const val ACTION_TOGGLE_REPEAT = "com.dhikri.islamic.podcast.TOGGLE_REPEAT"
         const val ACTION_SET_AUTO_PLAY = "com.dhikri.islamic.podcast.SET_AUTO_PLAY"
 
         private const val EXTRA_QUEUE_INDEX = "queue_index"
