@@ -491,15 +491,87 @@ fun MushafReaderScreen(
             }
         }
     ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            LazyColumn(
-                state = listState,
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (!isFullScreen) {
+                Surface(
+                    color = palette.surface.copy(alpha = 0.92f),
+                    border = BorderStroke(0.6.dp, palette.accentColor.copy(alpha = 0.25f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 7.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Text("لون الصفحة:", fontSize = 11.sp, color = palette.textColor.copy(alpha = 0.72f))
+                            ReadingThemes.forEach { theme ->
+                                val isSel = theme.key == palette.key
+                                Box(
+                                    modifier = Modifier
+                                        .size(if (isSel) 24.dp else 20.dp)
+                                        .clip(CircleShape)
+                                        .background(theme.background)
+                                        .clickable { viewModel.setReadingTheme(theme.key) }
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.fillMaxSize(),
+                                        shape = CircleShape,
+                                        color = theme.background,
+                                        border = BorderStroke(
+                                            if (isSel) 2.2.dp else 1.dp,
+                                            if (isSel) SoftGold else theme.dividerColor
+                                        )
+                                    ) {}
+                                }
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Surface(
+                                modifier = Modifier.clickable { viewModel.setMushafFontSize(settings.mushafFontSizeSp - 2f) },
+                                shape = RoundedCornerShape(8.dp),
+                                color = palette.accentColor.copy(alpha = 0.14f),
+                                border = BorderStroke(0.8.dp, palette.accentColor.copy(alpha = 0.45f))
+                            ) {
+                                Text("أ-", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.accentColor, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
+                            }
+                            Surface(
+                                modifier = Modifier.clickable { viewModel.setMushafFontSize(settings.mushafFontSizeSp + 2f) },
+                                shape = RoundedCornerShape(8.dp),
+                                color = palette.accentColor.copy(alpha = 0.14f),
+                                border = BorderStroke(0.8.dp, palette.accentColor.copy(alpha = 0.45f))
+                            ) {
+                                Text("أ+", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.accentColor, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = 18.dp),
-                contentPadding = PaddingValues(vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .padding(horizontal = if (isFullScreen) 8.dp else 12.dp, vertical = if (isFullScreen) 8.dp else 10.dp)
             ) {
+                Surface(
+                    modifier = Modifier.fillMaxSize(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = palette.background,
+                    border = BorderStroke(1.5.dp, SoftGold.copy(alpha = 0.65f))
+                ) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 16.dp),
+                        contentPadding = PaddingValues(vertical = 16.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                 items(ayahs, key = { it.id }) { ayah ->
                     val surah = surahs.firstOrNull { it.id == ayah.surahId }
                     if (ayah.ayahNumber == 1 && surah != null) {
@@ -567,24 +639,27 @@ fun MushafReaderScreen(
                 }
             }
 
-            if (isFullScreen) {
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .statusBarsPadding()
-                        .padding(10.dp)
-                        .clickable { isFullScreen = false },
-                    shape = RoundedCornerShape(14.dp),
-                    color = EmeraldDark.copy(alpha = 0.82f),
-                    border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.7f))
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    }
+
+                if (isFullScreen) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .statusBarsPadding()
+                            .padding(10.dp)
+                            .clickable { isFullScreen = false },
+                        shape = RoundedCornerShape(14.dp),
+                        color = EmeraldDark.copy(alpha = 0.82f),
+                        border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.7f))
                     ) {
-                        Icon(Icons.Default.FullscreenExit, contentDescription = "إظهار الأشرطة", tint = SoftGold, modifier = Modifier.size(16.dp))
-                        Text("إظهار الأشرطة", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.FullscreenExit, contentDescription = "إظهار الأشرطة", tint = SoftGold, modifier = Modifier.size(16.dp))
+                            Text("إظهار الأشرطة", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
                     }
                 }
             }

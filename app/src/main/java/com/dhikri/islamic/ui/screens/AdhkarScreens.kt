@@ -19,6 +19,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +38,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dhikri.islamic.ui.components.DhikriCompactTopBar
@@ -46,6 +48,7 @@ import com.dhikri.islamic.ui.theme.SoftGold
 import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Calendar
 
 private data class DisplayDhikrCard(
     val uniqueKey: String,
@@ -57,6 +60,72 @@ private data class DisplayDhikrCard(
     val isFavorite: Int
 )
 
+private data class AdhkarGroupFilter(
+    val key: String,
+    val label: String
+)
+
+private val adhkarGroupFilters = listOf(
+    AdhkarGroupFilter("all", "الكل"),
+    AdhkarGroupFilter("sleep", "النوم والاستيقاظ"),
+    AdhkarGroupFilter("prayer", "الصلاة والمسجد"),
+    AdhkarGroupFilter("quranic_duas", "الأدعية القرآنية"),
+    AdhkarGroupFilter("home", "المنزل واللباس"),
+    AdhkarGroupFilter("food", "الطعام والصيام"),
+    AdhkarGroupFilter("travel", "السفر"),
+    AdhkarGroupFilter("ruqyah", "الرقية والكرب"),
+    AdhkarGroupFilter("hajj", "الحج والعمرة"),
+    AdhkarGroupFilter("daily", "آداب وحياة")
+)
+
+private val adhkarTitleFixes = mapOf(
+    2 to "دعاء لبس الثوب",
+    3 to "دعاء لبس الثوب الجديد",
+    4 to "الدعاء لمن لبس ثوباً جديداً",
+    15 to "أذكار الأذان",
+    24 to "الدعاء بعد التشهد الأخير قبل السلام",
+    46 to "الدعاء حينما يقع ما لا يرضاه أو غُلب على أمره",
+    47 to "تهنئة المولود له وجوابه",
+    84 to "ما يقال في المجلس",
+    85 to "كفارة المجلس",
+    99 to "الدعاء إذا تعثّر المركوب",
+    104 to "الدعاء إذا نزل منزلاً في سفر أو غيره",
+    107 to "فضل الصلاة على النبي صلى الله عليه وسلم",
+    110 to "الدعاء عند سماع صياح الديك ونهيق الحمار",
+    115 to "كيف يلبي المحرم في الحج أو العمرة",
+    129 to "الاستغفار والتوبة",
+    130 to "فضل التسبيح والتحميد والتهليل والتكبير"
+)
+
+private val adhkarPriorityOrder = listOf(28, 1, 25, 10, 11, 12, 13, 14, 15, 8, 9, 69, 70, 96, 95, 34, 35, 201, 202)
+
+private fun cleanCategoryTitle(id: Int, raw: String): String = adhkarTitleFixes[id] ?: raw.trim()
+
+private fun resolvedAdhkarGroup(id: Int, dbGroup: String): String = when (id) {
+    27 -> "morning"
+    1, 28, 29, 30, 31 -> "sleep"
+    8, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 32, 33, 42, 55, 56, 107 -> "prayer"
+    2, 3, 4, 5, 6, 7, 10, 11 -> "home"
+    68, 69, 70, 71, 72, 73, 74, 75, 76 -> "food"
+    95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105 -> "travel"
+    34, 35, 40, 45, 48, 50, 51, 124, 125, 126 -> "ruqyah"
+    115, 116, 117, 118, 119, 120, 121 -> "hajj"
+    201, 202 -> "quranic_duas"
+    else -> if (dbGroup in listOf("sleep", "prayer", "home", "food", "travel", "ruqyah", "hajj", "quranic_duas")) dbGroup else "daily"
+}
+
+private fun groupLabelArabic(groupKey: String): String = when (groupKey) {
+    "sleep" -> "النوم والاستيقاظ"
+    "prayer" -> "الصلاة والمسجد"
+    "quranic_duas" -> "الأدعية القرآنية"
+    "home" -> "المنزل واللباس"
+    "food" -> "الطعام والصيام"
+    "travel" -> "السفر"
+    "ruqyah" -> "الرقية والكرب"
+    "hajj" -> "الحج والعمرة"
+    else -> "آداب وحياة"
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AdhkarListScreen(
@@ -65,20 +134,46 @@ fun AdhkarListScreen(
     onBack: (() -> Unit)? = null
 ) {
     val categories by viewModel.adhkarCategories.collectAsState()
-    val settings by viewModel.settings.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
+    var activeGroup by remember { mutableStateOf("all") }
 
-    val otherCategories = remember(categories, searchQuery) {
-        val base = categories.filterNot { it.id == 27 }
-        if (searchQuery.isBlank()) base
-        else base.filter { it.titleArabic.contains(searchQuery.trim(), ignoreCase = true) }
+    val currentHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
+    val suggestionTitle = when {
+        currentHour in 4..11 -> "اقتراح الآن: أذكار الصباح"
+        currentHour >= 22 || currentHour < 4 -> "اقتراح الآن: أذكار النوم"
+        else -> "اقتراح الآن: أذكار المساء"
+    }
+    val suggestionSubtitle = when {
+        currentHour in 4..11 -> "ابدأ يومك بحفظ الله وطمأنينة القلب"
+        currentHour >= 22 || currentHour < 4 -> "نم على ذكر الله وسكينته"
+        else -> "الوقت مناسب لتحصين نفسك بذكر الله"
+    }
+
+    val filteredCategories = remember(categories, searchQuery, activeGroup) {
+        val q = searchQuery.trim()
+        categories
+            .filterNot { it.id == 27 }
+            .filter { cat ->
+                val grp = resolvedAdhkarGroup(cat.id, cat.groupKey)
+                val cleanTitle = cleanCategoryTitle(cat.id, cat.titleArabic)
+                val matchGroup = activeGroup == "all" || grp == activeGroup
+                val matchQuery = q.isBlank() ||
+                    cleanTitle.contains(q, ignoreCase = true) ||
+                    cat.titleArabic.contains(q, ignoreCase = true) ||
+                    groupLabelArabic(grp).contains(q, ignoreCase = true)
+                matchGroup && matchQuery
+            }
+            .sortedBy { cat ->
+                val prio = adhkarPriorityOrder.indexOf(cat.id)
+                if (prio >= 0) prio else 100 + cat.id
+            }
     }
 
     Scaffold(
         topBar = {
             DhikriCompactTopBar(
-                title = "الأذكار",
-                subtitle = "أذكار الصباح والمساء وحصن المسلم — دون إنترنت",
+                title = "الأذكار وحصن المسلم",
+                subtitle = "مرتّبة حسب أبواب حصن المسلم — دون إنترنت",
                 onBack = onBack
             )
         }
@@ -90,40 +185,99 @@ fun AdhkarListScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. أذكار الصباح
-            if (searchQuery.isBlank() || "أذكار الصباح".contains(searchQuery.trim())) {
+            // 1. Time-Smart Suggestion Banner
+            if (searchQuery.isBlank() && activeGroup == "all") {
                 item {
-                    PinnedAdhkarBanner(
-                        title = "أذكار الصباح",
-                        subtitle = "ابدأ يومك بحفظ الله وطمأنينة القلب",
-                        icon = Icons.Default.WbSunny,
-                        gradient = listOf(Color(0xFFE09F3E), Color(0xFFB56E18)),
-                        iconTint = Color(0xFFFFF7D6),
-                        onClick = { onOpenCategory(27, "morning") }
-                    )
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                when {
+                                    currentHour in 4..11 -> onOpenCategory(27, "morning")
+                                    currentHour >= 22 || currentHour < 4 -> onOpenCategory(28, "all")
+                                    else -> onOpenCategory(27, "evening")
+                                }
+                            },
+                        shape = RoundedCornerShape(18.dp),
+                        color = EmeraldDark,
+                        border = BorderStroke(1.2.dp, SoftGold)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(10.dp)
+                                    .clip(CircleShape)
+                                    .background(SoftGold)
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    text = suggestionTitle,
+                                    color = SoftGold,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp
+                                )
+                                Text(
+                                    text = suggestionSubtitle,
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = SoftGold
+                            ) {
+                                Text(
+                                    text = "ابدأ",
+                                    color = EmeraldDark,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 2. Compact Side-by-Side Morning & Evening Hero Cards
+                item {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        CompactPinnedBanner(
+                            modifier = Modifier.weight(1f),
+                            title = "أذكار الصباح",
+                            subtitle = "بداية يومك بحفظ الله",
+                            icon = Icons.Default.WbSunny,
+                            gradient = listOf(Color(0xFFE09F3E), Color(0xFFB56E18)),
+                            iconTint = Color(0xFFFFF7D6),
+                            onClick = { onOpenCategory(27, "morning") }
+                        )
+                        CompactPinnedBanner(
+                            modifier = Modifier.weight(1f),
+                            title = "أذكار المساء",
+                            subtitle = "طمأنينة وحصن للمساء",
+                            icon = Icons.Default.NightsStay,
+                            gradient = listOf(Color(0xFF1A3C6E), EmeraldDark),
+                            iconTint = SoftGold,
+                            onClick = { onOpenCategory(27, "evening") }
+                        )
+                    }
                 }
             }
 
-            // 2. أذكار المساء
-            if (searchQuery.isBlank() || "أذكار المساء".contains(searchQuery.trim())) {
-                item {
-                    PinnedAdhkarBanner(
-                        title = "أذكار المساء",
-                        subtitle = "حصّن مساءك بذكر الله قبل الغروب وبعده",
-                        icon = Icons.Default.NightsStay,
-                        gradient = listOf(Color(0xFF1A3C6E), EmeraldDark),
-                        iconTint = SoftGold,
-                        onClick = { onOpenCategory(27, "evening") }
-                    )
-                }
-            }
-
-            // 3. شريط البحث
+            // 3. Search Bar
             item {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("ابحث في باقي الأذكار والأدعية...") },
+                    placeholder = { Text("ابحث في أبواب حصن المسلم والأدعية...") },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     trailingIcon = {
                         if (searchQuery.isNotBlank()) {
@@ -138,56 +292,172 @@ fun AdhkarListScreen(
                 )
             }
 
+            // 4. Horizontal Quick Filter Chips
             item {
-                Text(
-                    text = "باقي الأذكار والأدعية (${otherCategories.size})",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-
-            items(otherCategories, key = { it.id }) { cat ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenCategory(cat.id, "all") },
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(0.7.dp, SoftGold.copy(alpha = 0.35f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .clip(CircleShape)
-                                .background(EmeraldPrimary.copy(alpha = 0.14f)),
-                            contentAlignment = Alignment.Center
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(adhkarGroupFilters, key = { it.key }) { filter ->
+                        val selected = activeGroup == filter.key
+                        Surface(
+                            modifier = Modifier.clickable { activeGroup = filter.key },
+                            shape = RoundedCornerShape(999.dp),
+                            color = if (selected) SoftGold else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, if (selected) SoftGold else SoftGold.copy(alpha = 0.4f))
                         ) {
-                            Icon(
-                                imageVector = categoryIconFor(cat.titleArabic),
-                                contentDescription = null,
-                                tint = SoftGold,
-                                modifier = Modifier.size(21.dp)
+                            Text(
+                                text = filter.label,
+                                color = if (selected) EmeraldDark else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
                             )
                         }
+                    }
+                }
+            }
+
+            // 5. Most-Used Daily 2x2 Quick Grid
+            if (searchQuery.isBlank() && activeGroup == "all") {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = cat.titleArabic,
+                            text = "الأكثر استخداماً يومياً",
                             style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.weight(1f)
+                            fontWeight = FontWeight.Bold,
+                            color = SoftGold
                         )
-                        Icon(
-                            imageVector = Icons.Default.ChevronLeft,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            QuickAdhkarTile(
+                                modifier = Modifier.weight(1f),
+                                title = "أذكار النوم",
+                                subtitle = "قبل النوم",
+                                icon = Icons.Default.Bedtime,
+                                onClick = { onOpenCategory(28, "all") }
+                            )
+                            QuickAdhkarTile(
+                                modifier = Modifier.weight(1f),
+                                title = "بعد الصلاة",
+                                subtitle = "عقب الفرائض",
+                                icon = Icons.Default.Mosque,
+                                onClick = { onOpenCategory(25, "all") }
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            QuickAdhkarTile(
+                                modifier = Modifier.weight(1f),
+                                title = "الاستيقاظ",
+                                subtitle = "بداية اليوم",
+                                icon = Icons.Default.WbTwilight,
+                                onClick = { onOpenCategory(1, "all") }
+                            )
+                            QuickAdhkarTile(
+                                modifier = Modifier.weight(1f),
+                                title = "الهمّ والحزن",
+                                subtitle = "تفريج الكرب",
+                                icon = Icons.Default.VolunteerActivism,
+                                onClick = { onOpenCategory(34, "all") }
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. Section Header
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (activeGroup == "all") "جميع أبواب حصن المسلم" else groupLabelArabic(activeGroup),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "${filteredCategories.size} باب",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = SoftGold
+                    )
+                }
+            }
+
+            // 7. Categorized Clean List
+            if (filteredCategories.isEmpty()) {
+                item {
+                    Text(
+                        text = "لا توجد أبواب مطابقة لبحثك.",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 24.dp),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            } else {
+                items(filteredCategories, key = { it.id }) { cat ->
+                    val cleanTitle = cleanCategoryTitle(cat.id, cat.titleArabic)
+                    val grpKey = resolvedAdhkarGroup(cat.id, cat.groupKey)
+                    val grpLabel = groupLabelArabic(grpKey)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenCategory(cat.id, "all") },
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.35f))
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .clip(CircleShape)
+                                    .background(EmeraldDark),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = categoryIconFor(cleanTitle, grpKey),
+                                    contentDescription = null,
+                                    tint = SoftGold,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(
+                                    text = cleanTitle,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.5.sp,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = grpLabel,
+                                    fontSize = 11.sp,
+                                    color = SoftGold.copy(alpha = 0.85f)
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.Default.ChevronLeft,
+                                contentDescription = null,
+                                tint = SoftGold
+                            )
+                        }
                     }
                 }
             }
@@ -196,7 +466,8 @@ fun AdhkarListScreen(
 }
 
 @Composable
-private fun PinnedAdhkarBanner(
+private fun CompactPinnedBanner(
+    modifier: Modifier = Modifier,
     title: String,
     subtitle: String,
     icon: ImageVector,
@@ -205,26 +476,24 @@ private fun PinnedAdhkarBanner(
     onClick: () -> Unit
 ) {
     Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(6.dp, RoundedCornerShape(20.dp))
+        modifier = modifier
+            .shadow(5.dp, RoundedCornerShape(18.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(18.dp),
         border = BorderStroke(1.2.dp, SoftGold.copy(alpha = 0.7f)),
         color = Color.Transparent
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(Brush.horizontalGradient(gradient))
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                .background(Brush.verticalGradient(gradient))
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(50.dp)
-                    .clip(CircleShape)
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
                     .background(Color.White.copy(alpha = 0.18f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -232,38 +501,92 @@ private fun PinnedAdhkarBanner(
                     imageVector = icon,
                     contentDescription = title,
                     tint = iconTint,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.size(23.dp)
                 )
             }
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = title,
                     color = Color.White,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontSize = 15.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
                 )
                 Text(
                     text = subtitle,
-                    color = Color.White.copy(alpha = 0.90f),
-                    fontSize = 12.5.sp
+                    color = Color.White.copy(alpha = 0.88f),
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Icon(
-                imageVector = Icons.Default.ChevronLeft,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(26.dp)
-            )
         }
     }
 }
 
-private fun categoryIconFor(title: String): ImageVector = when {
-    title.contains("النوم") || title.contains("الاستيقاظ") -> Icons.Default.Bedtime
-    title.contains("المسجد") || title.contains("الصلاة") || title.contains("الأذان") -> Icons.Default.Mosque
-    title.contains("السفر") || title.contains("الركوب") -> Icons.Default.FlightTakeoff
-    title.contains("الطعام") || title.contains("الأكل") -> Icons.Default.Restaurant
-    title.contains("المنزل") || title.contains("البيت") -> Icons.Default.Home
+@Composable
+private fun QuickAdhkarTile(
+    modifier: Modifier = Modifier,
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(15.dp),
+        color = EmeraldDark.copy(alpha = 0.85f),
+        border = BorderStroke(0.9.dp, SoftGold.copy(alpha = 0.4f))
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 11.dp, vertical = 11.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(SoftGold.copy(alpha = 0.2f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = title,
+                    tint = SoftGold,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Column(Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.5.sp,
+                    maxLines = 1
+                )
+                Text(
+                    text = subtitle,
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = 10.5.sp,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+private fun categoryIconFor(title: String, groupKey: String): ImageVector = when {
+    groupKey == "sleep" || title.contains("النوم") || title.contains("الاستيقاظ") -> Icons.Default.Bedtime
+    groupKey == "prayer" || title.contains("المسجد") || title.contains("الصلاة") || title.contains("الأذان") -> Icons.Default.Mosque
+    groupKey == "travel" || title.contains("السفر") || title.contains("الركوب") -> Icons.Default.FlightTakeoff
+    groupKey == "food" || title.contains("الطعام") || title.contains("الصائم") -> Icons.Default.Restaurant
+    groupKey == "home" || title.contains("المنزل") || title.contains("الثوب") -> Icons.Default.Home
+    groupKey == "hajj" -> Icons.Default.Explore
+    groupKey == "quranic_duas" -> Icons.Default.MenuBook
+    groupKey == "ruqyah" -> Icons.Default.Shield
     else -> Icons.Default.VolunteerActivism
 }
 

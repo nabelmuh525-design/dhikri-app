@@ -1,5 +1,6 @@
 package com.dhikri.islamic.data.update
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -95,8 +96,10 @@ object AppUpdater {
 
             val conn = (URL(apkUrl).openConnection() as HttpsURLConnection).apply {
                 connectTimeout = 15_000
-                readTimeout = 30_000
+                readTimeout = 25_000
                 instanceFollowRedirects = true
+                setRequestProperty("Accept-Encoding", "identity")
+                setRequestProperty("User-Agent", "DHIKRI-Android/${BuildConfig.VERSION_NAME}")
             }
             if (conn.responseCode != 200) {
                 conn.disconnect()
@@ -105,14 +108,16 @@ object AppUpdater {
             val finalUrl = conn.url.toString()
             require(isTrustedHttpsUrl(finalUrl)) { "تم حظر تحويل إلى رابط غير موثوق" }
 
-            val totalBytes = conn.contentLengthLong.coerceAtLeast(1L)
-            require(totalBytes <= MAX_APK_SIZE_BYTES) { "حجم ملف التحديث يتجاوز الحد الآمن" }
+            val rawContentLen = conn.contentLengthLong
+            val hasExactLength = rawContentLen > 0L
+            require(!hasExactLength || rawContentLen <= MAX_APK_SIZE_BYTES) { "حجم ملف التحديث يتجاوز الحد الآمن" }
 
             val digest = MessageDigest.getInstance("SHA-256")
+            var downloaded = 0L
+            var lastReportedPct = -1
             conn.inputStream.use { input ->
                 outFile.outputStream().use { output ->
-                    val buf = ByteArray(16_384)
-                    var downloaded = 0L
+                    val buf = ByteArray(65_536)
                     while (true) {
                         val read = input.read(buf)
                         if (read == -1) break
@@ -120,11 +125,23 @@ object AppUpdater {
                         require(downloaded <= MAX_APK_SIZE_BYTES) { "تجاوز الحد الآمن للتنزيل" }
                         output.write(buf, 0, read)
                         digest.update(buf, 0, read)
-                        onProgress(((downloaded * 100) / totalBytes).toInt().coerceIn(0, 100))
+                        if (hasExactLength) {
+                            val pct = ((downloaded * 100L) / rawContentLen).toInt().coerceIn(0, 99)
+                            if (pct != lastReportedPct) {
+                                lastReportedPct = pct
+                                onProgress(pct)
+                            }
+                        }
                     }
+                    output.flush()
+                    runCatching { output.fd.sync() }
                 }
             }
             conn.disconnect()
+            require(downloaded > 100_000L && (!hasExactLength || downloaded >= rawContentLen)) {
+                "اكتمل التحميل بشكل ناقص — حاول مرة أخرى"
+            }
+            onProgress(100)
 
             val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
 
@@ -212,7 +229,12 @@ object AppUpdater {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
         val installIntent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            clipData = ClipData.newRawUri("DHIKRI APK", uri)
+            addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
         }
         context.startActivity(installIntent)
     }

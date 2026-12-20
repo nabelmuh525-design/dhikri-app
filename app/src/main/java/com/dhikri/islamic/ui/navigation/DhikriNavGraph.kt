@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MenuBook
@@ -42,9 +43,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import android.widget.Toast
-import androidx.compose.material.icons.filled.PlayCircleOutline
-import com.dhikri.islamic.data.podcast.PodcastPlaybackService
 import com.dhikri.islamic.ui.components.WhatsNewDialog
 import com.dhikri.islamic.ui.components.WhatsNewTracker
 import com.dhikri.islamic.ui.screens.*
@@ -55,9 +53,9 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 sealed class BottomTab(val route: String, val label: String, val icon: ImageVector) {
     data object Home : BottomTab("home", "الرئيسية", Icons.Default.Home)
     data object Quran : BottomTab("quran", "القرآن", Icons.Default.MenuBook)
+    data object Khatmah : BottomTab("khatmah_tab", "الختمة", Icons.Default.AutoStories)
     data object Adhkar : BottomTab("adhkar", "الأذكار", Icons.Default.VolunteerActivism)
     data object Qibla : BottomTab("qibla_tab", "القبلة", Icons.Default.Explore)
-    data object LastPlayed : BottomTab("last_played_action", "آخر استماع", Icons.Default.PlayCircleOutline)
 }
 
 object Routes {
@@ -93,7 +91,7 @@ fun DhikriAppShell(
     val navController = rememberNavController()
     val context = LocalContext.current
     var showWhatsNew by remember { mutableStateOf(WhatsNewTracker.shouldShowForCurrentVersion(context)) }
-    val tabs = listOf(BottomTab.Home, BottomTab.Quran, BottomTab.Adhkar, BottomTab.Qibla, BottomTab.LastPlayed)
+    val tabs = listOf(BottomTab.Home, BottomTab.Quran, BottomTab.Khatmah, BottomTab.Adhkar, BottomTab.Qibla)
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
     val updateProgress by viewModel.updateProgress.collectAsState()
@@ -105,6 +103,7 @@ fun DhikriAppShell(
 
     val isOnSecondaryTab = currentDestination?.route in listOf(
         BottomTab.Quran.route,
+        BottomTab.Khatmah.route,
         BottomTab.Adhkar.route,
         BottomTab.Qibla.route
     )
@@ -147,16 +146,9 @@ fun DhikriAppShell(
                     tabs = tabs,
                     currentRoute = currentDestination?.route,
                     onSelect = { tab ->
-                        if (tab == BottomTab.LastPlayed) {
-                            val ok = PodcastPlaybackService.resumeLastPlayed(context)
-                            if (!ok) {
-                                Toast.makeText(context, "لم تستمع لأي سورة أو حلقة بودكاست بعد", Toast.LENGTH_SHORT).show()
-                            }
-                        } else {
-                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                            if (tab == BottomTab.Home || !selected) {
-                                navigateToTab(tab)
-                            }
+                        val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                        if (tab == BottomTab.Home || !selected) {
+                            navigateToTab(tab)
                         }
                     }
                 )
@@ -252,6 +244,13 @@ fun DhikriAppShell(
                         mode = mode,
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() }
+                    )
+                }
+                composable(BottomTab.Khatmah.route) {
+                    KhatmahScreen(
+                        viewModel = viewModel,
+                        onBack = { navigateToTab(BottomTab.Home) },
+                        onOpenPage = { page -> navController.navigate(Routes.mushafPage(page)) }
                     )
                 }
                 composable(BottomTab.Qibla.route) {

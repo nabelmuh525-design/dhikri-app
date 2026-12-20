@@ -138,7 +138,10 @@ class DhikriViewModel(
             }
             _updateProgress.value = null
             if (res.isFailure) {
-                _updateStatusMsg.value = "تعذّر تحميل التحديث — تأكد من الاتصال بالإنترنت"
+                val reason = res.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
+                _updateStatusMsg.value = reason ?: "تعذّر تحميل التحديث — تأكد من الاتصال بالإنترنت"
+            } else {
+                _updateStatusMsg.value = "تم تجهيز التحديث — اضغط تثبيت إذا ظهرت نافذة النظام"
             }
         }
     }
