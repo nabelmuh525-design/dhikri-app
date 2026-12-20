@@ -320,6 +320,8 @@ fun RecitationsHubScreen(
     var refreshTick by remember { mutableIntStateOf(0) }
     var searchSurah by remember { mutableStateOf("") }
     var showSurahPlayer by remember { mutableStateOf(false) }
+    var requestedSurahId by remember { mutableStateOf<Int?>(null) }
+    var requestedSurahName by remember { mutableStateOf<String?>(null) }
 
     // Resolve live official QuranicAudio.com (Quran.com) + strict MP3Quran Murattal fallbacks once
     LaunchedEffect(Unit) {
@@ -384,6 +386,8 @@ fun RecitationsHubScreen(
 
     fun playSurah(reciter: QuranReciterCard, surahId: Int, surahName: String) {
         val trackId = "quran_${reciter.id}_$surahId"
+        requestedSurahId = surahId
+        requestedSurahName = "سورة $surahName"
         showSurahPlayer = true
         if (bgPlayback.episodeId == trackId && (bgPlayback.isPlaying || bgPlayback.isBuffering)) {
             return
@@ -438,6 +442,7 @@ fun RecitationsHubScreen(
         statusMessage = "جاري تحميل سورة $surahName للاستماع أوفلاين..."
         scope.launch(Dispatchers.IO) {
             val target = localAudioFile(reciter, surahId)
+            val tmpTarget = File(target.parentFile, "${target.name}.tmp")
             val workingUrl = resolveWorkingAudioUrl(reciter, surahId)
             val ok = runCatching {
                 val conn = (URL(workingUrl).openConnection() as HttpURLConnection).apply {
@@ -450,12 +455,23 @@ fun RecitationsHubScreen(
                     conn.disconnect()
                     return@runCatching false
                 }
+                val expectedLen = conn.contentLengthLong
                 conn.inputStream.use { input ->
-                    target.outputStream().use { output -> input.copyTo(output) }
+                    tmpTarget.outputStream().use { output -> input.copyTo(output) }
                 }
                 conn.disconnect()
-                target.length() > 10_000L
-            }.getOrDefault(false)
+                val valid = tmpTarget.length() > 10_000L && (expectedLen <= 0L || tmpTarget.length() >= expectedLen)
+                if (valid) {
+                    if (target.exists()) target.delete()
+                    tmpTarget.renameTo(target)
+                } else {
+                    tmpTarget.delete()
+                    false
+                }
+            }.getOrElse {
+                runCatching { tmpTarget.delete() }
+                false
+            }
 
             withContext(Dispatchers.Main) {
                 downloadingSurahId = null
@@ -558,7 +574,6 @@ fun RecitationsHubScreen(
                     title = currentReciter.nameArabic,
                     subtitle = currentReciter.styleArabic,
                     onBack = {
-                        stopPlayback()
                         selectedReciter = null
                         searchSurah = ""
                     },
@@ -739,9 +754,15 @@ fun RecitationsHubScreen(
     }
 
     if (showSurahPlayer && currentReciter != null) {
-        val activeSurahId = bgPlayback.episodeId.substringAfterLast("_").toIntOrNull()
+        val isCurrentReciterTrack = bgPlayback.showId == "quran_${currentReciter.id}"
+        val activeSurahId = if (isCurrentReciterTrack) bgPlayback.episodeId.substringAfterLast("_").toIntOrNull() else requestedSurahId
         val activeSurah = surahs.firstOrNull { it.id == activeSurahId }
-        val activeTitle = if (bgPlayback.episodeTitle.isNotBlank()) bgPlayback.episodeTitle else (activeSurah?.let { "سورة ${it.nameArabic}" } ?: "تلاوة القرآن")
+        val activeTitle = when {
+            isCurrentReciterTrack && bgPlayback.episodeTitle.isNotBlank() -> bgPlayback.episodeTitle
+            !requestedSurahName.isNullOrBlank() -> requestedSurahName ?: "تلاوة القرآن"
+            activeSurah != null -> "سورة ${activeSurah.nameArabic}"
+            else -> "تلاوة القرآن"
+        }
         val canPrev = (activeSurahId ?: 1) > 1
         val canNext = (activeSurahId ?: 1) < 114
         val durationSec = (bgPlayback.durationMs / 1000).coerceAtLeast(0)
@@ -869,11 +890,18 @@ fun RecitationsHubScreen(
                     ) {
                         if (durationSec > 0) {
                             Column(Modifier.fillMaxWidth()) {
-                                LinearProgressIndicator(
-                                    progress = { (posSec.toFloat() / durationSec.toFloat()).coerceIn(0f, 1f) },
-                                    modifier = Modifier.fillMaxWidth().height(5.dp).clip(RoundedCornerShape(4.dp)),
-                                    color = SoftGold,
-                                    trackColor = Color.White.copy(alpha = 0.16f)
+                                Slider(
+                                    value = (posSec.toFloat() / durationSec.toFloat()).coerceIn(0f, 1f),
+                                    onValueChange = { frac ->
+                                        val targetMs = (frac * bgPlayback.durationMs).toInt()
+                                        PodcastPlaybackService.seekTo(context, targetMs)
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = SliderDefaults.colors(
+                                        thumbColor = SoftGold,
+                                        activeTrackColor = SoftGold,
+                                        inactiveTrackColor = Color.White.copy(alpha = 0.22f)
+                                    )
                                 )
                                 Spacer(Modifier.height(6.dp))
                                 Row(

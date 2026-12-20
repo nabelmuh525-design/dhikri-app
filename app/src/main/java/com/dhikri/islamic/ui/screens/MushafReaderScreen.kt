@@ -44,6 +44,7 @@ import com.dhikri.islamic.ui.theme.SoftGold
 import com.dhikri.islamic.ui.theme.readingThemeByKey
 import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -85,6 +86,7 @@ fun MushafReaderScreen(
     var pendingPlayerEdge by remember { mutableIntStateOf(0) } // 1=first on next page, -1=last on prev page
     var audioStatusText by remember { mutableStateOf<String?>(null) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var audioJob by remember { mutableStateOf<Job?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
 
     val context = LocalContext.current
@@ -100,6 +102,8 @@ fun MushafReaderScreen(
 
     DisposableEffect(context) {
         onDispose {
+            audioJob?.cancel()
+            audioJob = null
             runCatching { mediaPlayer?.stop(); mediaPlayer?.release() }
             runCatching { tts?.stop(); tts?.shutdown() }
         }
@@ -122,6 +126,8 @@ fun MushafReaderScreen(
     }
 
     fun stopAllAudio(clearStatus: Boolean = true) {
+        audioJob?.cancel()
+        audioJob = null
         runCatching { mediaPlayer?.stop(); mediaPlayer?.release() }
         mediaPlayer = null
         isPlayingAyahAudio = false
@@ -145,7 +151,7 @@ fun MushafReaderScreen(
         val a3 = "%03d".format(ayahNumber)
         audioStatusText = "جاري تجهيز النطق المجوّد..."
 
-        scope.launch {
+        audioJob = scope.launch {
             val cacheDir = File(context.cacheDir, "ayah_audio").apply { mkdirs() }
             val localFile = File(cacheDir, "${s3}_${a3}.mp3")
 
@@ -169,11 +175,20 @@ fun MushafReaderScreen(
                                 setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
                             }
                             if (conn.responseCode == 200) {
+                                val tmpFile = File(cacheDir, "${s3}_${a3}.mp3.tmp")
+                                val expectedLen = conn.contentLengthLong
                                 conn.inputStream.use { inp ->
-                                    localFile.outputStream().use { out -> inp.copyTo(out) }
+                                    tmpFile.outputStream().use { out -> inp.copyTo(out) }
                                 }
                                 conn.disconnect()
-                                localFile.length() > 1500L
+                                val validSize = tmpFile.length() > 1500L && (expectedLen <= 0L || tmpFile.length() >= expectedLen)
+                                if (validSize) {
+                                    if (localFile.exists()) localFile.delete()
+                                    tmpFile.renameTo(localFile)
+                                } else {
+                                    tmpFile.delete()
+                                    false
+                                }
                             } else {
                                 conn.disconnect()
                                 false
@@ -693,8 +708,9 @@ fun MushafReaderScreen(
         }
     }
 
-    if (showAyahPlayer && selectedAyah != null) {
-        val playerAyah = selectedAyah!!
+    val currentPlayerAyah = selectedAyah
+    if (showAyahPlayer && currentPlayerAyah != null) {
+        val playerAyah = currentPlayerAyah
         val playerSurah = surahs.firstOrNull { it.id == playerAyah.surahId }
         val playerSurahName = playerSurah?.nameArabic ?: ""
         val totalAyahsInSurah = playerSurah?.ayahCount ?: 0

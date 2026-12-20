@@ -293,7 +293,9 @@ fun DhikriAppShell(viewModel: DhikriViewModel) {
                     FavoritesScreen(
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() },
-                        onOpenPage = { page -> navController.navigate(Routes.mushafPage(page)) }
+                        onOpenPage = { page, surahId, ayahNumber ->
+                            navController.navigate(Routes.mushafPage(page, surahId, ayahNumber))
+                        }
                     )
                 }
                 composable(Routes.SETTINGS) {

@@ -73,7 +73,7 @@ class PodcastPlaybackService : Service() {
                     val now = System.currentTimeMillis()
                     if (now - lastSaveTickMs >= 3_000L) {
                         lastSaveTickMs = now
-                        PodcastStorage.savePosition(this@PodcastPlaybackService, cur.episodeId, pos, dur)
+                        if (cur.saveProgress) PodcastStorage.savePosition(this@PodcastPlaybackService, cur.episodeId, pos, dur)
                         updateMediaSessionPlaybackState()
                     }
                 }
@@ -247,7 +247,7 @@ class PodcastPlaybackService : Service() {
             }
             setOnCompletionListener { player ->
                 val st = _state.value
-                PodcastStorage.savePosition(this@PodcastPlaybackService, st.episodeId, st.durationMs, st.durationMs)
+                if (st.saveProgress) PodcastStorage.savePosition(this@PodcastPlaybackService, st.episodeId, st.durationMs, st.durationMs)
                 if (st.repeatCurrent) {
                     runCatching {
                         player.seekTo(0)
@@ -328,7 +328,7 @@ class PodcastPlaybackService : Service() {
                 mp.pause()
                 val pos = mp.currentPosition.coerceAtLeast(0)
                 val dur = mp.duration.coerceAtLeast(_state.value.durationMs)
-                PodcastStorage.savePosition(this, _state.value.episodeId, pos, dur)
+                if (_state.value.saveProgress) PodcastStorage.savePosition(this, _state.value.episodeId, pos, dur)
                 _state.value = _state.value.copy(isPlaying = false, currentPositionMs = pos, durationMs = dur)
                 mainHandler.removeCallbacks(progressRunnable)
             } else {
@@ -349,7 +349,7 @@ class PodcastPlaybackService : Service() {
             val maxDur = mp.duration.coerceAtLeast(_state.value.durationMs)
             val target = (mp.currentPosition + deltaMs).coerceIn(0, maxDur.coerceAtLeast(0))
             mp.seekTo(target)
-            PodcastStorage.savePosition(this, _state.value.episodeId, target, maxDur)
+            if (_state.value.saveProgress) PodcastStorage.savePosition(this, _state.value.episodeId, target, maxDur)
             _state.value = _state.value.copy(currentPositionMs = target, durationMs = maxDur)
             updateMediaSessionPlaybackState()
         }
@@ -361,7 +361,7 @@ class PodcastPlaybackService : Service() {
             val maxDur = mp.duration.coerceAtLeast(_state.value.durationMs)
             val safe = targetMs.coerceIn(0, maxDur.coerceAtLeast(0))
             mp.seekTo(safe)
-            PodcastStorage.savePosition(this, _state.value.episodeId, safe, maxDur)
+            if (_state.value.saveProgress) PodcastStorage.savePosition(this, _state.value.episodeId, safe, maxDur)
             _state.value = _state.value.copy(currentPositionMs = safe, durationMs = maxDur)
             updateMediaSessionPlaybackState()
         }
@@ -405,7 +405,7 @@ class PodcastPlaybackService : Service() {
     private fun persistCurrentPosition() {
         val st = _state.value
         val mp = mediaPlayer
-        if (st.episodeId.isNotBlank() && mp != null) {
+        if (st.saveProgress && st.episodeId.isNotBlank() && mp != null) {
             runCatching {
                 val pos = mp.currentPosition.coerceAtLeast(0)
                 val dur = mp.duration.coerceAtLeast(st.durationMs)

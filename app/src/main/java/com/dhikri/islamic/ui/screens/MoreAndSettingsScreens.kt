@@ -421,7 +421,7 @@ fun DownloadCenterScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
 fun FavoritesScreen(
     viewModel: DhikriViewModel,
     onBack: () -> Unit,
-    onOpenPage: (Int) -> Unit
+    onOpenPage: (Int, Int, Int) -> Unit
 ) {
     val favAdhkar by viewModel.favoriteAdhkar.collectAsState()
     val bookmarks by viewModel.bookmarks.collectAsState()
@@ -442,7 +442,7 @@ fun FavoritesScreen(
             } else {
                 items(bookmarks, key = { it.id }) { bm ->
                     Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenPage(bm.pageNumber) },
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenPage(bm.pageNumber, bm.surahId, bm.ayahNumber) },
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface,
                         border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.4f))
