@@ -29,6 +29,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dhikri.islamic.BuildConfig
+import com.dhikri.islamic.data.update.DailyQuranReminders
 import com.dhikri.islamic.ui.components.DhikriCompactTopBar
 import com.dhikri.islamic.ui.theme.EmeraldDark
 import com.dhikri.islamic.ui.theme.EmeraldPrimary
@@ -53,6 +54,9 @@ fun MoreScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    var wirdEnabled by remember { mutableStateOf(DailyQuranReminders.isWirdEnabled(context)) }
+    var kahfEnabled by remember { mutableStateOf(DailyQuranReminders.isKahfEnabled(context)) }
+    var mulkEnabled by remember { mutableStateOf(DailyQuranReminders.isMulkEnabled(context)) }
 
     Scaffold(
         topBar = { DhikriCompactTopBar(title = "القائمة والأدوات", onBack = onBack) }
@@ -719,6 +723,39 @@ fun SettingsScreen(
                         icon = Icons.Default.NotificationsActive,
                         checked = settings.notificationsEnabled,
                         onCheckedChange = { viewModel.setNotificationsEnabled(it) }
+                    )
+                    ModernDivider()
+                    ModernSettingToggleRow(
+                        title = "تذكير الورد اليومي",
+                        subtitle = "يومياً الساعة 8:30 مساءً لمتابعة ختمتك",
+                        icon = Icons.Default.MenuBook,
+                        checked = wirdEnabled,
+                        onCheckedChange = {
+                            wirdEnabled = it
+                            DailyQuranReminders.setWirdEnabled(context, it)
+                        }
+                    )
+                    ModernDivider()
+                    ModernSettingToggleRow(
+                        title = "تنبيه سورة الكهف يوم الجمعة",
+                        subtitle = "الجمعة 9:00 صباحاً — يفتح السورة مباشرة",
+                        icon = Icons.Default.WbSunny,
+                        checked = kahfEnabled,
+                        onCheckedChange = {
+                            kahfEnabled = it
+                            DailyQuranReminders.setKahfEnabled(context, it)
+                        }
+                    )
+                    ModernDivider()
+                    ModernSettingToggleRow(
+                        title = "تنبيه سورة الملك قبل النوم",
+                        subtitle = "يومياً 10:00 مساءً — يفتح السورة مباشرة",
+                        icon = Icons.Default.Bedtime,
+                        checked = mulkEnabled,
+                        onCheckedChange = {
+                            mulkEnabled = it
+                            DailyQuranReminders.setMulkEnabled(context, it)
+                        }
                     )
                 }
             }

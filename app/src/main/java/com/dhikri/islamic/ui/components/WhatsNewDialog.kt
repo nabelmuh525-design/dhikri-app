@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -71,7 +73,7 @@ object WhatsNewTracker {
                     !it.startsWith("SHA-256", ignoreCase = true) &&
                     !it.startsWith("http", ignoreCase = true)
             }
-            .take(5)
+            .take(10)
     }
 
     fun highlightsForCurrentVersion(context: Context): List<String> {
@@ -119,9 +121,13 @@ object WhatsNewTracker {
     }
 
     fun currentHighlights(): List<String> = listOf(
-        "ميزة التشغيل التلقائي للسورة التالية في التلاوات وللحلقة التالية في البودكاست أثناء القيادة أو المشي وحتى عند قفل الشاشة",
-        "إضافة مفتاح اختياري لتفعيل أو إيقاف التشغيل التلقائي في كل من شاشة التلاوات وشاشة البودكاست مع دعم أزرار التالي والسابق من سماعات البلوتوث والسيارة",
-        "إضافة زر «آخر استماع» في الشريط السفلي لاستئناف آخر سورة أو حلقة بودكاست من نفس الدقيقة بضغطة واحدة، وإغلاق المشغّل الشفاف تلقائياً عند الخروج من التطبيق"
+        "اختيار أكثر من قارئ داخل مشغل الآية (الحصري، المنشاوي، العفاسي، عبد الباسط) مع التبديل الفوري",
+        "مشاركة الآية كصورة أنيقة بدقة عالية وتصميم كحلي وذهبي بخط حفص",
+        "التحميل الجماعي لجزء عمّ بالكامل (37 سورة) للاستماع أوفلاين مع عدّاد وشريط تقدم وإمكانية الإيقاف",
+        "ويدجت للشاشة الرئيسية يعرض الصلاة القادمة والوقت المتبقي والمدينة ويفتح التطبيق بضغطة",
+        "تنبيهات اختيارية من الإعدادات: الورد اليومي (8:30 م)، سورة الكهف يوم الجمعة (9:00 ص)، وسورة الملك قبل النوم (10:00 م) مع فتح السورة مباشرة",
+        "مؤشر تقدم الختمة الأسبوعي داخل شاشة الختمة مع حساب المعدّل اليومي وموعد الختم المتوقع",
+        "تطوير المشغّل المصغّر في الرئيسية: الضغط عليه يفتح المشغّل الكامل للسورة مباشرة، والسحب يميناً أو شمالاً يوقفه ويخفيه"
     )
 }
 
@@ -193,7 +199,12 @@ fun WhatsNewDialog(
 
                 HorizontalDivider(color = SoftGold.copy(alpha = 0.28f))
 
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     displayHighlights.forEach { item ->
                         Row(
                             verticalAlignment = Alignment.Top,

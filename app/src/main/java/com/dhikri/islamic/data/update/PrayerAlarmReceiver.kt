@@ -23,11 +23,17 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 PreAdhanReminderWorker.showPostPrayerNotifications(context, prayerName, scheduledAt)
                 PreAdhanReminderWorker.scheduleNextPostPrayerDhikr(context, cityName, System.currentTimeMillis() + 5 * 60_000L)
             }
+            DailyQuranReminders.ACTION_DAILY_WIRD,
+            DailyQuranReminders.ACTION_FRIDAY_KAHF,
+            DailyQuranReminders.ACTION_NIGHTLY_MULK -> {
+                DailyQuranReminders.handleAction(context, action)
+            }
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 PreAdhanReminderWorker.rescheduleIfEnabled(context)
+                DailyQuranReminders.rescheduleAllEnabled(context)
             }
         }
     }

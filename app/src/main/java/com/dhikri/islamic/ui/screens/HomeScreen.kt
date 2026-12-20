@@ -7,7 +7,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -25,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -35,15 +39,19 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dhikri.islamic.R
@@ -54,6 +62,9 @@ import com.dhikri.islamic.ui.theme.HafsFontFamily
 import com.dhikri.islamic.ui.theme.SoftGold
 import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -65,6 +76,7 @@ fun HomeScreen(
     onOpenQuran: () -> Unit,
     onOpenAdhkarTab: () -> Unit,
     onOpenRecitations: () -> Unit,
+    onOpenRecitationPlayer: () -> Unit = onOpenRecitations,
     onOpenTasbih: () -> Unit,
     onOpenPodcasts: () -> Unit,
     onOpenFavorites: () -> Unit,
@@ -257,15 +269,46 @@ fun HomeScreen(
 
             // Translucent Floating Mini-Player (ONLY visible when Quran or Podcast is playing)
             if (activePlayback.episodeId.isNotBlank()) {
+                val miniSwipeX = remember(activePlayback.episodeId) { Animatable(0f) }
+                val miniScope = rememberCoroutineScope()
+                val dismissThresholdPx = with(LocalDensity.current) { 100.dp.toPx() }
+                val offscreenTargetPx = with(LocalDensity.current) { 420.dp.toPx() }
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp)
                         .padding(bottom = 72.dp)
+                        .offset { IntOffset(miniSwipeX.value.roundToInt(), 0) }
+                        .graphicsLayer {
+                            alpha = (1f - abs(miniSwipeX.value) / (dismissThresholdPx * 2.2f)).coerceIn(0.15f, 1f)
+                        }
+                        .pointerInput(activePlayback.episodeId) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    miniScope.launch {
+                                        if (abs(miniSwipeX.value) >= dismissThresholdPx) {
+                                            val dir = if (miniSwipeX.value >= 0f) 1f else -1f
+                                            miniSwipeX.animateTo(dir * offscreenTargetPx, tween(180))
+                                            PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_STOP)
+                                        } else {
+                                            miniSwipeX.animateTo(0f, tween(180))
+                                        }
+                                    }
+                                },
+                                onDragCancel = {
+                                    miniScope.launch { miniSwipeX.animateTo(0f, tween(180)) }
+                                },
+                                onHorizontalDrag = { _, dragAmount ->
+                                    miniScope.launch {
+                                        miniSwipeX.snapTo(miniSwipeX.value + dragAmount)
+                                    }
+                                }
+                            )
+                        }
                         .clickable {
                             if (activePlayback.showId.startsWith("quran_")) {
-                                onOpenRecitations()
+                                onOpenRecitationPlayer()
                             } else {
                                 onOpenPodcasts()
                             }

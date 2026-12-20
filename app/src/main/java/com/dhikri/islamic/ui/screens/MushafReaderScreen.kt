@@ -36,6 +36,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.dhikri.islamic.data.local.entity.AyahEntity
 import com.dhikri.islamic.data.local.entity.TafsirEntryEntity
+import com.dhikri.islamic.domain.util.AyahImageShareHelper
 import com.dhikri.islamic.ui.components.DhikriCompactTopBar
 import com.dhikri.islamic.ui.theme.EmeraldDark
 import com.dhikri.islamic.ui.theme.HafsFontFamily
@@ -51,6 +52,40 @@ import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
+
+private data class AyahReciter(
+    val id: String,
+    val nameArabic: String,
+    val shortLabel: String
+)
+
+private val ayahReciters = listOf(
+    AyahReciter("husary", "الشيخ محمود خليل الحصري", "الحصري"),
+    AyahReciter("minshawy", "الشيخ محمد صديق المنشاوي", "المنشاوي"),
+    AyahReciter("alafasy", "الشيخ مشاري راشد العفاسي", "العفاسي"),
+    AyahReciter("abdulbasit", "الشيخ عبد الباسط عبد الصمد", "عبد الباسط")
+)
+
+private fun ayahAudioCandidates(reciterId: String, s3: String, a3: String, globalAyahId: Int): List<String> = when (reciterId) {
+    "minshawy" -> listOf(
+        "https://everyayah.com/data/Minshawy_Murattal_128kbps/$s3$a3.mp3",
+        "https://cdn.islamic.network/quran/audio/128/ar.minshawi/$globalAyahId.mp3"
+    )
+    "alafasy" -> listOf(
+        "https://everyayah.com/data/Alafasy_128kbps/$s3$a3.mp3",
+        "https://cdn.islamic.network/quran/audio/128/ar.alafasy/$globalAyahId.mp3"
+    )
+    "abdulbasit" -> listOf(
+        "https://everyayah.com/data/Abdul_Basit_Murattal_64kbps/$s3$a3.mp3",
+        "https://cdn.islamic.network/quran/audio/64/ar.abdulbasitmurattal/$globalAyahId.mp3"
+    )
+    else -> listOf(
+        "https://verses.quran.foundation/Husary/mp3/$s3$a3.mp3",
+        "https://cdn.islamic.network/quran/audio/128/ar.husary/$globalAyahId.mp3",
+        "https://cdn.islamic.network/quran/audio/64/ar.husary/$globalAyahId.mp3",
+        "https://everyayah.com/data/Husary_64kbps/$s3$a3.mp3"
+    )
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -82,6 +117,7 @@ fun MushafReaderScreen(
     var isPlayingAyahAudio by remember { mutableStateOf(false) }
     var isPausedAyahAudio by remember { mutableStateOf(false) }
     var repeatMode by remember { mutableIntStateOf(0) } // 0=إيقاف, 1=مرة, 2=3 مرات, 3=مستمر
+    var selectedReciterId by remember { mutableStateOf("husary") }
     var remainingRepeats by remember { mutableIntStateOf(0) }
     var pendingPlayerEdge by remember { mutableIntStateOf(0) } // 1=first on next page, -1=last on prev page
     var audioStatusText by remember { mutableStateOf<String?>(null) }
@@ -151,20 +187,16 @@ fun MushafReaderScreen(
         val a3 = "%03d".format(ayahNumber)
         audioStatusText = "جاري تجهيز النطق المجوّد..."
 
+        val reciter = ayahReciters.firstOrNull { it.id == selectedReciterId } ?: ayahReciters.first()
         audioJob = scope.launch {
-            val cacheDir = File(context.cacheDir, "ayah_audio").apply { mkdirs() }
+            val cacheDir = File(context.cacheDir, "ayah_audio/${reciter.id}").apply { mkdirs() }
             val localFile = File(cacheDir, "${s3}_${a3}.mp3")
 
             val ready = if (localFile.exists() && localFile.length() > 1500L) {
                 true
             } else {
                 withContext(Dispatchers.IO) {
-                    val candidates = listOf(
-                        "https://verses.quran.foundation/Husary/mp3/$s3$a3.mp3",
-                        "https://cdn.islamic.network/quran/audio/128/ar.husary/$globalAyahId.mp3",
-                        "https://cdn.islamic.network/quran/audio/64/ar.husary/$globalAyahId.mp3",
-                        "https://everyayah.com/data/Husary_64kbps/$s3$a3.mp3"
-                    )
+                    val candidates = ayahAudioCandidates(reciter.id, s3, a3, globalAyahId)
                     var success = false
                     for (urlStr in candidates) {
                         val downloaded = runCatching {
@@ -250,7 +282,7 @@ fun MushafReaderScreen(
                 mediaPlayer = mp
                 isPlayingAyahAudio = true
                 isPausedAyahAudio = false
-                audioStatusText = "يُقرأ الآن بصوت الشيخ الحصري"
+                audioStatusText = "يُقرأ الآن بصوت ${reciter.shortLabel}"
             }.onFailure {
                 isPlayingAyahAudio = false
                 isPausedAyahAudio = false
@@ -270,7 +302,7 @@ fun MushafReaderScreen(
             runCatching { mp.start() }
             isPlayingAyahAudio = true
             isPausedAyahAudio = false
-            audioStatusText = "يُقرأ الآن بصوت الشيخ الحصري"
+            audioStatusText = "يُقرأ الآن بصوت ${(ayahReciters.firstOrNull { it.id == selectedReciterId } ?: ayahReciters.first()).shortLabel}"
         } else {
             playAyahPronunciation(ayah.surahId, ayah.ayahNumber, ayah.id)
         }
@@ -656,8 +688,21 @@ fun MushafReaderScreen(
                         onClick = { clipboard.setText(AnnotatedString("${ayah.textHafsV20} [سورة $surahName: ${ayah.ayahNumber}]")) }
                     )
                     AyahActionChip(
+                        icon = Icons.Default.Image,
+                        label = "صورة",
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            AyahImageShareHelper.shareAyahAsImage(
+                                context = context,
+                                surahName = surahName,
+                                ayahNumber = ayah.ayahNumber,
+                                ayahText = ayah.textHafsV20
+                            )
+                        }
+                    )
+                    AyahActionChip(
                         icon = Icons.Default.Share,
-                        label = "مشاركة",
+                        label = "نص",
                         modifier = Modifier.weight(1f),
                         onClick = {
                             val share = Intent(Intent.ACTION_SEND).apply {
@@ -757,7 +802,7 @@ fun MushafReaderScreen(
                                 fontSize = 18.sp
                             )
                             Text(
-                                text = "الشيخ محمود خليل الحصري",
+                                text = (ayahReciters.firstOrNull { it.id == selectedReciterId } ?: ayahReciters.first()).nameArabic,
                                 color = Color.White.copy(alpha = 0.72f),
                                 fontSize = 13.sp
                             )
@@ -827,6 +872,38 @@ fun MushafReaderScreen(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ayahReciters.forEach { rec ->
+                                val isSel = rec.id == selectedReciterId
+                                Surface(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clickable {
+                                            if (selectedReciterId != rec.id) {
+                                                selectedReciterId = rec.id
+                                                playAyahPronunciation(playerAyah.surahId, playerAyah.ayahNumber, playerAyah.id)
+                                            }
+                                        },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (isSel) SoftGold else Color(0xFF193764),
+                                    border = BorderStroke(1.dp, if (isSel) SoftGold else SoftGold.copy(alpha = 0.35f))
+                                ) {
+                                    Text(
+                                        text = rec.shortLabel,
+                                        color = if (isSel) EmeraldDark else Color.White,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.5.sp,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 1,
+                                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                        }
+
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
@@ -970,6 +1047,28 @@ fun MushafReaderScreen(
                                         Spacer(Modifier.width(6.dp))
                                         Text("إيقاف", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                     }
+                                }
+
+                                OutlinedButton(
+                                    onClick = {
+                                        AyahImageShareHelper.shareAyahAsImage(
+                                            context = context,
+                                            surahName = playerSurahName,
+                                            ayahNumber = playerAyah.ayahNumber,
+                                            ayahText = playerAyah.textHafsV20
+                                        )
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = SoftGold.copy(alpha = 0.14f),
+                                        contentColor = SoftGold
+                                    ),
+                                    border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.6f))
+                                ) {
+                                    Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text("مشاركة الآية كصورة", fontWeight = FontWeight.Bold, fontSize = 13.sp)
                                 }
                             }
                         }

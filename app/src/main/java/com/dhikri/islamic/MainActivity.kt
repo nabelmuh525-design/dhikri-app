@@ -22,6 +22,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.dhikri.islamic.data.podcast.PodcastPlaybackService
+import com.dhikri.islamic.data.update.DailyQuranReminders
 import com.dhikri.islamic.data.update.UpdateCheckWorker
 import com.dhikri.islamic.ui.navigation.DhikriAppShell
 import com.dhikri.islamic.ui.theme.DhikriTheme
@@ -30,6 +31,16 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 class MainActivity : ComponentActivity() {
 
     private val autoUpdateRequested = mutableStateOf(false)
+    private val deepLinkTarget = mutableStateOf<Triple<Int, Int, Int>?>(null)
+
+    private fun consumeDeepLink(intent: Intent?) {
+        val page = intent?.getIntExtra(DailyQuranReminders.EXTRA_OPEN_PAGE, -1) ?: -1
+        if (page > 0) {
+            val surahId = intent?.getIntExtra(DailyQuranReminders.EXTRA_OPEN_SURAH_ID, 0) ?: 0
+            val ayah = intent?.getIntExtra(DailyQuranReminders.EXTRA_OPEN_AYAH, 1) ?: 1
+            deepLinkTarget.value = Triple(page, surahId, ayah)
+        }
+    }
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -41,6 +52,7 @@ class MainActivity : ComponentActivity() {
         if (intent?.getBooleanExtra(UpdateCheckWorker.EXTRA_AUTO_UPDATE, false) == true) {
             autoUpdateRequested.value = true
         }
+        consumeDeepLink(intent)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -95,7 +107,11 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 DhikriTheme(darkTheme = effectiveDark) {
-                    DhikriAppShell(viewModel = vm)
+                    DhikriAppShell(
+                        viewModel = vm,
+                        deepLinkTarget = deepLinkTarget.value,
+                        onDeepLinkConsumed = { deepLinkTarget.value = null }
+                    )
                 }
             }
         }
@@ -107,6 +123,7 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra(UpdateCheckWorker.EXTRA_AUTO_UPDATE, false)) {
             autoUpdateRequested.value = true
         }
+        consumeDeepLink(intent)
     }
 
     override fun onDestroy() {

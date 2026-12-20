@@ -78,10 +78,41 @@ fun KhatmahScreen(
     onBack: () -> Unit,
     onOpenPage: (Int) -> Unit
 ) {
+    val context = LocalContext.current
     val settings by viewModel.settings.collectAsState()
     val dailyPages = ceil(604.0 / settings.khatmahDays.coerceAtLeast(1)).toInt()
-    val progress = (settings.khatmahCurrentPage.coerceIn(1, 604) / 604f)
+    val currentPageSafe = settings.khatmahCurrentPage.coerceIn(1, 604)
+    val progress = (currentPageSafe / 604f)
     val percent = (progress * 100).toInt()
+    var statsTick by remember { mutableIntStateOf(0) }
+
+    val statsPrefs = remember(context) { context.getSharedPreferences("dhikri_khatmah_stats", Context.MODE_PRIVATE) }
+    val dayFmt = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US) }
+    val displayDateFmt = remember { SimpleDateFormat("d MMM yyyy", Locale("ar")) }
+    val dayLabelFmt = remember { SimpleDateFormat("EEE", Locale("ar")) }
+
+    val last7Days = remember(statsTick) {
+        val list = mutableListOf<Pair<String, Int>>()
+        val cal = java.util.Calendar.getInstance()
+        for (i in 6 downTo 0) {
+            val c = (cal.clone() as java.util.Calendar).apply { add(java.util.Calendar.DAY_OF_YEAR, -i) }
+            val key = dayFmt.format(c.time)
+            val label = dayLabelFmt.format(c.time)
+            list.add(label to statsPrefs.getInt(key, 0))
+        }
+        list
+    }
+    val weeklyPages = last7Days.sumOf { it.second }
+    val dailyPace = if (weeklyPages > 0) weeklyPages / 7.0 else dailyPages.toDouble()
+    val remainingPages = (604 - currentPageSafe).coerceAtLeast(0)
+    val estimatedDaysLeft = if (remainingPages == 0) 0 else ceil(remainingPages / dailyPace.coerceAtLeast(1.0)).toInt()
+    val estimatedDateLabel = remember(estimatedDaysLeft) {
+        if (estimatedDaysLeft == 0) "أتممت الختمة بحمد الله!"
+        else {
+            val c = java.util.Calendar.getInstance().apply { add(java.util.Calendar.DAY_OF_YEAR, estimatedDaysLeft) }
+            displayDateFmt.format(c.time)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -123,10 +154,83 @@ fun KhatmahScreen(
                             OutlinedButton(
                                 onClick = {
                                     val next = (settings.khatmahCurrentPage + dailyPages).coerceAtMost(604)
+                                    val todayKey = dayFmt.format(Date())
+                                    val added = (next - settings.khatmahCurrentPage).coerceAtLeast(dailyPages)
+                                    statsPrefs.edit().putInt(todayKey, statsPrefs.getInt(todayKey, 0) + added).apply()
+                                    statsTick++
                                     viewModel.updateKhatmahPage(next)
                                 },
                                 modifier = Modifier.weight(1f)
                             ) { Text("أتممت ورد اليوم") }
+                        }
+                    }
+                }
+            }
+
+            item {
+                val maxDayVal = (last7Days.maxOfOrNull { it.second } ?: 0).coerceAtLeast(1)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(18.dp),
+                    color = EmeraldDark,
+                    border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.65f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            "الملخص الأسبوعي وموعد الختم المتوقع",
+                            color = SoftGold,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text("صفحات هذا الأسبوع", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
+                                Text("$weeklyPages صفحة", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text("المتبقي للختمة", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
+                                Text("$remainingPages صفحة", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.End) {
+                                Text("الموعد المتوقع", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
+                                Text(estimatedDateLabel, color = SoftGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                            }
+                        }
+                        Text(
+                            text = if (weeklyPages > 0) "معدلك الحالي: ${"%.1f".format(dailyPace)} صفحة يومياً (متبقٍ ~${estimatedDaysLeft} يوم)"
+                            else "سجّل أول ورد بالضغط على «أتممت ورد اليوم» ليُحسب معدلك الأسبوعي",
+                            color = Color.White.copy(alpha = 0.85f),
+                            fontSize = 12.sp
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(56.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            last7Days.forEach { (label, count) ->
+                                val barFraction = (count.toFloat() / maxDayVal.toFloat()).coerceIn(0.08f, 1f)
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Bottom
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .width(16.dp)
+                                            .height((34f * barFraction).dp)
+                                            .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
+                                            .background(if (count > 0) SoftGold else Color.White.copy(alpha = 0.16f))
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(label, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, maxLines = 1)
+                                }
+                            }
                         }
                     }
                 }

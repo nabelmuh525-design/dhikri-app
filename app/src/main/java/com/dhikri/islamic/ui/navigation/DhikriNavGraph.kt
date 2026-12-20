@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,7 +71,7 @@ object Routes {
     const val SOURCES = "sources"
     const val FAVORITES = "favorites"
     const val KHATMAH = "khatmah"
-    const val RECITATIONS = "recitations"
+    const val RECITATIONS = "recitations?openPlayer={openPlayer}"
     const val RUQYAH = "ruqyah"
     const val ASMA_UL_HUSNA = "asma_ul_husna"
     const val QIBLA = "qibla"
@@ -79,11 +80,16 @@ object Routes {
 
     fun mushafPage(page: Int, surahId: Int = 0, ayahNumber: Int = 0) =
         "mushaf/${page.coerceIn(1, 604)}?surahId=$surahId&ayahNumber=$ayahNumber"
+    fun recitations(openPlayer: Boolean = false) = "recitations?openPlayer=$openPlayer"
     fun adhkarDetail(categoryId: Int, mode: String = "all") = "adhkar_detail/$categoryId/$mode"
 }
 
 @Composable
-fun DhikriAppShell(viewModel: DhikriViewModel) {
+fun DhikriAppShell(
+    viewModel: DhikriViewModel,
+    deepLinkTarget: Triple<Int, Int, Int>? = null,
+    onDeepLinkConsumed: () -> Unit = {}
+) {
     val navController = rememberNavController()
     val context = LocalContext.current
     var showWhatsNew by remember { mutableStateOf(WhatsNewTracker.shouldShowForCurrentVersion(context)) }
@@ -119,6 +125,14 @@ fun DhikriAppShell(viewModel: DhikriViewModel) {
                 restoreState = true
             }
         }
+    }
+
+    LaunchedEffect(deepLinkTarget) {
+        val target = deepLinkTarget ?: return@LaunchedEffect
+        navController.navigate(Routes.mushafPage(target.first, target.second, target.third)) {
+            launchSingleTop = true
+        }
+        onDeepLinkConsumed()
     }
 
     BackHandler(enabled = isOnSecondaryTab) {
@@ -169,7 +183,8 @@ fun DhikriAppShell(viewModel: DhikriViewModel) {
                         onContinueReading = { page -> navController.navigate(Routes.mushafPage(page)) },
                         onOpenQuran = { navigateToTab(BottomTab.Quran) },
                         onOpenAdhkarTab = { navigateToTab(BottomTab.Adhkar) },
-                        onOpenRecitations = { navController.navigate(Routes.RECITATIONS) },
+                        onOpenRecitations = { navController.navigate(Routes.recitations(false)) },
+                        onOpenRecitationPlayer = { navController.navigate(Routes.recitations(true)) },
                         onOpenTasbih = { navController.navigate(Routes.TASBIH) },
                         onOpenPodcasts = { navController.navigate(Routes.PODCASTS) },
                         onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
@@ -245,7 +260,7 @@ fun DhikriAppShell(viewModel: DhikriViewModel) {
                 composable(Routes.MORE) {
                     MoreScreen(
                         onOpenKhatmah = { navController.navigate(Routes.KHATMAH) },
-                        onOpenRecitations = { navController.navigate(Routes.RECITATIONS) },
+                        onOpenRecitations = { navController.navigate(Routes.recitations(false)) },
                         onOpenRuqyah = { navController.navigate(Routes.RUQYAH) },
                         onOpenAsmaUlHusna = { navController.navigate(Routes.ASMA_UL_HUSNA) },
                         onOpenTasbih = { navController.navigate(Routes.TASBIH) },
@@ -265,8 +280,18 @@ fun DhikriAppShell(viewModel: DhikriViewModel) {
                         onOpenPage = { page -> navController.navigate(Routes.mushafPage(page)) }
                     )
                 }
-                composable(Routes.RECITATIONS) {
-                    RecitationsHubScreen(viewModel = viewModel, onBack = { navController.popBackStack() })
+                composable(
+                    route = Routes.RECITATIONS,
+                    arguments = listOf(
+                        navArgument("openPlayer") { type = NavType.BoolType; defaultValue = false }
+                    )
+                ) { entry ->
+                    val openPlayer = entry.arguments?.getBoolean("openPlayer") ?: false
+                    RecitationsHubScreen(
+                        viewModel = viewModel,
+                        openActivePlayer = openPlayer,
+                        onBack = { navController.popBackStack() }
+                    )
                 }
                 composable(Routes.RUQYAH) {
                     RuqyahScreen(onBack = { navController.popBackStack() })

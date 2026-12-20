@@ -40,6 +40,8 @@ import com.dhikri.islamic.ui.theme.EmeraldDark
 import com.dhikri.islamic.ui.theme.SoftGold
 import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -301,6 +303,7 @@ private fun fetchMp3QuranMurattalServers(): Map<String, String> {
 @Composable
 fun RecitationsHubScreen(
     viewModel: DhikriViewModel,
+    openActivePlayer: Boolean = false,
     onBack: () -> Unit
 ) {
     val surahs by viewModel.surahs.collectAsState()
@@ -322,6 +325,25 @@ fun RecitationsHubScreen(
     var showSurahPlayer by remember { mutableStateOf(false) }
     var requestedSurahId by remember { mutableStateOf<Int?>(null) }
     var requestedSurahName by remember { mutableStateOf<String?>(null) }
+    var isBatchDownloading by remember { mutableStateOf(false) }
+    var batchDoneCount by remember { mutableIntStateOf(0) }
+    var batchTotalCount by remember { mutableIntStateOf(37) }
+    var batchJob by remember { mutableStateOf<Job?>(null) }
+    var handledAutoOpenPlayer by remember { mutableStateOf(false) }
+
+    LaunchedEffect(openActivePlayer, bgPlayback.showId, bgPlayback.episodeId) {
+        if (openActivePlayer && !handledAutoOpenPlayer && bgPlayback.showId.startsWith("quran_")) {
+            val reciterId = bgPlayback.showId.removePrefix("quran_")
+            val matchedReciter = recitersCatalog.firstOrNull { it.id == reciterId }
+            if (matchedReciter != null) {
+                selectedReciter = matchedReciter
+                requestedSurahId = bgPlayback.episodeId.substringAfterLast("_").toIntOrNull()
+                requestedSurahName = bgPlayback.episodeTitle
+                showSurahPlayer = true
+                handledAutoOpenPlayer = true
+            }
+        }
+    }
 
     // Resolve live official QuranicAudio.com (Quran.com) + strict MP3Quran Murattal fallbacks once
     LaunchedEffect(Unit) {
@@ -477,6 +499,72 @@ fun RecitationsHubScreen(
                 downloadingSurahId = null
                 refreshTick++
                 statusMessage = if (ok) "تم تحميل سورة $surahName بنجاح (تعمل أوفلاين)" else "فشل التحميل — تأكد من الإنترنت"
+            }
+        }
+    }
+
+    fun downloadJuzAmma(reciter: QuranReciterCard) {
+        if (isBatchDownloading) return
+        val juzAmmaSurahs = surahs.filter { it.id in 78..114 }.sortedBy { it.id }
+        if (juzAmmaSurahs.isEmpty()) return
+        isBatchDownloading = true
+        batchTotalCount = juzAmmaSurahs.size
+        batchDoneCount = juzAmmaSurahs.count { localAudioFile(reciter, it.id).let { f -> f.exists() && f.length() > 10_000L } }
+        statusMessage = "جاري تحميل جزء عمّ ($batchDoneCount / $batchTotalCount)..."
+
+        batchJob = scope.launch(Dispatchers.IO) {
+            var okCount = batchDoneCount
+            for (s in juzAmmaSurahs) {
+                if (!isActive) break
+                val target = localAudioFile(reciter, s.id)
+                if (target.exists() && target.length() > 10_000L) continue
+                withContext(Dispatchers.Main) { downloadingSurahId = s.id }
+                val tmpTarget = File(target.parentFile, "${target.name}.tmp")
+                val workingUrl = resolveWorkingAudioUrl(reciter, s.id)
+                val ok = runCatching {
+                    val conn = (URL(workingUrl).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 15_000
+                        readTimeout = 30_000
+                        instanceFollowRedirects = true
+                        setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
+                    }
+                    if (conn.responseCode !in 200..299) {
+                        conn.disconnect()
+                        return@runCatching false
+                    }
+                    val expectedLen = conn.contentLengthLong
+                    conn.inputStream.use { input ->
+                        tmpTarget.outputStream().use { output -> input.copyTo(output) }
+                    }
+                    conn.disconnect()
+                    val valid = tmpTarget.length() > 10_000L && (expectedLen <= 0L || tmpTarget.length() >= expectedLen)
+                    if (valid) {
+                        if (target.exists()) target.delete()
+                        tmpTarget.renameTo(target)
+                    } else {
+                        tmpTarget.delete()
+                        false
+                    }
+                }.getOrElse {
+                    runCatching { tmpTarget.delete() }
+                    false
+                }
+                if (ok) okCount++
+                withContext(Dispatchers.Main) {
+                    batchDoneCount = okCount
+                    refreshTick++
+                    statusMessage = "جاري تحميل جزء عمّ ($okCount / ${juzAmmaSurahs.size})..."
+                }
+            }
+            withContext(Dispatchers.Main) {
+                downloadingSurahId = null
+                isBatchDownloading = false
+                batchJob = null
+                statusMessage = if (okCount >= juzAmmaSurahs.size) {
+                    "تم تحميل جزء عمّ بالكامل (37/37) للاستماع أوفلاين"
+                } else {
+                    "توقف التحميل عند $okCount / ${juzAmmaSurahs.size} سورة"
+                }
             }
         }
     }
@@ -664,6 +752,74 @@ fun RecitationsHubScreen(
                             checkedTrackColor = SoftGold
                         )
                     )
+                }
+
+                val juzAmmaDownloaded = remember(currentReciter.id, refreshTick, surahs) {
+                    surahs.count { it.id in 78..114 && localAudioFile(currentReciter, it.id).let { f -> f.exists() && f.length() > 10_000L } }
+                }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 8.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = EmeraldDark,
+                    border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.6f))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text(
+                                    "تحميل جزء عمّ أوفلاين",
+                                    color = SoftGold,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp
+                                )
+                                Text(
+                                    "المحفوظ: $juzAmmaDownloaded / 37 سورة (النبأ إلى الناس)",
+                                    color = Color.White.copy(alpha = 0.8f),
+                                    fontSize = 11.5.sp
+                                )
+                            }
+                            if (isBatchDownloading) {
+                                OutlinedButton(
+                                    onClick = { batchJob?.cancel() },
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, SoftGold)
+                                ) {
+                                    Text("إيقاف", color = SoftGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                }
+                            } else {
+                                Button(
+                                    onClick = { downloadJuzAmma(currentReciter) },
+                                    enabled = juzAmmaDownloaded < 37,
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = ButtonDefaults.buttonColors(containerColor = SoftGold, contentColor = EmeraldDark)
+                                ) {
+                                    Text(
+                                        if (juzAmmaDownloaded >= 37) "مكتمل ✓" else "تحميل الكل",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            }
+                        }
+                        if (isBatchDownloading) {
+                            LinearProgressIndicator(
+                                progress = { (batchDoneCount.toFloat() / batchTotalCount.coerceAtLeast(1)).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)),
+                                color = SoftGold,
+                                trackColor = Color.White.copy(alpha = 0.2f)
+                            )
+                        }
+                    }
                 }
 
                 LazyColumn(
