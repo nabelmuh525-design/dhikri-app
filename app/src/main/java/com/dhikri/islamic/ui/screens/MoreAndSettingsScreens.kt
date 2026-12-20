@@ -57,9 +57,6 @@ fun MoreScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    var wirdEnabled by remember { mutableStateOf(DailyQuranReminders.isWirdEnabled(context)) }
-    var kahfEnabled by remember { mutableStateOf(DailyQuranReminders.isKahfEnabled(context)) }
-    var mulkEnabled by remember { mutableStateOf(DailyQuranReminders.isMulkEnabled(context)) }
 
     Scaffold(
         topBar = { DhikriCompactTopBar(title = "القائمة والأدوات", onBack = onBack) }
@@ -503,6 +500,9 @@ fun SettingsScreen(
     val updateProgress by viewModel.updateProgress.collectAsState()
     val updateStatusMsg by viewModel.updateStatusMsg.collectAsState()
     val context = LocalContext.current
+    var wirdEnabled by remember { mutableStateOf(DailyQuranReminders.isWirdEnabled(context)) }
+    var kahfEnabled by remember { mutableStateOf(DailyQuranReminders.isKahfEnabled(context)) }
+    var mulkEnabled by remember { mutableStateOf(DailyQuranReminders.isMulkEnabled(context)) }
 
     Scaffold(
         topBar = { DhikriCompactTopBar(title = "الإعدادات", onBack = onBack) }
