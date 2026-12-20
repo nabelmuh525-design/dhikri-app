@@ -432,12 +432,6 @@ fun MushafReaderScreen(
                     subtitle = "صفحة $currentPage / 604 • الجزء ${activeAyah?.juzNumber ?: 1} • الحزب ${activeAyah?.hizbNumber ?: 1}",
                     onBack = onBack,
                     actions = {
-                        IconButton(onClick = { viewModel.setMushafFontSize(settings.mushafFontSizeSp - 2f) }) {
-                            Icon(Icons.Default.TextDecrease, contentDescription = "تصغير الخط")
-                        }
-                        IconButton(onClick = { viewModel.setMushafFontSize(settings.mushafFontSizeSp + 2f) }) {
-                            Icon(Icons.Default.TextIncrease, contentDescription = "تكبير الخط")
-                        }
                         IconButton(onClick = { showThemePicker = true }) {
                             Icon(Icons.Default.Palette, contentDescription = "ألوان القراءة لراحة العين")
                         }

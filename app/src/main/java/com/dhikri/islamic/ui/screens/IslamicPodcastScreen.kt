@@ -400,7 +400,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                 }
             }
         } else {
-            val activeShow = selectedShow!!
+            val activeShow = selectedShow ?: return@Scaffold
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -532,7 +532,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                                 modifier = Modifier.padding(24.dp)
                             ) {
-                                Text(loadError!!, color = primaryText, fontSize = 13.5.sp)
+                                Text(loadError.orEmpty(), color = primaryText, fontSize = 13.5.sp)
                                 Button(
                                     onClick = { loadShowEpisodes(activeShow, forceRefresh = true) },
                                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark, contentColor = SoftGold)
