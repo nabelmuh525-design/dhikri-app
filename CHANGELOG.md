@@ -1,5 +1,16 @@
 # سجل التغييرات — CHANGELOG (ذِكري | DHIKRI)
 
+
+## [4.4.3] - 2026-12-21
+### Security & Reliability
+- **PodcastStorage.kt**: Fixed `return@repeat` retry loop bug, added per-episode concurrency lock, safe HTTP `Range` resume with `Content-Range` validation, exact `Content-Length` & minimum size checks, atomic `.part` -> `.bak` -> target promotion, `CancellationException` propagation, and hop-by-hop HTTPS redirect verification.
+- **AppUpdater.kt**: Replaced weak `contentHashCode()` certificate check with full SHA-256 digest compared in constant time (`MessageDigest.isEqual`), enforced fail-closed SHA-256 asset verification, added `versionCode` downgrade protection, hop-by-hop trusted HTTPS redirect checks, and cleanup on failure.
+- **Release Signing (`app/build.gradle.kts` & `.github/workflows/android-release-apk.yml`)**: Removed Debug signing fallback from Release builds, enforced all 4 signing env vars/secrets, separated `verify-and-debug` from `build-release-apk`, added `verify_database.py` gate, and added `apksigner verify` blocking Debug certificates.
+- **PrayerTimesCalculator.kt**: Fixed potential `coerceIn` empty-range crash under extreme manual minute offsets and normalized `eqTime` to `[-12, 12]`.
+- **Database Verification (`scripts/verify_database.py`)**: Added automated SQLite integrity, FK, row-count, duplicate, and tafsir-completeness verification script.
+- **WhatsNewDialog.kt**: Updated release cards for `v4.4.3` and moved previous highlights into the collapsible section.
+- **Tests**: Added `PodcastStorageAndUpdaterTest.kt` covering constant-time SHA-256, downgrade protection, checksum parsing, trusted URLs, and extreme prayer offsets.
+
 ## [4.0.0] — 2026-11-23 (`versionCode = 28`)
 
 ### إصلاحات وتطويرات مواقيت الصلاة (`PrayerTimesCalculator.kt`)

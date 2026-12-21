@@ -280,15 +280,16 @@ object PrayerTimesCalculator {
         val maghribAdj = maghrib + config.offsets.maghrib / 60.0
         isha += config.offsets.isha / 60.0
 
-        // Guarantee monotonic logical ordering (prevents impossible times at polar extremes)
-        val safeFajr = fajr.coerceIn(0.0, dhuhrAdj - 0.5)
-        val safeAsr = asrAdj.coerceIn(dhuhrAdj + 0.5, maghribAdj - 0.25)
+        // Guarantee monotonic logical ordering without empty-range coerceIn crashes under extreme offsets
+        val safeDhuhr = dhuhrAdj.coerceIn(0.5, 22.0)
+        val safeFajr = fajr.coerceIn(0.0, (safeDhuhr - 0.5).coerceAtLeast(0.0))
+        val safeAsr = asrAdj.coerceAtLeast(safeDhuhr + 0.5)
         val safeMaghrib = maghribAdj.coerceAtLeast(safeAsr + 0.25)
         val safeIsha = isha.coerceAtLeast(safeMaghrib + 0.25)
 
         return listOf(
             buildItem("الفجر", safeFajr, localCal),
-            buildItem("الظهر", dhuhrAdj, localCal),
+            buildItem("الظهر", safeDhuhr, localCal),
             buildItem("العصر", safeAsr, localCal),
             buildItem("المغرب", safeMaghrib, localCal),
             buildItem("العشاء", safeIsha, localCal)
@@ -338,7 +339,7 @@ object PrayerTimesCalculator {
         val l = fixAngle(q + 1.915 * sinDeg(g) + 0.020 * sinDeg(2.0 * g))
         val e = 23.439 - 0.00000036 * d
         val ra = atan2Deg(cosDeg(e) * sinDeg(l), cosDeg(l)) / 15.0
-        val eqTime = q / 15.0 - fixHour(ra)
+        val eqTime = fixHour(q / 15.0 - ra).let { if (it > 12.0) it - 24.0 else it }
         val decl = asinDeg(sinDeg(e) * sinDeg(l))
         return decl to eqTime
     }

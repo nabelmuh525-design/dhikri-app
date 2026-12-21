@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.dhikri.islamic.BuildConfig
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -33,22 +34,73 @@ object AppUpdater {
         "release-assets.githubusercontent.com"
     )
     private const val MAX_APK_SIZE_BYTES = 120L * 1024L * 1024L
+    private const val MIN_APK_SIZE_BYTES = 100_000L
+    private const val MAX_REDIRECTS = 5
+
+    /** Computes lowercase hex SHA-256 of raw bytes. */
+    fun sha256Hex(bytes: ByteArray): String =
+        MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+
+    /** Constant-time comparison of two hex SHA-256 digests. */
+    fun constantTimeDigestEquals(expectedHex: String, actualHex: String): Boolean {
+        val e = expectedHex.trim().lowercase()
+        val a = actualHex.trim().lowercase()
+        if (!e.matches(Regex("^[a-f0-9]{64}$")) || !a.matches(Regex("^[a-f0-9]{64}$"))) {
+            return false
+        }
+        return MessageDigest.isEqual(e.toByteArray(Charsets.US_ASCII), a.toByteArray(Charsets.US_ASCII))
+    }
+
+    /** Returns true if candidate versionCode is not a downgrade compared to installedVersionCode. */
+    fun isVersionCodeAllowed(candidateCode: Long, installedCode: Long): Boolean =
+        candidateCode >= installedCode && candidateCode > 0L
+
+    private fun openTrustedHttps(startUrl: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpsURLConnection {
+        var current = startUrl.trim()
+        var redirects = 0
+        while (redirects <= MAX_REDIRECTS) {
+            require(isTrustedHttpsUrl(current)) { "تم حظر رابط غير موثوق" }
+            val url = URL(current)
+            val conn = (url.openConnection() as? HttpsURLConnection)
+                ?: error("الاتصال الآمن HTTPS غير متاح")
+            conn.apply {
+                instanceFollowRedirects = false
+                connectTimeout = connectTimeoutMs
+                readTimeout = readTimeoutMs
+                setRequestProperty("Accept-Encoding", "identity")
+                setRequestProperty("User-Agent", "DHIKRI-Android/${BuildConfig.VERSION_NAME}")
+            }
+            val code = try {
+                conn.responseCode
+            } catch (t: Throwable) {
+                conn.disconnect()
+                throw t
+            }
+            if (code in 301..308) {
+                val loc = conn.getHeaderField("Location")
+                conn.disconnect()
+                if (loc.isNullOrBlank()) error("تحويل HTTP $code بدون عنوان وجهة")
+                current = URL(url, loc).toString()
+                redirects++
+                continue
+            }
+            return conn
+        }
+        error("تجاوز الحد الأقصى للتحويلات")
+    }
 
     suspend fun checkForUpdate(): AppUpdateInfo? = withContext(Dispatchers.IO) {
-        runCatching {
-            val conn = (URL(RELEASES_API).openConnection() as? HttpsURLConnection) ?: return@withContext null
+        var conn: HttpsURLConnection? = null
+        try {
+            conn = (URL(RELEASES_API).openConnection() as? HttpsURLConnection) ?: return@withContext null
             conn.apply {
                 connectTimeout = 10_000
                 readTimeout = 10_000
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "DHIKRI-Android/${BuildConfig.VERSION_NAME}")
             }
-            if (conn.responseCode != 200) {
-                conn.disconnect()
-                return@withContext null
-            }
+            if (conn.responseCode != 200) return@withContext null
             val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            conn.disconnect()
 
             val json = JSONObject(body)
             val tag = json.optString("tag_name").trim().removePrefix("v")
@@ -70,7 +122,7 @@ object AppUpdater {
                     sha256Url = url
                 }
             }
-            if (apkUrl == null) return@withContext null
+            if (apkUrl == null || sha256Url == null) return@withContext null
 
             AppUpdateInfo(
                 latestVersion = tag,
@@ -78,7 +130,13 @@ object AppUpdater {
                 sha256Url = sha256Url,
                 releaseNotes = json.optString("body").ifBlank { "تحسينات وميزات جديدة لتطبيق ذِكري." }
             )
-        }.getOrNull()
+        } catch (ce: CancellationException) {
+            throw ce
+        } catch (_: Throwable) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
     }
 
     suspend fun downloadAndInstall(
@@ -87,30 +145,32 @@ object AppUpdater {
         sha256Url: String? = null,
         onProgress: (Int) -> Unit
     ): Result<Unit> = withContext(Dispatchers.IO) {
-        runCatching {
-            require(isTrustedHttpsUrl(apkUrl)) { "مصدر التحديث غير موثوق" }
+        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val outFile = File(updatesDir, "dhikri-update.apk")
+        var conn: HttpsURLConnection? = null
 
-            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-            val outFile = File(updatesDir, "dhikri-update.apk")
+        try {
+            require(isTrustedHttpsUrl(apkUrl)) { "مصدر التحديث غير موثوق" }
+            // Fail-closed: SHA-256 checksum URL is mandatory for installing updates
+            require(!sha256Url.isNullOrBlank() && isTrustedHttpsUrl(sha256Url)) {
+                "ملف بصمة التحقق SHA-256 غير متوفر أو غير موثوق — تم إلغاء التثبيت حفاظاً على أمانك"
+            }
+
+            val expectedSha = fetchExpectedSha256(sha256Url)
+                ?: error("تعذر جلب بصمة التحقق SHA-256 المطلوبة — تم إلغاء التثبيت حفاظاً على أمانك")
+
             if (outFile.exists()) outFile.delete()
 
-            val conn = (URL(apkUrl).openConnection() as HttpsURLConnection).apply {
-                connectTimeout = 15_000
-                readTimeout = 25_000
-                instanceFollowRedirects = true
-                setRequestProperty("Accept-Encoding", "identity")
-                setRequestProperty("User-Agent", "DHIKRI-Android/${BuildConfig.VERSION_NAME}")
-            }
+            conn = openTrustedHttps(apkUrl, connectTimeoutMs = 15_000, readTimeoutMs = 25_000)
             if (conn.responseCode != 200) {
-                conn.disconnect()
                 error("HTTP ${conn.responseCode}")
             }
-            val finalUrl = conn.url.toString()
-            require(isTrustedHttpsUrl(finalUrl)) { "تم حظر تحويل إلى رابط غير موثوق" }
 
             val rawContentLen = conn.contentLengthLong
             val hasExactLength = rawContentLen > 0L
-            require(!hasExactLength || rawContentLen <= MAX_APK_SIZE_BYTES) { "حجم ملف التحديث يتجاوز الحد الآمن" }
+            require(!hasExactLength || rawContentLen <= MAX_APK_SIZE_BYTES) {
+                "حجم ملف التحديث يتجاوز الحد الآمن"
+            }
 
             val digest = MessageDigest.getInstance("SHA-256")
             var downloaded = 0L
@@ -138,31 +198,38 @@ object AppUpdater {
                 }
             }
             conn.disconnect()
-            require(downloaded > 100_000L && (!hasExactLength || downloaded >= rawContentLen)) {
+            conn = null
+
+            require(downloaded > MIN_APK_SIZE_BYTES && (!hasExactLength || downloaded == rawContentLen)) {
                 "اكتمل التحميل بشكل ناقص — حاول مرة أخرى"
             }
             onProgress(100)
 
+            // 1. Constant-time SHA-256 verification of the downloaded APK
             val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
-
-            // 1. Verify SHA-256 checksum against official release .sha256 asset if available
-            if (!sha256Url.isNullOrBlank() && isTrustedHttpsUrl(sha256Url)) {
-                val expectedSha = fetchExpectedSha256(sha256Url)
-                if (expectedSha != null && !expectedSha.equals(actualSha256, ignoreCase = true)) {
-                    outFile.delete()
-                    error("فشل التحقق من بصمة SHA-256 لملف التحديث")
-                }
+            if (!constantTimeDigestEquals(expectedSha, actualSha256)) {
+                outFile.delete()
+                error("فشل التحقق من بصمة SHA-256 لملف التحديث — تم حذف الملف")
             }
 
-            // 2. Verify downloaded APK package name & signing certificate match the currently installed app
-            if (!verifyApkSignatureMatchesInstalled(context, outFile)) {
+            // 2. Verify package name, non-downgrade versionCode, and full SHA-256 signing cert match
+            if (!verifyApkSignatureAndVersion(context, outFile)) {
                 outFile.delete()
-                error("فشل التحقق من شهادة توقيع التحديث — تم إلغاء التثبيت حفاظاً على أمانك")
+                error("فشل التحقق من شهادة التوقيع أو رقم الإصدار — تم إلغاء التثبيت حفاظاً على أمانك")
             }
 
             withContext(Dispatchers.Main) {
                 launchApkInstaller(context, outFile)
             }
+            Result.success(Unit)
+        } catch (ce: CancellationException) {
+            outFile.delete()
+            throw ce
+        } catch (t: Throwable) {
+            outFile.delete()
+            Result.failure(t)
+        } finally {
+            conn?.disconnect()
         }
     }
 
@@ -174,32 +241,52 @@ object AppUpdater {
         }.getOrDefault(false)
     }
 
-    private fun fetchExpectedSha256(shaUrl: String): String? = runCatching {
-        val conn = (URL(shaUrl).openConnection() as? HttpsURLConnection) ?: return@runCatching null
-        conn.connectTimeout = 8_000
-        conn.readTimeout = 8_000
-        if (conn.responseCode != 200) {
-            conn.disconnect()
-            return@runCatching null
-        }
-        val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }.trim()
-        conn.disconnect()
-        val token = text.split(Regex("\\s+")).firstOrNull()?.trim() ?: return@runCatching null
-        if (token.matches(Regex("^[a-fA-F0-9]{64}$"))) token else null
-    }.getOrNull()
+    internal fun parseSha256Token(text: String): String? {
+        val token = text.trim().split(Regex("\\s+")).firstOrNull()?.trim()?.lowercase() ?: return null
+        return if (token.matches(Regex("^[a-f0-9]{64}$"))) token else null
+    }
 
-    private fun verifyApkSignatureMatchesInstalled(context: Context, apkFile: File): Boolean = runCatching {
+    private fun fetchExpectedSha256(shaUrl: String): String? {
+        var conn: HttpsURLConnection? = null
+        return try {
+            conn = openTrustedHttps(shaUrl, connectTimeoutMs = 8_000, readTimeoutMs = 8_000)
+            if (conn.responseCode != 200) return null
+            val text = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            parseSha256Token(text)
+        } catch (_: Throwable) {
+            null
+        } finally {
+            conn?.disconnect()
+        }
+    }
+
+    private fun extractSignerDigests(sigs: Array<out android.content.pm.Signature>?): Set<String>? {
+        if (sigs.isNullOrEmpty()) return null
+        return sigs.map { sha256Hex(it.toByteArray()) }.toSet()
+    }
+
+    private fun allDigestsMatchConstantTime(installed: Set<String>, archive: Set<String>): Boolean {
+        if (installed.isEmpty() || installed.size != archive.size) return false
+        return installed.all { inst ->
+            archive.any { arch -> constantTimeDigestEquals(inst, arch) }
+        }
+    }
+
+    private fun verifyApkSignatureAndVersion(context: Context, apkFile: File): Boolean = runCatching {
         val pm = context.packageManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
             val installedInfo = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
             val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
                 ?: return@runCatching false
             if (archiveInfo.packageName != context.packageName) return@runCatching false
-            val installedSigs = installedInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray().contentHashCode() }?.toSet()
+            if (!isVersionCodeAllowed(archiveInfo.longVersionCode, installedInfo.longVersionCode)) {
+                return@runCatching false
+            }
+            val installedSigs = extractSignerDigests(installedInfo.signingInfo?.apkContentsSigners)
                 ?: return@runCatching false
-            val archiveSigs = archiveInfo.signingInfo?.apkContentsSigners?.map { it.toByteArray().contentHashCode() }?.toSet()
+            val archiveSigs = extractSignerDigests(archiveInfo.signingInfo?.apkContentsSigners)
                 ?: return@runCatching false
-            installedSigs.isNotEmpty() && installedSigs == archiveSigs
+            allDigestsMatchConstantTime(installedSigs, archiveSigs)
         } else {
             @Suppress("DEPRECATION")
             val installedInfo = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
@@ -208,12 +295,16 @@ object AppUpdater {
                 ?: return@runCatching false
             if (archiveInfo.packageName != context.packageName) return@runCatching false
             @Suppress("DEPRECATION")
-            val installedSigs = installedInfo.signatures?.map { it.toByteArray().contentHashCode() }?.toSet()
+            if (!isVersionCodeAllowed(archiveInfo.versionCode.toLong(), installedInfo.versionCode.toLong())) {
+                return@runCatching false
+            }
+            @Suppress("DEPRECATION")
+            val installedSigs = extractSignerDigests(installedInfo.signatures)
                 ?: return@runCatching false
             @Suppress("DEPRECATION")
-            val archiveSigs = archiveInfo.signatures?.map { it.toByteArray().contentHashCode() }?.toSet()
+            val archiveSigs = extractSignerDigests(archiveInfo.signatures)
                 ?: return@runCatching false
-            installedSigs.isNotEmpty() && installedSigs == archiveSigs
+            allDigestsMatchConstantTime(installedSigs, archiveSigs)
         }
     }.getOrDefault(false)
 

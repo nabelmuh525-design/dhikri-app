@@ -134,30 +134,41 @@ object WhatsNewTracker {
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(
-            title = "تحسين نافذة «ما الجديد»",
-            description = "عرض منظم ببطاقات واضحة تبرز أحدث التغييرات أولاً مع قسم اختياري للتحديثات السابقة.",
-            icon = Icons.Default.AutoAwesome,
-            badge = "جديد"
+            title = "إصلاح تنزيل البودكاست واستئنافه",
+            description = "منع إعادة طلب الحلقة بعد نجاح الاتصال، ودعم الاستئناف الآمن (Range) ومنع تلف الملفات.",
+            icon = Icons.Default.CheckCircle,
+            badge = "إصلاح"
         ),
         WhatsNewEntry(
-            title = "إعادة تصميم صفحات القرآن",
-            description = "فهرس مطوّر ببطاقة آخر قراءة وبحث فوري، ومصحف بإطار ذهبي وشريط سريع للخط ولون الصفحة.",
-            icon = Icons.Default.MenuBook,
+            title = "تعزيز أمان التحديث والتوقيع",
+            description = "التحقق من بصمة SHA-256 الكاملة لشهادة التوقيع وملف APK بمقارنة آمنة وحظر الرجوع لإصدار أقدم.",
+            icon = Icons.Default.Verified,
+            badge = "أمان"
+        ),
+        WhatsNewEntry(
+            title = "دقة مواقيت الصلاة وفحص البيانات",
+            description = "حماية حساب المواقيت من تعارض الإزاحات اليدوية الكبيرة وإضافة تحقق تلقائي لسلامة قاعدة البيانات.",
+            icon = Icons.Default.AutoAwesome,
             badge = "مُحسَّن"
         ),
         WhatsNewEntry(
-            title = "تبويب الختمة وخطة الأسبوع",
-            description = "تبويب مباشر للختمة في الشريط السفلي بدلاً من «آخر استماع» مع خطة 7 أيام ومتابعة التقدم.",
-            icon = Icons.Default.AutoStories
-        ),
-        WhatsNewEntry(
-            title = "استقرار وأمان أفضل",
-            description = "إزالة تكرار أزرار الخط في المصحف وتحسين الأمان البرمجي في شاشة البودكاست.",
+            title = "فصل بناء Debug عن Release",
+            description = "منع توقيع نسخ Release بمفتاح Debug والتحقق من الشهادة في GitHub Actions قبل النشر.",
             icon = Icons.Default.Verified
         )
     )
 
     fun previousEntries(): List<WhatsNewEntry> = listOf(
+        WhatsNewEntry(
+            title = "إعادة تصميم صفحات القرآن و«ما الجديد»",
+            description = "فهرس مطوّر ومصحف بإطار ذهبي وشريط خط/ألوان، ونافذة «ما الجديد» ببطاقات منظمة.",
+            icon = Icons.Default.MenuBook
+        ),
+        WhatsNewEntry(
+            title = "تبويب الختمة وخطة الأسبوع",
+            description = "تبويب مباشر للختمة في الشريط السفلي بدلاً من «آخر استماع» مع خطة 7 أيام.",
+            icon = Icons.Default.AutoStories
+        ),
         WhatsNewEntry(
             title = "أذكار حصن المسلم (134 باباً)",
             description = "إعادة ترتيب وتصميم صفحة الأذكار مع اقتراح ذكي حسب الوقت وفلاتر تصنيف سريعة.",

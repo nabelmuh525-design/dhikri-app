@@ -5,6 +5,17 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
+val releaseKeystorePath = System.getenv("DHIKRI_KEYSTORE_PATH")
+val releaseKeystorePassword = System.getenv("DHIKRI_KEYSTORE_PASSWORD")
+val releaseKeyAlias = System.getenv("DHIKRI_KEY_ALIAS")
+val releaseKeyPassword = System.getenv("DHIKRI_KEY_PASSWORD")
+val hasCompleteReleaseSigning =
+    !releaseKeystorePath.isNullOrBlank() &&
+        file(releaseKeystorePath).isFile &&
+        !releaseKeystorePassword.isNullOrBlank() &&
+        !releaseKeyAlias.isNullOrBlank() &&
+        !releaseKeyPassword.isNullOrBlank()
+
 android {
     namespace = "com.dhikri.islamic"
     compileSdk = 35
@@ -13,8 +24,8 @@ android {
         applicationId = "com.dhikri.islamic"
         minSdk = 24
         targetSdk = 35
-        versionCode = 50
-        versionName = "4.4.2"
+        versionCode = 51
+        versionName = "4.4.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -23,13 +34,12 @@ android {
     }
 
     signingConfigs {
-        create("release") {
-            val keystorePath = System.getenv("DHIKRI_KEYSTORE_PATH")
-            if (!keystorePath.isNullOrBlank()) {
-                storeFile = file(keystorePath)
-                storePassword = System.getenv("DHIKRI_KEYSTORE_PASSWORD") ?: ""
-                keyAlias = System.getenv("DHIKRI_KEY_ALIAS") ?: ""
-                keyPassword = System.getenv("DHIKRI_KEY_PASSWORD") ?: ""
+        if (hasCompleteReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseKeystorePath!!)
+                storePassword = releaseKeystorePassword!!
+                keyAlias = releaseKeyAlias!!
+                keyPassword = releaseKeyPassword!!
             }
         }
     }
@@ -42,11 +52,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            val keystorePath = System.getenv("DHIKRI_KEYSTORE_PATH")
-            signingConfig = if (!keystorePath.isNullOrBlank()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            // Strictly NEVER fall back to debug signing for release builds!
+            if (hasCompleteReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
             }
         }
         debug {
@@ -72,6 +80,20 @@ android {
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val buildingRelease = allTasks.any {
+        it.name.contains("Release", ignoreCase = true) &&
+            (it.name.startsWith("assemble") || it.name.startsWith("bundle") || it.name.startsWith("package"))
+    }
+    if (buildingRelease && !hasCompleteReleaseSigning) {
+        throw GradleException(
+            "Release signing is incomplete. Set DHIKRI_KEYSTORE_PATH (existing file), " +
+                "DHIKRI_KEYSTORE_PASSWORD, DHIKRI_KEY_ALIAS, and DHIKRI_KEY_PASSWORD. " +
+                "Debug signing fallback for Release builds is permanently disabled."
+        )
     }
 }
 
