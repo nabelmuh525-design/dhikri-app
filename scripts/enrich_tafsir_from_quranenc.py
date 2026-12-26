@@ -80,7 +80,7 @@ def fetch_json(url: str, retries: int = 3) -> dict:
     last_err = None
     for attempt in range(retries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "DHIKRI-Android-Builder/4.4.3"})
+            req = urllib.request.Request(url, headers={"User-Agent": "DHIKRI-Android-Builder/5.0.0"})
             with urllib.request.urlopen(req, timeout=45) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except Exception as exc:
@@ -96,7 +96,7 @@ def download_bytes(url: str, retries: int = 2) -> bytes:
     last_err = None
     for attempt in range(retries):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "DHIKRI-Android-Builder/4.4.3"})
+            req = urllib.request.Request(url, headers={"User-Agent": "DHIKRI-Android-Builder/5.0.0"})
             with urllib.request.urlopen(req, timeout=60) as resp:
                 data = resp.read(MAX_UNCOMPRESSED_BYTES + 1)
                 if len(data) > MAX_UNCOMPRESSED_BYTES:
@@ -227,25 +227,20 @@ def main() -> int:
     try:
         catalog = fetch_json(API_LIST_URL).get("translations", [])
     except Exception as exc:
-        print(f"[ERROR] QuranEnc API unreachable ({exc}).")
-        if args.strict:
-            print("[FAIL] --strict mode enabled; restoring backup and aborting build.")
-            restore_sqlite_safe(backup_path, DB_PATH)
-            return 1
-        print("[WARN] Continuing with original bundled database.")
-        return 0
+        print(f"[WARN] Catalog unavailable ({exc}). Trying official SQLite downloads.")
+        catalog = []
 
     by_key = {item["key"]: item for item in catalog}
     imported_counts = {}
     conn = sqlite3.connect(str(DB_PATH))
     try:
         for key in TARGET_KEYS:
-            meta = by_key.get(key)
-            if not meta:
-                print(f"[WARN] {key} not found in QuranEnc Arabic catalog.")
-                continue
-            version = str(meta.get("version", "1.0"))
-            db_url = meta.get("database_url")
+            # The translations index can omit Arabic commentaries. Use only
+            # the existing book keys and QuranEnc's own SQLite distribution.
+            meta = by_key.get(key) or {}
+            stored = conn.execute("SELECT version FROM tafsir_books WHERE book_key = ?", (key,)).fetchone()
+            version = str(meta.get("version") or stored[0])
+            db_url = meta.get("database_url") or f"https://quranenc.com/downloads/sqlite/{key}.zip"
             if db_url:
                 try:
                     raw_zip = download_bytes(db_url)

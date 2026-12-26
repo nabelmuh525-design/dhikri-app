@@ -393,6 +393,7 @@ fun MushafReaderScreen(
         val a = selectedAyah
         selectedTafsirEntries = if (a != null) {
             viewModel.getTafsirForAyah(a.surahId, a.ayahNumber)
+                .filterNot { it.bookKey == "arabic_seraj" && it.textContent.isBlank() && it.footnotes.isNullOrBlank() }
         } else {
             emptyList()
         }

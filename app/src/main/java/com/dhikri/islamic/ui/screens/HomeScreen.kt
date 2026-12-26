@@ -1,8 +1,5 @@
 package com.dhikri.islamic.ui.screens
 
-import android.icu.text.DateFormat
-import android.icu.util.Calendar
-import android.icu.util.ULocale
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -80,6 +77,7 @@ fun HomeScreen(
     onOpenTasbih: () -> Unit,
     onOpenPodcasts: () -> Unit,
     onOpenFavorites: () -> Unit,
+    onOpenSettings: () -> Unit,
     onOpenMore: () -> Unit,
     onOpenHijri: () -> Unit
 ) {
@@ -114,772 +112,536 @@ fun HomeScreen(
     val lastSurahName = surahs.firstOrNull { it.id == (lastRead?.surahId ?: 1) }?.nameArabic ?: "الفاتحة"
     val lastPage = lastRead?.pageNumber ?: 1
     val lastAyah = lastRead?.ayahNumber ?: 1
-    val datePillText = remember {
-        val now = Date()
-        val dayName = SimpleDateFormat("EEEE", Locale("ar")).format(now)
-        val hijri = runCatching {
-            val uLocale = ULocale("ar@calendar=islamic-umalqura")
-            val cal = Calendar.getInstance(uLocale)
-            DateFormat.getDateInstance(DateFormat.MEDIUM, uLocale).format(cal)
-        }.getOrElse { "" }
-        val greg = SimpleDateFormat("d MMMM yyyy", Locale("ar")).format(now)
-        if (hijri.isNotBlank()) "$dayName • $hijri • $greg" else "$dayName • $greg"
+    val datePillText = remember(prayerSchedule.city, nowMillis / 60_000L) {
+        SimpleDateFormat("EEEE • d MMMM yyyy", Locale("ar")).apply {
+            timeZone = java.util.TimeZone.getTimeZone(prayerSchedule.city.timeZoneId)
+        }.format(Date(nowMillis))
     }
+    val navy = Color(0xFF04162C)
+    val next = prayerSchedule.nextPrayer
+    val progress = (lastPage / 604f).coerceIn(0f, 1f)
+    val percentage = java.text.NumberFormat.getPercentInstance(Locale("ar")).format(progress.toDouble())
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .verticalScroll(rememberScrollState()),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        // 1. Sunrise Mosque Hero Header + Overlapping Verse Card
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(335.dp)
+    BoxWithConstraints(Modifier.fillMaxSize().background(navy)) {
+        val heroHeight = (maxHeight - 370.dp).coerceIn(230.dp, 420.dp)
+        Column(
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.home_header_bg),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(285.dp)
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(285.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0x300B1F3B),
-                                Color(0x14FFF8E7),
-                                MaterialTheme.colorScheme.background.copy(alpha = 0.85f)
-                            )
-                        )
-                    )
-            )
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(
-                    onClick = onOpenMore,
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(EmeraldDark.copy(alpha = 0.85f))
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Menu,
-                        contentDescription = "القائمة والمزيد",
-                        tint = SoftGold
-                    )
+            Box(Modifier.fillMaxWidth().background(EmeraldDark)) {
+                Image(
+                    painterResource(R.drawable.home_night), null, Modifier.matchParentSize(),
+                    alignment = Alignment.CenterStart, contentScale = ContentScale.Crop
+                )
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                    0f to navy.copy(alpha = .22f), .50f to navy.copy(alpha = .08f),
+                    .82f to Color.Transparent, 1f to navy
+                )))
+                Column(Modifier.fillMaxWidth().heightIn(min = heroHeight).statusBarsPadding().padding(horizontal = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("ذِكري", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 25.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(prayerSchedule.city.nameArabic, color = Color.White,
+                            modifier = Modifier.clickable { showCityPicker = true }.padding(12.dp))
+                        IconButton(onClick = onOpenSettings) {
+                            Icon(Icons.Default.Settings, "الإعدادات", tint = SoftGold)
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                        Column(Modifier.padding(top = 14.dp, bottom = 80.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Default.Mosque, null, tint = SoftGold, modifier = Modifier.size(32.dp))
+                            Text("صلاة ${next.nameArabic}", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(PrayerTimesCalculator.formatCountdown(prayerSchedule.millisRemaining),
+                                    color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xECFFF8E8),
-                    border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.8f)),
-                    modifier = Modifier
-                        .padding(horizontal = 6.dp)
-                        .clickable { onOpenHijri() }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Surface(onClick = { onContinueReading(lastPage) }, shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFF103258)) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                            Icon(Icons.Default.MenuBook, null, tint = SoftGold, modifier = Modifier.size(42.dp))
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
+                                Text("تابع القراءة", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("سورة $lastSurahName", color = Color.White, fontSize = 15.sp)
+                                Text("صفحة $lastPage • آية $lastAyah", color = Color.White, fontSize = 13.sp)
+                            }
+                        }
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(percentage, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                Box(Modifier.weight(1f).height(7.dp).clip(CircleShape).background(Color(0xFF4E739E))) {
+                                    Box(Modifier.fillMaxHeight().fillMaxWidth(progress).background(SoftGold))
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeTile("المسبحة", Icons.Default.TouchApp, onOpenTasbih)
+                    HomeTile("التلاوات", Icons.Default.Headphones, onOpenRecitations)
+                    HomeTile("البودكاست", Icons.Default.Podcasts, onOpenPodcasts)
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth()) {
+                // Translucent Floating Mini-Player (ONLY visible when Quran or Podcast is playing)
+                if (activePlayback.episodeId.isNotBlank()) {
+                    val miniSwipeX = remember(activePlayback.episodeId) { Animatable(0f) }
+                    val miniScope = rememberCoroutineScope()
+                    val dismissThresholdPx = with(LocalDensity.current) { 100.dp.toPx() }
+                    val offscreenTargetPx = with(LocalDensity.current) { 420.dp.toPx() }
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp)
+                            .padding(bottom = 12.dp)
+                            .offset { IntOffset(miniSwipeX.value.roundToInt(), 0) }
+                            .graphicsLayer {
+                                alpha = (1f - abs(miniSwipeX.value) / (dismissThresholdPx * 2.2f)).coerceIn(0.15f, 1f)
+                            }
+                            .pointerInput(activePlayback.episodeId) {
+                                detectHorizontalDragGestures(
+                                    onDragEnd = {
+                                        miniScope.launch {
+                                            if (abs(miniSwipeX.value) >= dismissThresholdPx) {
+                                                val dir = if (miniSwipeX.value >= 0f) 1f else -1f
+                                                miniSwipeX.animateTo(dir * offscreenTargetPx, tween(180))
+                                                PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_STOP)
+                                            } else {
+                                                miniSwipeX.animateTo(0f, tween(180))
+                                            }
+                                        }
+                                    },
+                                    onDragCancel = {
+                                        miniScope.launch { miniSwipeX.animateTo(0f, tween(180)) }
+                                    },
+                                    onHorizontalDrag = { _, dragAmount ->
+                                        miniScope.launch {
+                                            miniSwipeX.snapTo(miniSwipeX.value + dragAmount)
+                                        }
+                                    }
+                                )
+                            }
+                            .clickable {
+                                if (activePlayback.showId.startsWith("quran_")) {
+                                    onOpenRecitationPlayer()
+                                } else {
+                                    onOpenPodcasts()
+                                }
+                            },
+                        shape = RoundedCornerShape(18.dp),
+                        color = EmeraldDark.copy(alpha = 0.72f),
+                        border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.7f))
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.CalendarMonth,
-                            contentDescription = "التقويم الهجري والمناسبات",
-                            tint = EmeraldDark,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = datePillText,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = EmeraldDark,
-                            maxLines = 1,
-                            textAlign = TextAlign.Center
-                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .clip(CircleShape)
+                                    .background(SoftGold)
+                                    .clickable {
+                                        PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_TOGGLE)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (activePlayback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = if (activePlayback.isPlaying) "إيقاف مؤقت" else "تشغيل",
+                                    tint = EmeraldDark,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = activePlayback.episodeTitle,
+                                    color = Color.White,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = activePlayback.showTitle,
+                                    color = SoftGold,
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    ModernSeek15IconButton(
+                                        isForward = false,
+                                        onClick = {
+                                            PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_REWIND)
+                                        }
+                                    )
+                                    ModernSeek15IconButton(
+                                        isForward = true,
+                                        onClick = {
+                                            PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_FORWARD)
+                                        }
+                                    )
+                                }
+                            }
+                            IconButton(
+                                onClick = {
+                                    PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_STOP)
+                                },
+                                modifier = Modifier.size(26.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "إغلاق المشغل",
+                                    tint = Color.White.copy(alpha = 0.85f),
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
                     }
                 }
 
-                IconButton(
-                    onClick = { viewModel.setDarkMode(!effectiveDark) },
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(EmeraldDark.copy(alpha = 0.85f))
-                ) {
-                    Icon(
-                        imageVector = if (effectiveDark) Icons.Default.DarkMode else Icons.Default.WbSunny,
-                        contentDescription = if (effectiveDark) "الوضع الداكن" else "الوضع الفاتح",
-                        tint = SoftGold
-                    )
+            }
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                .background(Color(0xFF0D2849), RoundedCornerShape(14.dp)),
+                verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onOpenMore) { Icon(Icons.Default.Menu, "المزيد", tint = Color.White) }
+                Text(datePillText, Modifier.weight(1f).clickable(onClick = onOpenHijri).padding(vertical = 12.dp),
+                    textAlign = TextAlign.Center, color = Color.White, fontSize = 14.sp)
+                IconButton(onClick = { viewModel.setDarkMode(!effectiveDark) }) {
+                    Icon(if (effectiveDark) Icons.Default.DarkMode else Icons.Default.WbSunny,
+                        "تبديل مظهر التطبيق", tint = SoftGold)
                 }
             }
-
-            Column(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .statusBarsPadding()
-                    .padding(top = 56.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "ذِكْري",
-                    fontSize = 54.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = EmeraldDark,
-                    lineHeight = 64.sp
-                )
-                Spacer(Modifier.height(4.dp))
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    HorizontalDivider(
-                        modifier = Modifier.width(34.dp),
-                        thickness = 1.dp,
-                        color = EmeraldDark.copy(alpha = 0.55f)
-                    )
-                    Text(
-                        text = "رفيقك في طريق الطمأنينة",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = EmeraldDark,
-                        fontWeight = FontWeight.Bold
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.width(34.dp),
-                        thickness = 1.dp,
-                        color = EmeraldDark.copy(alpha = 0.55f)
-                    )
-                }
-            }
-
-            // Translucent Floating Mini-Player (ONLY visible when Quran or Podcast is playing)
-            if (activePlayback.episodeId.isNotBlank()) {
-                val miniSwipeX = remember(activePlayback.episodeId) { Animatable(0f) }
-                val miniScope = rememberCoroutineScope()
-                val dismissThresholdPx = with(LocalDensity.current) { 100.dp.toPx() }
-                val offscreenTargetPx = with(LocalDensity.current) { 420.dp.toPx() }
+            Spacer(Modifier.height(12.dp))
+            Box(Modifier.fillMaxWidth()) {
+                // Clean Verse Banner
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .padding(horizontal = 20.dp)
-                        .padding(bottom = 72.dp)
-                        .offset { IntOffset(miniSwipeX.value.roundToInt(), 0) }
-                        .graphicsLayer {
-                            alpha = (1f - abs(miniSwipeX.value) / (dismissThresholdPx * 2.2f)).coerceIn(0.15f, 1f)
-                        }
-                        .pointerInput(activePlayback.episodeId) {
-                            detectHorizontalDragGestures(
-                                onDragEnd = {
-                                    miniScope.launch {
-                                        if (abs(miniSwipeX.value) >= dismissThresholdPx) {
-                                            val dir = if (miniSwipeX.value >= 0f) 1f else -1f
-                                            miniSwipeX.animateTo(dir * offscreenTargetPx, tween(180))
-                                            PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_STOP)
-                                        } else {
-                                            miniSwipeX.animateTo(0f, tween(180))
-                                        }
-                                    }
-                                },
-                                onDragCancel = {
-                                    miniScope.launch { miniSwipeX.animateTo(0f, tween(180)) }
-                                },
-                                onHorizontalDrag = { _, dragAmount ->
-                                    miniScope.launch {
-                                        miniSwipeX.snapTo(miniSwipeX.value + dragAmount)
-                                    }
-                                }
-                            )
-                        }
-                        .clickable {
-                            if (activePlayback.showId.startsWith("quran_")) {
-                                onOpenRecitationPlayer()
-                            } else {
-                                onOpenPodcasts()
-                            }
-                        },
-                    shape = RoundedCornerShape(18.dp),
-                    color = EmeraldDark.copy(alpha = 0.72f),
-                    border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.7f))
+                        .padding(horizontal = 18.dp)
+                        .shadow(6.dp, RoundedCornerShape(22.dp)),
+                    shape = RoundedCornerShape(22.dp),
+                    color = navy,
+                    border = BorderStroke(1.2.dp, SoftGold.copy(alpha = 0.75f))
                 ) {
-                    Row(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            .padding(horizontal = 8.dp, vertical = 10.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(SoftGold)
-                                .clickable {
-                                    PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_TOGGLE)
-                                },
-                            contentAlignment = Alignment.Center
+                        Text(
+                            text = "﴿ أَلَا بِذِكۡرِ ٱللَّهِ تَطۡمَئِنُّ ٱلۡقُلُوبُ ﴾",
+                            fontFamily = HafsFontFamily,
+                            fontSize = 20.sp,
+                            color = Color(0xFFFFF3D1),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(12.dp))
+
+            // In-App Update Notification Banner
+            availableUpdate?.let { update ->
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 10.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFFFFF4D6),
+                    border = BorderStroke(1.5.dp, SoftGold),
+                    shadowElevation = 4.dp
+                ) {
+                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = if (activePlayback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                contentDescription = if (activePlayback.isPlaying) "إيقاف مؤقت" else "تشغيل",
-                                tint = EmeraldDark,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = activePlayback.episodeTitle,
-                                color = Color.White,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = activePlayback.showTitle,
-                                color = SoftGold,
-                                fontSize = 10.5.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(2.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.weight(1f)
                             ) {
-                                ModernSeek15IconButton(
-                                    isForward = false,
-                                    onClick = {
-                                        PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_REWIND)
-                                    }
-                                )
-                                ModernSeek15IconButton(
-                                    isForward = true,
-                                    onClick = {
-                                        PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_FORWARD)
-                                    }
-                                )
+                                Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = EmeraldDark)
+                                Column {
+                                    Text(
+                                        "تحديث جديد متاح (v${update.latestVersion})",
+                                        fontWeight = FontWeight.Bold,
+                                        color = EmeraldDark
+                                    )
+                                    Text(
+                                        "اضغط للتحديث المباشر دون حذف بياناتك",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = Color(0xFF5A4519)
+                                    )
+                                }
+                            }
+                            Button(
+                                onClick = { viewModel.installAppUpdate(context) },
+                                enabled = updateProgress == null,
+                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark, contentColor = SoftGold)
+                            ) {
+                                Text(if (updateProgress != null) "${updateProgress}%" else "تحديث الآن")
                             }
                         }
-                        IconButton(
-                            onClick = {
-                                PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_STOP)
-                            },
-                            modifier = Modifier.size(26.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Close,
-                                contentDescription = "إغلاق المشغل",
-                                tint = Color.White.copy(alpha = 0.85f),
-                                modifier = Modifier.size(16.dp)
+                        updateProgress?.let { pct ->
+                            LinearProgressIndicator(
+                                progress = { pct / 100f },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = EmeraldDark
                             )
                         }
                     }
                 }
             }
 
-            // Clean Verse Banner
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp)
-                    .shadow(6.dp, RoundedCornerShape(22.dp)),
-                shape = RoundedCornerShape(22.dp),
-                color = if (effectiveDark) Color(0xFF132642) else Color(0xFFFFF8E8),
-                border = BorderStroke(1.2.dp, SoftGold.copy(alpha = 0.75f))
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "﴿ أَلَا بِذِكۡرِ ٱللَّهِ تَطۡمَئِنُّ ٱلۡقُلُوبُ ﴾",
-                        fontFamily = HafsFontFamily,
-                        fontSize = 22.sp,
-                        color = if (effectiveDark) Color(0xFFFFF3D1) else Color(0xFF2B2112),
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
-
-        Spacer(Modifier.height(12.dp))
-
-        // In-App Update Notification Banner
-        availableUpdate?.let { update ->
+            // Prayer Times & Live Countdown Card
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = 10.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = Color(0xFFFFF4D6),
-                border = BorderStroke(1.5.dp, SoftGold),
-                shadowElevation = 4.dp
+                    .shadow(4.dp, RoundedCornerShape(20.dp)),
+                shape = RoundedCornerShape(20.dp),
+                color = EmeraldDark,
+                border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.65f))
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Brush.verticalGradient(listOf(Color(0xFF14345E), EmeraldDark)))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(
-                        Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "الصلاة القادمة: ${prayerSchedule.nextPrayer.nameArabic} • ${prayerSchedule.nextPrayer.formatted12h()}",
+                                color = SoftGold,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 14.sp,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "متبقي ${PrayerTimesCalculator.formatCountdown(prayerSchedule.millisRemaining)}",
+                                color = Color.White,
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 18.sp
+                            )
+                        }
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = EmeraldDark)
-                            Column {
-                                Text(
-                                    "تحديث جديد متاح (v${update.latestVersion})",
-                                    fontWeight = FontWeight.Bold,
-                                    color = EmeraldDark
-                                )
-                                Text(
-                                    "اضغط للتحديث المباشر دون حذف بياناتك",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color(0xFF5A4519)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = Color.White.copy(alpha = 0.12f),
+                                modifier = Modifier.clickable { showCityPicker = true }
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                ) {
+                                    Icon(Icons.Default.LocationOn, contentDescription = "المدينة", tint = SoftGold, modifier = Modifier.size(14.dp))
+                                    Text(prayerSchedule.city.nameArabic, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            IconButton(
+                                onClick = { viewModel.setPreAdhanReminderEnabled(context, !settings.preAdhanReminderEnabled) },
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (settings.preAdhanReminderEnabled) SoftGold.copy(alpha = 0.25f)
+                                        else Color.White.copy(alpha = 0.10f)
+                                    )
+                            ) {
+                                Icon(
+                                    imageVector = if (settings.preAdhanReminderEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
+                                    contentDescription = "تنبيه قبل الأذان",
+                                    tint = if (settings.preAdhanReminderEnabled) SoftGold else Color.White.copy(alpha = 0.75f),
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
-                        Button(
-                            onClick = { viewModel.installAppUpdate(context) },
-                            enabled = updateProgress == null,
-                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark, contentColor = SoftGold)
-                        ) {
-                            Text(if (updateProgress != null) "${updateProgress}%" else "تحديث الآن")
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        prayerSchedule.prayers.forEach { p ->
+                            val isNext = p.nameArabic == prayerSchedule.nextPrayer.nameArabic
+                            Surface(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isNext) SoftGold.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.07f),
+                                border = if (isNext) BorderStroke(1.dp, SoftGold) else null
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Text(
+                                        text = p.nameArabic,
+                                        fontSize = 10.sp,
+                                        fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isNext) SoftGold else Color.White.copy(alpha = 0.85f),
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = p.formatted12h().replace(" ص", "").replace(" م", ""),
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = Color.White,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
                         }
                     }
-                    updateProgress?.let { pct ->
-                        LinearProgressIndicator(
-                            progress = { pct / 100f },
-                            modifier = Modifier.fillMaxWidth(),
-                            color = EmeraldDark
-                        )
-                    }
                 }
             }
-        }
 
-        // Dedicated Continue Reading Card
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .shadow(4.dp, RoundedCornerShape(18.dp))
-                .clickable { onContinueReading(lastPage) },
-            shape = RoundedCornerShape(18.dp),
-            color = EmeraldDark,
-            border = BorderStroke(1.2.dp, SoftGold)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .clip(CircleShape)
-                            .background(SoftGold.copy(alpha = 0.22f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Bookmark,
-                            contentDescription = null,
-                            tint = SoftGold,
-                            modifier = Modifier.size(24.dp)
-                        )
+            if (showCityPicker) {
+                AlertDialog(
+                    onDismissRequest = { showCityPicker = false },
+                    title = { Text("اختر مدينتك لمواقيت الصلاة", fontWeight = FontWeight.Bold) },
+                    text = {
+                        Column(
+                            modifier = Modifier.verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            PrayerTimesCalculator.cities.forEach { city ->
+                                val selected = city.nameArabic == settings.prayerCityName
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            viewModel.setPrayerCityName(context, city.nameArabic)
+                                            showCityPicker = false
+                                        },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (selected) EmeraldDark else MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Text(
+                                        text = city.nameArabic,
+                                        color = if (selected) SoftGold else MaterialTheme.colorScheme.onSurface,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                    )
+                                }
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { showCityPicker = false }) { Text("إغلاق") }
                     }
-                    Column {
-                        Text(
-                            text = "متابعة القراءة",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = SoftGold
-                        )
-                        Text(
-                            text = "سورة $lastSurahName • صفحة $lastPage (آية $lastAyah)",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.92f)
-                        )
-                    }
-                }
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = SoftGold
-                ) {
-                    Text(
-                        text = "أكمل",
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF1F1604),
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
-                    )
-                }
+                )
             }
-        }
 
-        Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
 
-        // Prayer Times & Live Countdown Card
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .shadow(4.dp, RoundedCornerShape(20.dp)),
-            shape = RoundedCornerShape(20.dp),
-            color = EmeraldDark,
-            border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.65f))
-        ) {
+            // 2. 2x3 Feature Grid (All Adhkar consolidated under one "الأذكار" button)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color(0xFF14345E), EmeraldDark)))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "الصلاة القادمة: ${prayerSchedule.nextPrayer.nameArabic} • ${prayerSchedule.nextPrayer.formatted12h()}",
-                            color = SoftGold,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            maxLines = 1
-                        )
-                        Text(
-                            text = "متبقي ${PrayerTimesCalculator.formatCountdown(prayerSchedule.millisRemaining)}",
-                            color = Color.White,
-                            fontWeight = FontWeight.ExtraBold,
-                            fontSize = 18.sp
-                        )
-                    }
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = Color.White.copy(alpha = 0.12f),
-                            modifier = Modifier.clickable { showCityPicker = true }
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                Icon(Icons.Default.LocationOn, contentDescription = "المدينة", tint = SoftGold, modifier = Modifier.size(14.dp))
-                                Text(prayerSchedule.city.nameArabic, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            }
-                        }
-                        IconButton(
-                            onClick = { viewModel.setPreAdhanReminderEnabled(context, !settings.preAdhanReminderEnabled) },
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    if (settings.preAdhanReminderEnabled) SoftGold.copy(alpha = 0.25f)
-                                    else Color.White.copy(alpha = 0.10f)
-                                )
-                        ) {
-                            Icon(
-                                imageVector = if (settings.preAdhanReminderEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
-                                contentDescription = "تنبيه قبل الأذان",
-                                tint = if (settings.preAdhanReminderEnabled) SoftGold else Color.White.copy(alpha = 0.75f),
-                                modifier = Modifier.size(18.dp)
-                            )
-                        }
-                    }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeTile("المصحف", Icons.Default.MenuBook, onOpenQuran)
+                    HomeTile("الأذكار", Icons.Default.VolunteerActivism, onOpenAdhkarTab)
+                    HomeTile("المفضلة", Icons.Default.Star, onOpenFavorites)
                 }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    prayerSchedule.prayers.forEach { p ->
-                        val isNext = p.nameArabic == prayerSchedule.nextPrayer.nameArabic
-                        Surface(
-                            modifier = Modifier.weight(1f),
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isNext) SoftGold.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.07f),
-                            border = if (isNext) BorderStroke(1.dp, SoftGold) else null
-                        ) {
-                            Column(
-                                modifier = Modifier.padding(vertical = 6.dp, horizontal = 2.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text(
-                                    text = p.nameArabic,
-                                    fontSize = 10.sp,
-                                    fontWeight = if (isNext) FontWeight.Bold else FontWeight.Medium,
-                                    color = if (isNext) SoftGold else Color.White.copy(alpha = 0.85f),
-                                    maxLines = 1
-                                )
-                                Text(
-                                    text = p.formatted12h().replace(" ص", "").replace(" م", ""),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                }
+                if (todayTasbih > 0) Text("اليوم: $todayTasbih تسبيحة", Modifier.clickable { onOpenTasbih() }, color = Color.White)
             }
-        }
+            Spacer(Modifier.height(14.dp))
 
-        if (showCityPicker) {
-            AlertDialog(
-                onDismissRequest = { showCityPicker = false },
-                title = { Text("اختر مدينتك لمواقيت الصلاة", fontWeight = FontWeight.Bold) },
-                text = {
-                    Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        PrayerTimesCalculator.cities.forEach { city ->
-                            val selected = city.nameArabic == settings.prayerCityName
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        viewModel.setPrayerCityName(context, city.nameArabic)
-                                        showCityPicker = false
-                                    },
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (selected) EmeraldDark else MaterialTheme.colorScheme.surfaceVariant
-                            ) {
-                                Text(
-                                    text = city.nameArabic,
-                                    color = if (selected) SoftGold else MaterialTheme.colorScheme.onSurface,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                                )
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(onClick = { showCityPicker = false }) { Text("إغلاق") }
-                }
-            )
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        // 2. 2x3 Feature Grid (All Adhkar consolidated under one "الأذكار" button)
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                HomeGradientCard(
-                    title = "عداد التسبيح",
-                    subtitle = if (todayTasbih > 0) "اليوم: $todayTasbih تسبيحة" else "سبح .. واحصل على الأجر",
-                    icon = Icons.Default.TouchApp,
-                    colors = listOf(Color(0xFF4F8B5F), Color(0xFF1F5733)),
-                    contentColor = Color.White,
-                    iconTint = Color(0xFFF6D97A),
-                    modifier = Modifier.weight(1f),
-                    onClick = onOpenTasbih
-                )
-                HomeGradientCard(
-                    title = "المصحف الكريم",
-                    subtitle = "قراءة وتفسير ومعاني",
-                    icon = Icons.Default.MenuBook,
-                    colors = listOf(Color(0xFFF3E2BC), Color(0xFFD6B36D)),
-                    contentColor = Color(0xFF281E0E),
-                    iconTint = Color(0xFF4A3310),
-                    modifier = Modifier.weight(1f),
-                    onClick = onOpenQuran
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                HomeGradientCard(
-                    title = "الأذكار",
-                    subtitle = "الصباح، المساء، وكل الأذكار",
-                    icon = Icons.Default.VolunteerActivism,
-                    colors = listOf(Color(0xFF8B7AD4), Color(0xFF4F3E8E)),
-                    contentColor = Color.White,
-                    iconTint = Color(0xFFFFF4D1),
-                    modifier = Modifier.weight(1f),
-                    onClick = onOpenAdhkarTab
-                )
-                HomeGradientCard(
-                    title = "الاستماع للقرآن",
-                    subtitle = "تلاوات خاشعة أوفلاين",
-                    icon = Icons.Default.Headphones,
-                    colors = listOf(Color(0xFF4CA5C2), Color(0xFF1C6B8A)),
-                    contentColor = Color.White,
-                    iconTint = Color.White,
-                    modifier = Modifier.weight(1f),
-                    onClick = onOpenRecitations
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                HomeGradientCard(
-                    title = "المفضلة",
-                    subtitle = "أذكارك وعلاماتك دائماً",
-                    icon = Icons.Default.Star,
-                    colors = listOf(Color(0xFFF6CC80), Color(0xFFC99136)),
-                    contentColor = Color(0xFF2B1F09),
-                    iconTint = Color(0xFF7A5311),
-                    modifier = Modifier.weight(1f),
-                    onClick = onOpenFavorites
-                )
-                HomeGradientCard(
-                    title = "بودكاست",
-                    subtitle = "برامج وسيرة وتأملات",
-                    icon = Icons.Default.Podcasts,
-                    colors = listOf(Color(0xFF28588A), Color(0xFF0E294D)),
-                    contentColor = Color.White,
-                    iconTint = SoftGold,
-                    modifier = Modifier.weight(1f),
-                    onClick = onOpenPodcasts
-                )
-            }
-        }
-
-        Spacer(Modifier.height(14.dp))
-
-        // 3. Bottom Inspirational Pill
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 4.dp),
-            shape = RoundedCornerShape(18.dp),
-            color = if (effectiveDark) Color(0xFF132642) else Color(0xFFF5EFE3),
-            border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.45f))
-        ) {
-            Row(
+            // 3. Bottom Inspirational Pill
+            Surface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(horizontal = 24.dp, vertical = 4.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = if (effectiveDark) Color(0xFF132642) else Color(0xFFF5EFE3),
+                border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.45f))
             ) {
-                Icon(
-                    imageVector = Icons.Default.FavoriteBorder,
-                    contentDescription = null,
-                    tint = if (effectiveDark) SoftGold else EmeraldDark,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    text = "كل ذكر لله .. يقرّبك من الله",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (effectiveDark) Color.White else EmeraldDark
-                )
-                Spacer(Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.Default.Spa,
-                    contentDescription = null,
-                    tint = Color(0xFF2E7D32),
-                    modifier = Modifier.size(18.dp)
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.FavoriteBorder,
+                        contentDescription = null,
+                        tint = if (effectiveDark) SoftGold else EmeraldDark,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        text = "كل ذكر لله .. يقرّبك من الله",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (effectiveDark) Color.White else EmeraldDark
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Default.Spa,
+                        contentDescription = null,
+                        tint = Color(0xFF2E7D32),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
-        }
 
-        Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(16.dp))
+        }
     }
 }
 
 @Composable
-private fun HomeGradientCard(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    colors: List<Color>,
-    contentColor: Color,
-    iconTint: Color,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = modifier
-            .height(126.dp)
-            .shadow(4.dp, RoundedCornerShape(20.dp))
-            .clip(RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(colors))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = title,
-                tint = iconTint,
-                modifier = Modifier.size(34.dp)
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = contentColor,
-                textAlign = TextAlign.Center,
-                maxLines = 1
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelMedium,
-                color = contentColor.copy(alpha = 0.88f),
-                textAlign = TextAlign.Center,
-                maxLines = 1
-            )
+private fun RowScope.HomeTile(label: String, icon: ImageVector, action: () -> Unit) {
+    Surface(onClick = action, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp),
+        color = Color(0xFF103258)) {
+        Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, tint = SoftGold, modifier = Modifier.size(32.dp))
+            Spacer(Modifier.height(6.dp))
+            Text(label, color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center)
         }
     }
 }
-
 
 @Composable
 private fun ModernSeek15IconButton(

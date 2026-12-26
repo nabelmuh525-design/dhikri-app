@@ -302,9 +302,12 @@ class PreAdhanReminderWorker(
                 .setContentIntent(pi)
                 .build()
 
-            runCatching {
+            try {
                 NotificationManagerCompat.from(context).notify(NOTIF_ID_PRE_ADHAN, notification)
                 prefs.edit().putString(KEY_LAST_PRE_KEY, dedupKey).apply()
+            } catch (_: SecurityException) {
+                // Permission can change after the initial check. Allow a later retry.
+                return
             }
         }
 
@@ -338,8 +341,11 @@ class PreAdhanReminderWorker(
                     .setContentIntent(istighfarPi)
                     .build()
 
-                runCatching {
+                try {
                     NotificationManagerCompat.from(context).notify(NOTIF_ID_POST_ISTIGHFAR, istighfarNotif)
+                } catch (_: SecurityException) {
+                    // Permission can change after the initial check. Allow a later retry.
+                    return
                 }
             }
 
@@ -363,8 +369,11 @@ class PreAdhanReminderWorker(
                         .setContentIntent(adhkarPi)
                         .build()
 
-                    runCatching {
+                    try {
                         NotificationManagerCompat.from(context).notify(NOTIF_ID_ADHKAR, adhkarNotif)
+                    } catch (_: SecurityException) {
+                        // Permission can change after the initial check. Allow a later retry.
+                        return
                     }
                 }
             }

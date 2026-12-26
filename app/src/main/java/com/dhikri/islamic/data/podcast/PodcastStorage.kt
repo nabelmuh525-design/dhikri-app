@@ -232,7 +232,7 @@ object PodcastStorage {
             var code = conn.responseCode
 
             // Handle 416 Range Not Satisfiable (stale partial file) by restarting cleanly once
-            if (code == HttpURLConnection.HTTP_RANGE_NOT_SATISFIABLE && existingOffset > 0L) {
+            if (code == 416 && existingOffset > 0L) {
                 conn.disconnect()
                 activeConn = null
                 temp.delete()

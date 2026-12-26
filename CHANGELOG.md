@@ -1,6 +1,13 @@
 # سجل التغييرات — CHANGELOG (ذِكري | DHIKRI)
 
 
+## [5.0.0] - 2026-12-27
+
+- اعتماد مشهد المسجد الليلي الثابت على الرئيسية، مع العد التنازلي ونسبة التقدم في المصحف واختصارات الصوتيات والمسبحة.
+- فصل التطبيق التجريبي عن التثبيت الرسمي والاحتفاظ بمعرّف الإصدار الرسمي ومخطط قاعدة البيانات.
+- معالجة سحب إذن الإشعارات عند إرسال التذكيرات.
+- دعم ملفات SQLite الرسمية من QuranEnc عند غياب الكتب العربية عن الفهرس، والتحقق من محتوى السراج وحجب بطاقات الشرح الفارغة.
+
 ## [4.4.3] - 2026-12-21
 ### Security & Reliability
 - **PodcastStorage.kt**: Fixed `return@repeat` retry loop bug, added per-episode concurrency lock, safe HTTP `Range` resume with `Content-Range` validation, exact `Content-Length` & minimum size checks, atomic `.part` -> `.bak` -> target promotion, `CancellationException` propagation, and hop-by-hop HTTPS redirect verification.

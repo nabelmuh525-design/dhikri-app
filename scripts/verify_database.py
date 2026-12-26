@@ -7,10 +7,12 @@ Pass --require-tafsir to strictly verify required tafsirs (arabic_moyassar & ara
   - all 114 surahs present
   - zero duplicates
   - zero missing ayahs masked by duplicates
-  - zero NULL/empty text_content rows
+  - nonempty commentary and exact source match for the sparse Seraj glossary
 """
 
 import argparse
+import hashlib
+import json
 import sqlite3
 import sys
 from pathlib import Path
@@ -74,7 +76,18 @@ def verify_tafsir_book(cur: sqlite3.Cursor, key: str) -> list[str]:
         errs.append(f"tafsir[{key}]: expected 114 distinct surahs, got {distinct_surahs}")
     if dups:
         errs.append(f"tafsir[{key}]: found {dups} duplicate (surah_id, ayah_number) entries")
-    if empties:
+    if key == "arabic_seraj":
+        # The original glossary has no note for 2,582 verses. Check every
+        # verse, note and footnote against QuranEnc downloads/sqlite/arabic_seraj.zip.
+        # Revalidate the source manually before accepting any new edition.
+        rows = [tuple(row) for row in cur.execute(
+            "SELECT surah_id, ayah_number, text_content, footnotes FROM tafsir_entries "
+            "WHERE book_key = ? ORDER BY surah_id, ayah_number", (key,)
+        )]
+        payload = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+        if hashlib.sha256(payload).hexdigest() != "975d01117fc0791e262f86b733ee48fc732c4446453dffe27749286af70d9565":
+            errs.append("Seraj glossary differs from the verified QuranEnc source")
+    elif empties:
         errs.append(f"tafsir[{key}]: found {empties} empty/NULL text_content rows")
     if missing:
         errs.append(f"tafsir[{key}]: missing {missing} ayahs compared to ayahs table")

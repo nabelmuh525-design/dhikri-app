@@ -134,6 +134,16 @@ object WhatsNewTracker {
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(
+            title = "واجهة رئيسية جديدة",
+            description = "مشهد المسجد الليلي ثابت طوال اليوم، مع عدّ تنازلي للصلاة القادمة وبطاقة لمتابعة القراءة ونسبة التقدّم في المصحف.",
+            icon = Icons.Default.AutoAwesome
+        )
+    )
+
+    fun previousEntries(): List<WhatsNewEntry> = release443() + olderEntries()
+
+    private fun release443(): List<WhatsNewEntry> = listOf(
+        WhatsNewEntry(
             title = "إصلاح تنزيل البودكاست واستئنافه",
             description = "منع إعادة طلب الحلقة بعد نجاح الاتصال، ودعم الاستئناف الآمن (Range) ومنع تلف الملفات.",
             icon = Icons.Default.CheckCircle,
@@ -158,7 +168,7 @@ object WhatsNewTracker {
         )
     )
 
-    fun previousEntries(): List<WhatsNewEntry> = listOf(
+    private fun olderEntries(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(
             title = "إعادة تصميم صفحات القرآن و«ما الجديد»",
             description = "فهرس مطوّر ومصحف بإطار ذهبي وشريط خط/ألوان، ونافذة «ما الجديد» ببطاقات منظمة.",

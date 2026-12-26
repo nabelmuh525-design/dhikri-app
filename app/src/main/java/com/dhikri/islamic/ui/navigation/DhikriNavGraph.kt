@@ -180,6 +180,7 @@ fun DhikriAppShell(
                         onOpenTasbih = { navController.navigate(Routes.TASBIH) },
                         onOpenPodcasts = { navController.navigate(Routes.PODCASTS) },
                         onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
+                        onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                         onOpenMore = { navController.navigate(Routes.MORE) },
                         onOpenHijri = { navController.navigate(Routes.HIJRI) }
                     )
