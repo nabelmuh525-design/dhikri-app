@@ -25,11 +25,14 @@ jobs:
           java-version: '17'
 
       # 3. Android SDK
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android Platform 35 & Build Tools
-        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;34.0.0" "build-tools;35.0.0"
+      - name: Prepare API 35 and release verification tools on the hosted runner
+        run: |
+          set -eu
+          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] || [ ! -x "$ANDROID_HOME/build-tools/34.0.0/aapt" ]; then
+            "$SDKMANAGER" "platforms;android-35" "build-tools;34.0.0"
+          fi
+          test -x "$ANDROID_HOME/build-tools/34.0.0/apksigner"
 
       # 4. Python
       - name: Set up Python 3.11
@@ -121,7 +124,7 @@ jobs:
           EXPECTED_CERT_SHA256: ${{ secrets.DHIKRI_RELEASE_CERT_SHA256 }}
         run: |
           APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n1)
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n1)
+          APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
           CERT_OUT=$("$APKSIGNER" verify --print-certs "$APK_FILE")
           echo "$CERT_OUT"
           if echo "$CERT_OUT" | grep -qi "Android Debug"; then
