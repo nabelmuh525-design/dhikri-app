@@ -110,6 +110,7 @@ fun MushafReaderScreen(
     onBack: () -> Unit,
     onOpenDownloads: () -> Unit
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     var currentPage by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(initialPage.coerceIn(1, 604)) }
     var pendingSurahId by remember { mutableIntStateOf(if(currentPage==initialPage) initialSurahId else 0) }
     var pendingAyahNumber by remember { mutableIntStateOf(initialAyahNumber) }
@@ -158,7 +159,9 @@ fun MushafReaderScreen(
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     val currentView = LocalView.current
-    val palette = readingThemeByKey(settings.readingThemeKey)
+    val preferred = readingThemeByKey(settings.readingThemeKey)
+    val palette = if (preferred.isDark == tones.dark) preferred else
+        readingThemeByKey(if (tones.dark) "amoled_dark" else "parchment")
 
     DisposableEffect(currentView) {
         currentView.keepScreenOn = true
@@ -570,7 +573,7 @@ fun MushafReaderScreen(
                             drawContent()
                             if (fold != 0f) {
                                 val shadow = Color.Black.copy(alpha = kotlin.math.abs(fold) * .32f)
-                                val stops = listOf(shadow, Color.White.copy(alpha=.13f),Color.Transparent)
+                                val stops = listOf(shadow, tones.ink.copy(alpha=.13f),Color.Transparent)
                                 drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(if (fold > 0f) stops else stops.reversed()))
                             }
                         }.illumination(palette.accentColor),
@@ -629,16 +632,16 @@ fun MushafReaderScreen(
                             .padding(10.dp)
                             .clickable { isFullScreen = false },
                         shape = RoundedCornerShape(14.dp),
-                        color = EmeraldDark.copy(alpha = 0.82f),
-                        border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.7f))
+                        color = tones.panel.copy(alpha = 0.82f),
+                        border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.7f))
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Icon(Icons.Default.FullscreenExit, contentDescription = "إظهار الأشرطة", tint = SoftGold, modifier = Modifier.size(16.dp))
-                            Text("إظهار الأشرطة", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Icon(Icons.Default.FullscreenExit, contentDescription = "إظهار الأشرطة", tint = tones.accent, modifier = Modifier.size(16.dp))
+                            Text("إظهار الأشرطة", color = tones.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
@@ -699,7 +702,7 @@ fun MushafReaderScreen(
                     .padding(bottom = 28.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("سورة $surahName — آية ${ayah.ayahNumber}", style = MaterialTheme.typography.titleLarge, color = SoftGold)
+                Text("سورة $surahName — آية ${ayah.ayahNumber}", style = MaterialTheme.typography.titleLarge, color = tones.accent)
                 Text(ayah.textHafsV20, fontFamily = HafsFontFamily, fontSize = 22.sp, lineHeight = 38.sp)
 
                 Button(
@@ -712,7 +715,7 @@ fun MushafReaderScreen(
                     enabled = !loadingAyah,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark, contentColor = SoftGold)
+                    colors = ButtonDefaults.buttonColors(containerColor = tones.panel, contentColor = tones.accent)
                 ) {
                     Icon(if (isPlayingAyahAudio) Icons.Default.Pause else Icons.Default.PlayCircleFilled, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
@@ -724,7 +727,7 @@ fun MushafReaderScreen(
                 }
 
                 audioStatusText?.let { msg ->
-                    Text(msg, fontSize = 12.sp, color = SoftGold, fontWeight = FontWeight.SemiBold)
+                    Text(msg, fontSize = 12.sp, color = tones.accent, fontWeight = FontWeight.SemiBold)
                 }
 
                 // Sleek Icon + 1-Line Label Quick Actions Row (zero broken Arabic text)
@@ -796,13 +799,13 @@ fun MushafReaderScreen(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
-                            border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.3f))
+                            border = BorderStroke(0.8.dp, tones.accent.copy(alpha = 0.3f))
                         ) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                                    Text(label, fontWeight = FontWeight.Bold, color = SoftGold)
+                                    Text(label, fontWeight = FontWeight.Bold, color = tones.accent)
                                     IconButton(onClick = { speakArabicMeaning(entry.textContent) }, modifier = Modifier.size(30.dp)) {
-                                        Icon(Icons.Default.RecordVoiceOver, contentDescription = "نطق الشرح", tint = SoftGold, modifier = Modifier.size(18.dp))
+                                        Icon(Icons.Default.RecordVoiceOver, contentDescription = "نطق الشرح", tint = tones.accent, modifier = Modifier.size(18.dp))
                                     }
                                 }
                                 Text(entry.textContent, lineHeight = 24.sp)
@@ -839,7 +842,7 @@ fun MushafReaderScreen(
         ) {
             Surface(
                 modifier = Modifier.fillMaxSize(),
-                color = EmeraldDark
+                color = tones.panel
             ) {
                 Column(
                     modifier = Modifier
@@ -858,24 +861,24 @@ fun MushafReaderScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "مشغل الآية — سورة $playerSurahName",
-                                color = SoftGold,
+                                color = tones.accent,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 18.sp
                             )
                             Text(
                                 text = (ayahReciters.firstOrNull { it.id == selectedReciterId } ?: ayahReciters.first()).nameArabic,
-                                color = Color.White.copy(alpha = 0.72f),
+                                color = tones.ink.copy(alpha = 0.72f),
                                 fontSize = 13.sp
                             )
                         }
                         Surface(
                             shape = RoundedCornerShape(999.dp),
-                            color = SoftGold.copy(alpha = 0.18f),
-                            border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.55f))
+                            color = tones.accent.copy(alpha = 0.18f),
+                            border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.55f))
                         ) {
                             Text(
                                 text = if (totalAyahsInSurah > 0) "آية ${playerAyah.ayahNumber} / $totalAyahsInSurah" else "آية ${playerAyah.ayahNumber}",
-                                color = SoftGold,
+                                color = tones.accent,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
@@ -888,7 +891,7 @@ fun MushafReaderScreen(
                                 showAyahPlayer = false
                             }
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "إغلاق المشغل", tint = Color.White)
+                            Icon(Icons.Default.Close, contentDescription = "إغلاق المشغل", tint = tones.ink)
                         }
                     }
 
@@ -899,8 +902,8 @@ fun MushafReaderScreen(
                             .weight(1f)
                             .padding(vertical = 18.dp),
                         shape = RoundedCornerShape(22.dp),
-                        color = Color(0xFF122B4F),
-                        border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.4f))
+                        color = tones.surface(Color(0xFF122B4F)),
+                        border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.4f))
                     ) {
                         Column(
                             modifier = Modifier
@@ -912,7 +915,7 @@ fun MushafReaderScreen(
                         ) {
                             Text(
                                 text = "﴿ الآية ${playerAyah.ayahNumber} ﴾",
-                                color = SoftGold,
+                                color = tones.accent,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 15.sp
                             )
@@ -922,7 +925,7 @@ fun MushafReaderScreen(
                                 fontFamily = HafsFontFamily,
                                 fontSize = 25.sp,
                                 lineHeight = 44.sp,
-                                color = Color.White,
+                                color = tones.ink,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -949,12 +952,12 @@ fun MushafReaderScreen(
                                             }
                                         },
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (isSel) SoftGold else Color(0xFF193764),
-                                    border = BorderStroke(1.dp, if (isSel) SoftGold else SoftGold.copy(alpha = 0.35f))
+                                    color = if (isSel) tones.accent else tones.surface(Color(0xFF193764)),
+                                    border = BorderStroke(1.dp, if (isSel) tones.accent else tones.accent.copy(alpha = 0.35f))
                                 ) {
                                     Text(
                                         text = rec.shortLabel,
-                                        color = if (isSel) EmeraldDark else Color.White,
+                                        color = if (isSel) tones.panel else tones.ink,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 11.5.sp,
                                         textAlign = TextAlign.Center,
@@ -968,8 +971,8 @@ fun MushafReaderScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(14.dp),
-                            color = Color.White.copy(alpha = 0.05f),
-                            border = BorderStroke(0.8.dp, Color.White.copy(alpha = 0.12f))
+                            color = tones.ink.copy(alpha = 0.05f),
+                            border = BorderStroke(0.8.dp, tones.ink.copy(alpha = 0.12f))
                         ) {
                             Row(
                                 modifier = Modifier
@@ -986,18 +989,18 @@ fun MushafReaderScreen(
                                         modifier = Modifier
                                             .size(9.dp)
                                             .clip(CircleShape)
-                                            .background(if (isPlayingAyahAudio) Color(0xFF34D399) else SoftGold)
+                                            .background(if (isPlayingAyahAudio) Color(0xFF34D399) else tones.accent)
                                     )
                                     Text(
                                         text = audioStatusText ?: "جاهز للتشغيل",
-                                        color = Color.White,
+                                        color = tones.ink,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
                                 Text(
                                     text = "التكرار: $repeatLabel",
-                                    color = SoftGold,
+                                    color = tones.accent,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold
                                 )
@@ -1007,8 +1010,8 @@ fun MushafReaderScreen(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(24.dp),
-                            color = Color(0xFF122B4F),
-                            border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.45f))
+                            color = tones.surface(Color(0xFF122B4F)),
+                            border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.45f))
                         ) {
                             Column(
                                 modifier = Modifier
@@ -1027,14 +1030,14 @@ fun MushafReaderScreen(
                                             enabled = canGoPrev,
                                             modifier = Modifier.size(54.dp),
                                             colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                                containerColor = Color(0xFF193764),
-                                                contentColor = Color.White
+                                                containerColor = tones.surface(Color(0xFF193764)),
+                                                contentColor = tones.ink
                                             )
                                         ) {
                                             Icon(Icons.Default.SkipPrevious, contentDescription = "الآية السابقة", modifier = Modifier.size(28.dp))
                                         }
                                         Spacer(Modifier.height(4.dp))
-                                        Text("السابقة", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                                        Text("السابقة", color = tones.ink.copy(alpha = 0.8f), fontSize = 11.sp)
                                     }
 
                                     FilledIconButton(
@@ -1042,7 +1045,7 @@ fun MushafReaderScreen(
                                         modifier = Modifier.size(72.dp),
                                         colors = IconButtonDefaults.filledIconButtonColors(
                                             containerColor = SoftGold,
-                                            contentColor = EmeraldDark
+                                            contentColor = tones.panel
                                         )
                                     ) {
                                         Icon(
@@ -1058,14 +1061,14 @@ fun MushafReaderScreen(
                                             enabled = canGoNext,
                                             modifier = Modifier.size(54.dp),
                                             colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                                containerColor = Color(0xFF193764),
-                                                contentColor = Color.White
+                                                containerColor = tones.surface(Color(0xFF193764)),
+                                                contentColor = tones.ink
                                             )
                                         ) {
                                             Icon(Icons.Default.SkipNext, contentDescription = "الآية التالية", modifier = Modifier.size(28.dp))
                                         }
                                         Spacer(Modifier.height(4.dp))
-                                        Text("التالية", color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                                        Text("التالية", color = tones.ink.copy(alpha = 0.8f), fontSize = 11.sp)
                                     }
                                 }
 
@@ -1081,10 +1084,10 @@ fun MushafReaderScreen(
                                         modifier = Modifier.weight(1f),
                                         shape = RoundedCornerShape(14.dp),
                                         colors = ButtonDefaults.outlinedButtonColors(
-                                            containerColor = if (repeatMode != 0) SoftGold.copy(alpha = 0.2f) else Color(0xFF193764),
-                                            contentColor = if (repeatMode != 0) SoftGold else Color.White
+                                            containerColor = if (repeatMode != 0) tones.accent.copy(alpha = 0.2f) else tones.surface(Color(0xFF193764)),
+                                            contentColor = if (repeatMode != 0) tones.accent else tones.ink
                                         ),
-                                        border = BorderStroke(1.dp, if (repeatMode != 0) SoftGold else SoftGold.copy(alpha = 0.35f))
+                                        border = BorderStroke(1.dp, if (repeatMode != 0) tones.accent else tones.accent.copy(alpha = 0.35f))
                                     ) {
                                         Icon(Icons.Default.Repeat, contentDescription = null, modifier = Modifier.size(18.dp))
                                         Spacer(Modifier.width(6.dp))
@@ -1123,9 +1126,9 @@ fun MushafReaderScreen(
                                     shape = RoundedCornerShape(14.dp),
                                     colors = ButtonDefaults.outlinedButtonColors(
                                         containerColor = SoftGold.copy(alpha = 0.14f),
-                                        contentColor = SoftGold
+                                        contentColor = tones.accent
                                     ),
-                                    border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.6f))
+                                    border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.6f))
                                 ) {
                                     Icon(Icons.Default.Image, contentDescription = null, modifier = Modifier.size(18.dp))
                                     Spacer(Modifier.width(8.dp))
@@ -1148,21 +1151,22 @@ private fun AyahActionChip(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Surface(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(14.dp),
-        color = if (highlighted) SoftGold.copy(alpha = 0.22f) else EmeraldDark.copy(alpha = 0.85f),
-        border = BorderStroke(1.dp, if (highlighted) SoftGold else SoftGold.copy(alpha = 0.45f))
+        color = if (highlighted) tones.accent.copy(alpha = 0.22f) else EmeraldDark.copy(alpha = 0.85f),
+        border = BorderStroke(1.dp, if (highlighted) tones.accent else tones.accent.copy(alpha = 0.45f))
     ) {
         Column(
             modifier = Modifier.padding(vertical = 10.dp, horizontal = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            Icon(icon, contentDescription = label, tint = SoftGold, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = label, tint = tones.accent, modifier = Modifier.size(20.dp))
             Text(
                 text = label,
-                color = Color.White,
+                color = tones.ink,
                 fontSize = 11.5.sp,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,

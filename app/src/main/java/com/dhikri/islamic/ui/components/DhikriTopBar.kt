@@ -30,14 +30,15 @@ fun DhikriCompactTopBar(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        Color(0xFF020D1D),
-                        Color(0xFF0A213D)
+                        tones.surface(Color(0xFF020D1D)),
+                        tones.surface(Color(0xFF0A213D))
                     )
                 )
             )
@@ -58,7 +59,7 @@ fun DhikriCompactTopBar(
                     Icon(
                         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                         contentDescription = "رجوع",
-                        tint = SoftGold
+                        tint = tones.accent
                     )
                 }
             } else {
@@ -73,7 +74,7 @@ fun DhikriCompactTopBar(
             ) {
                 Text(
                     text = title,
-                    color = SoftGold,
+                    color = tones.accent,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -83,7 +84,7 @@ fun DhikriCompactTopBar(
                 if (!subtitle.isNullOrBlank()) {
                     Text(
                         text = subtitle,
-                        color = Color.White.copy(alpha = 0.92f),
+                        color = tones.ink.copy(alpha = 0.92f),
                         fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -91,7 +92,7 @@ fun DhikriCompactTopBar(
                 }
             }
 
-            CompositionLocalProvider(LocalContentColor provides SoftGold) {
+            CompositionLocalProvider(LocalContentColor provides tones.accent) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     content = actions

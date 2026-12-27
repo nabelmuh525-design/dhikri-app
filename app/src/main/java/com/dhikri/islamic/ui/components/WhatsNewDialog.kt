@@ -134,13 +134,13 @@ object WhatsNewTracker {
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(
-            title = "مكتبة التلاوات",
-            description = "تصفّح بطاقات القرّاء، واختر قارئًا للبحث عن سورة باسمها أو رقمها ومتابعة تنزيل جزء عمّ.",
+            title = "القبلة والتقويم الهجري",
+            description = "اتبع السهم الذهبي نحو الكعبة، وتصفّح أيام الأسبوع والمناسبات القادمة من التقويم.",
             icon = Icons.Default.AutoAwesome
         ),
         WhatsNewEntry(
-            title = "المصحف والتلاوات",
-            description = "تابع القراءة من داخل المصحف. اضغط على آية ثم اختر استماع بصوت الحصري لسماعها مباشرة دون فتح المشغّل.",
+            title = "المظهر النهاري والليلي",
+            description = "بدّل المظهر من الرئيسية أو الإعدادات. تتغيّر خلفية الرئيسية والقبلة وألوان الشاشات مع اختيارك.",
             icon = Icons.Default.AutoAwesome
         )
     )
@@ -216,6 +216,7 @@ fun WhatsNewDialog(
     highlights: List<String>? = null,
     onDismiss: () -> Unit
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val context = LocalContext.current
     var liveBullets by remember(version, highlights) {
         mutableStateOf(highlights)
@@ -248,8 +249,8 @@ fun WhatsNewDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(26.dp),
-            color = Color(0xFF0B1F3B),
-            border = BorderStroke(1.4.dp, SoftGold.copy(alpha = 0.75f)),
+            color = tones.surface(Color(0xFF0B1F3B)),
+            border = BorderStroke(1.4.dp, tones.accent.copy(alpha = 0.75f)),
             shadowElevation = 16.dp,
             modifier = Modifier
                 .fillMaxWidth()
@@ -262,7 +263,7 @@ fun WhatsNewDialog(
                         .fillMaxWidth()
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color(0xFF14345E), Color(0xFF0B1F3B))
+                                colors = listOf(tones.surface(Color(0xFF14345E)), tones.surface(Color(0xFF0B1F3B)))
                             )
                         )
                         .padding(horizontal = 20.dp, vertical = 18.dp)
@@ -283,7 +284,7 @@ fun WhatsNewDialog(
                             Icon(
                                 imageVector = Icons.Default.AutoAwesome,
                                 contentDescription = null,
-                                tint = SoftGold,
+                                tint = tones.accent,
                                 modifier = Modifier.size(26.dp)
                             )
                         }
@@ -294,18 +295,18 @@ fun WhatsNewDialog(
                             ) {
                                 Text(
                                     text = "ما الجديد في ذِكري",
-                                    color = SoftGold,
+                                    color = tones.accent,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(999.dp),
-                                    color = SoftGold.copy(alpha = 0.18f),
-                                    border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.55f))
+                                    color = tones.accent.copy(alpha = 0.18f),
+                                    border = BorderStroke(0.8.dp, tones.accent.copy(alpha = 0.55f))
                                 ) {
                                     Text(
                                         text = "v$version",
-                                        color = SoftGold,
+                                        color = tones.accent,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
@@ -314,14 +315,14 @@ fun WhatsNewDialog(
                             }
                             Text(
                                 text = "أحدث التحسينات والإضافات في هذا الإصدار",
-                                color = Color.White.copy(alpha = 0.72f),
+                                color = tones.ink.copy(alpha = 0.72f),
                                 fontSize = 12.sp
                             )
                         }
                     }
                 }
 
-                HorizontalDivider(color = SoftGold.copy(alpha = 0.22f))
+                HorizontalDivider(color = tones.accent.copy(alpha = 0.22f))
 
                 // Scrollable cards body
                 Column(
@@ -351,8 +352,8 @@ fun WhatsNewDialog(
                         // Collapsible earlier updates
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = Color.White.copy(alpha = 0.04f),
-                            border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.22f)),
+                            color = tones.ink.copy(alpha = 0.04f),
+                            border = BorderStroke(0.8.dp, tones.accent.copy(alpha = 0.22f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { showPrevious = !showPrevious }
@@ -366,14 +367,14 @@ fun WhatsNewDialog(
                             ) {
                                 Text(
                                     text = "تحديثات سابقة مميزة (${earlierEntries.size})",
-                                    color = SoftGold.copy(alpha = 0.9f),
+                                    color = tones.accent.copy(alpha = 0.9f),
                                     fontSize = 12.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Icon(
                                     imageVector = if (showPrevious) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                                     contentDescription = null,
-                                    tint = SoftGold.copy(alpha = 0.9f),
+                                    tint = tones.accent.copy(alpha = 0.9f),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -423,12 +424,13 @@ private fun WhatsNewCard(
     entry: WhatsNewEntry,
     compact: Boolean = false
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = if (compact) EmeraldDark.copy(alpha = 0.55f) else Color(0xFF14345E).copy(alpha = 0.65f),
+        color = if (compact) tones.panel.copy(alpha = 0.55f) else tones.surface(Color(0xFF14345E)).copy(alpha = 0.65f),
         border = BorderStroke(
             width = 0.8.dp,
-            color = if (compact) Color.White.copy(alpha = 0.08f) else SoftGold.copy(alpha = 0.28f)
+            color = if (compact) tones.ink.copy(alpha = 0.08f) else tones.accent.copy(alpha = 0.28f)
         ),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -449,7 +451,7 @@ private fun WhatsNewCard(
                 Icon(
                     imageVector = entry.icon,
                     contentDescription = null,
-                    tint = SoftGold,
+                    tint = tones.accent,
                     modifier = Modifier.size(if (compact) 16.dp else 20.dp)
                 )
             }
@@ -463,7 +465,7 @@ private fun WhatsNewCard(
                 ) {
                     Text(
                         text = entry.title,
-                        color = Color.White,
+                        color = tones.ink,
                         fontSize = if (compact) 13.sp else 13.8.sp,
                         fontWeight = if (entry.description.isEmpty()) FontWeight.Normal else FontWeight.Bold,
                         lineHeight = 19.sp,
@@ -472,11 +474,11 @@ private fun WhatsNewCard(
                     if (!entry.badge.isNullOrBlank()) {
                         Surface(
                             shape = RoundedCornerShape(6.dp),
-                            color = SoftGold.copy(alpha = 0.2f)
+                            color = tones.accent.copy(alpha = 0.2f)
                         ) {
                             Text(
                                 text = entry.badge,
-                                color = SoftGold,
+                                color = tones.accent,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
@@ -487,7 +489,7 @@ private fun WhatsNewCard(
                 if (entry.description.isNotBlank()) {
                     Text(
                         text = entry.description,
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = tones.ink.copy(alpha = 0.78f),
                         fontSize = 12.3.sp,
                         lineHeight = 18.sp
                     )

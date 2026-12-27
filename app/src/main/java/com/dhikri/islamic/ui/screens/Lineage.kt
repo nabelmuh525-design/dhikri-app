@@ -48,22 +48,24 @@ internal fun Gilded(label:String,modifier:Modifier=Modifier,action:()->Unit) {
 
 @Composable
 internal fun Rosette() {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Row(Modifier.fillMaxWidth().padding(horizontal=22.dp),verticalAlignment=Alignment.CenterVertically) {
-        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(SoftGold,Color.Transparent))))
-        Text("  ۞  ",color=SoftGold,fontSize=16.sp)
-        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent,SoftGold))))
+        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(tones.accent,Color.Transparent))))
+        Text("  ۞  ",color=tones.accent,fontSize=16.sp)
+        Box(Modifier.weight(1f).height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent,tones.accent))))
     }
 }
 
 @Composable
 internal fun ArchScene(id:Int,title:String,button:String,action:()->Unit) {
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(Midnight)
-        .border(1.dp,SoftGold.copy(.8f),RoundedCornerShape(26.dp)).clickable(onClick=action)) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(tones.paper)
+        .border(1.dp,tones.accent.copy(.8f),RoundedCornerShape(26.dp)).clickable(onClick=action)) {
         Column(Modifier.fillMaxWidth().padding(12.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-            Box(Modifier.fillMaxWidth().height(236.dp).clip(MasjidArch).border(1.dp,SoftGold,MasjidArch)) {
+            Box(Modifier.fillMaxWidth().height(236.dp).clip(MasjidArch).border(1.dp,tones.accent,MasjidArch)) {
                 Artwork(id,Modifier.matchParentSize())
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Midnight,Midnight.copy(.65f),Color.Transparent,Color.Transparent,Midnight.copy(.65f)))))
-                Text(title,Modifier.align(Alignment.TopCenter).padding(top=47.dp),color=Color.White,fontWeight=FontWeight.Bold,fontSize=24.sp)
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(tones.paper,tones.paper.copy(.65f),Color.Transparent,Color.Transparent,tones.paper.copy(.65f)))))
+                Text(title,Modifier.align(Alignment.TopCenter).padding(top=47.dp),color=tones.ink,fontWeight=FontWeight.Bold,fontSize=24.sp)
             }
             Spacer(Modifier.height(8.dp))
             Gilded(button,Modifier.fillMaxWidth(.8f),action)
@@ -73,6 +75,7 @@ internal fun ArchScene(id:Int,title:String,button:String,action:()->Unit) {
 
 @Composable
 internal fun Medallion(progress:Float,label:String,detail:String) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Box(Modifier.fillMaxWidth().padding(vertical=9.dp),contentAlignment=Alignment.Center) {
         Canvas(Modifier.size(255.dp)) {
             val radius=size.minDimension*.39f
@@ -84,12 +87,12 @@ internal fun Medallion(progress:Float,label:String,detail:String) {
                     lineTo(center.x+radius*.10f,center.y-radius*1.16f)
                     lineTo(center.x+radius*.15f,center.y-radius*.97f)
                 }
-                drawPath(petal,SoftGold.copy(.33f),style=Stroke(1.dp.toPx()))
+                drawPath(petal,tones.accent.copy(.33f),style=Stroke(1.dp.toPx()))
             } }
-            drawCircle(Brush.radialGradient(listOf(Color(0xFF102948),Midnight)),radius)
-            drawCircle(SoftGold.copy(.62f),radius,style=Stroke(2.dp.toPx()))
+            drawCircle(Brush.radialGradient(listOf(tones.surface(Color(0xFF102948)),tones.paper)),radius)
+            drawCircle(tones.accent.copy(.62f),radius,style=Stroke(2.dp.toPx()))
             val sweep=360f*progress.coerceIn(0f,1f)
-            for (width in listOf(16,9,5)) drawArc(SoftGold.copy(if(width==5)1f else .18f),-90f,sweep,false,
+            for (width in listOf(16,9,5)) drawArc(tones.accent.copy(if(width==5)1f else .18f),-90f,sweep,false,
                 Offset(center.x-radius,center.y-radius),androidx.compose.ui.geometry.Size(radius*2,radius*2),style=Stroke(width.dp.toPx(),cap=StrokeCap.Round))
             val a=Math.toRadians((sweep-90).toDouble())
             drawCircle(Color(0xFFFFF3B8),4.dp.toPx(),center+Offset(cos(a).toFloat()*radius,sin(a).toFloat()*radius))
@@ -97,7 +100,7 @@ internal fun Medallion(progress:Float,label:String,detail:String) {
         Column(Modifier.width(166.dp),horizontalAlignment=Alignment.CenterHorizontally) {
             Text(label,color=Color(0xFFFFEBC4),fontSize=39.sp,fontWeight=FontWeight.Bold)
             Rosette()
-            Text(detail,color=Color.White,fontSize=15.sp)
+            Text(detail,color=tones.ink,fontSize=15.sp)
         }
     }
 }

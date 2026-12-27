@@ -150,6 +150,19 @@ fun DhikriTheme(
     MaterialTheme(
         colorScheme = if (darkTheme) DarkColors else LightColors,
         typography = DhikriTypography,
-        content = content
+        content = { androidx.compose.runtime.CompositionLocalProvider(LocalTones provides (if (darkTheme) Night else Day), content = content) }
     )
 }
+
+internal class AppTones(val dark: Boolean) {
+    val scene = if (dark) R.drawable.home_night else R.drawable.home_day
+    val ink = if (dark) Color.White else Color(0xFF102945)
+    val accent = if (dark) SoftGold else Color(0xFF80540C)
+    val paper = if (dark) Color(0xFF021326) else IvoryBackground
+    val panel = if (dark) EmeraldDark else Color(0xFFE3ECF5)
+    fun surface(night: Color) = if (dark) night else IvorySurface.copy(alpha = night.alpha)
+    fun muted(night: Color) = if (dark) night else Color(0xFF415B75)
+}
+private val Night = AppTones(true)
+private val Day = AppTones(false)
+internal val LocalTones = androidx.compose.runtime.staticCompositionLocalOf { Night }

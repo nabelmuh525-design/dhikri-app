@@ -305,7 +305,6 @@ fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> 
             topBar = {
                 DhikriCompactTopBar(
                     title = "اتجاه القبلة",
-                    subtitle = "$activeLocationLabel • ${qiblaBearing.roundToInt()}° • $distanceKm كم عن الكعبة",
                     onBack = onBack
                 )
             }
@@ -314,15 +313,13 @@ fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> 
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(padding).verticalScroll(rememberScrollState())
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(15.dp)
-            ) {
+                    .padding(bottom = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
                 var menu by remember { mutableStateOf(false) }
                 var guidance by remember { mutableStateOf(false) }
                 Box {
-                    OutlinedButton(onClick={menu=true},modifier=Modifier.fillMaxWidth(.78f),
-                        border=BorderStroke(1.dp,goldAccent)) {
+                    TextButton(onClick = { menu = true }) {
                         Icon(Icons.Default.LocationOn,null)
                         Text("  $activeLocationLabel  ⌄",fontSize=18.sp)
                     }
@@ -330,17 +327,77 @@ fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> 
                         cities.forEach { c-> DropdownMenuItem(text={Text(c.nameArabic)},onClick={selectedCity=c;onCity(c.nameArabic);menu=false}) }
                     }
                 }
-                if(guidance) AlertDialog(onDismissRequest={guidance=false}, title={Text("معايرة البوصلة")},
+                if (guidance) {
+                    AlertDialog(onDismissRequest={guidance=false}, title={Text("معايرة البوصلة")},
                     text={Text("ابتعد عن المعادن والمغناطيس. حرّك الهاتف على شكل الرقم 8 عدة مرات، ثم ضعه أفقيًا وانتظر ثبات القراءة. يُحسب الاتجاه من المدينة المختارة.")},
                     confirmButton={TextButton(onClick={guidance=false}) {Text("حسنًا")}})
+                }
 
+                Box(Modifier.fillMaxWidth().height(158.dp)) {
+                    Image(painterResource(if (isDarkTheme) R.drawable.kaaba_night else R.drawable.kaaba_day),
+                        "الكعبة المشرفة", Modifier.matchParentSize(), contentScale = ContentScale.Crop)
+                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                        0f to bgGradient.first().copy(alpha=.48f), .27f to Color.Transparent,
+                        .65f to Color.Transparent, 1f to bgGradient[1])))
+                }
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Box(Modifier.widthIn(max=282.dp).fillMaxWidth(.79f).aspectRatio(1f),
+                        contentAlignment = Alignment.Center) {
+                        val rim = if (isAligned) Color(0xFF39BF84) else goldAccent
+                        Canvas(Modifier.fillMaxSize()) {
+                            val r = size.minDimension / 2f
+                            drawCircle(Brush.radialGradient(listOf(cardBg, bgGradient.first())), r)
+                            drawCircle(rim,r-2.dp.toPx(),style=Stroke(3.dp.toPx()))
+                            drawCircle(goldAccent.copy(.6f),r-7.dp.toPx(),style=Stroke(1.dp.toPx()))
+                            drawCircle(goldAccent.copy(.24f),r*.74f,style=Stroke(1.dp.toPx()))
+                        }
+                        Canvas(Modifier.fillMaxSize().rotate(if (hasSensor && reliable) dialRotation else 0f)) {
+                            val r = size.minDimension / 2f
+                            for (i in 0 until 120) {
+                                val a = Math.toRadians(i * 3.0 - 90)
+                                val unit = Offset(kotlin.math.cos(a).toFloat(), kotlin.math.sin(a).toFloat())
+                                val major = i % 5 == 0
+                                drawLine(goldAccent.copy(if (major) 1f else .55f),
+                                    center + unit * (r * .90f), center + unit * (r * if (major) .79f else .85f),
+                                    if (major) 2.dp.toPx() else 1.dp.toPx(), StrokeCap.Round)
+                            }
+                        }
+                        if (hasSensor && reliable) {
+                            Box(Modifier.fillMaxSize().rotate(needleRotation),contentAlignment = Alignment.Center) {
+                                Image(painterResource(R.drawable.kaaba_icon), "اتجاه الكعبة",
+                                    Modifier.align(Alignment.TopCenter).padding(top = 32.dp).size(30.dp)
+                                        .rotate(-needleRotation).clip(CircleShape).border(1.dp, goldAccent, CircleShape),
+                                    contentScale = ContentScale.Crop)
+                                Canvas(Modifier.fillMaxSize()) {
+                                    val r = size.minDimension / 2f
+                                    val x = center.x
+                                    val y = center.y
+                                    for (side in listOf(-1f,1f)) {
+                                        val facet = Path().apply {
+                                            moveTo(x,y-r*.49f)
+                                            lineTo(x+side*r*.102f,y+r*.17f)
+                                            lineTo(x,y+r*.68f)
+                                            close()
+                                        }
+                                        drawPath(facet,Brush.verticalGradient(if (side<0f)
+                                            listOf(Color(0xFFFFF2AE),SoftGold,Color(0xFFA05D0A))
+                                            else listOf(SoftGold,Color(0xFFAA6207),Color(0xFFFFDF87))))
+                                    }
+                                }
+                            }
+                        } else {
+                            Icon(Icons.Default.Explore, null, tint = goldAccent, modifier = Modifier.size(54.dp))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(14.dp))
                 // Alignment Status Pill
                 val statusText = when {
                     !hasSensor -> "لا يتوفر حساس بوصلة — اتجه نحو الزاوية ${qiblaBearing.roundToInt()}° من الشمال"
                     !reliable -> "انتظر ثبات القراءة، وأبعد الهاتف عن المعادن وعاير البوصلة"
                     isAligned -> "أنت باتجاه القبلة تقريبًا"
-                    diffToQibla > 0 -> "أدِر الهاتف قليلاً نحو اليمين (${abs(diffToQibla).roundToInt()}°)"
-                    else -> "أدِر الهاتف قليلاً نحو اليسار (${abs(diffToQibla).roundToInt()}°)"
+                    diffToQibla > 0 -> "استدر نحو اليمين (${abs(diffToQibla).roundToInt()}°)"
+                    else -> "استدر نحو اليسار (${abs(diffToQibla).roundToInt()}°)"
                 }
                 Surface(
                     shape = RoundedCornerShape(20.dp),
@@ -362,203 +419,26 @@ fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> 
                             text = statusText,
                             color = if (isAligned && hasSensor) Color.White else primaryText,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 13.5.sp,
+                            fontSize = 16.sp,
                             textAlign = TextAlign.Center
                         )
                     }
                 }
 
-                // Luxury Compass Dial — MUST be LTR so East (ق) is physically RIGHT (90°) and West (غ) is LEFT (270°)
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                    Box(
-                        modifier = Modifier.size(286.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val cx = size.width / 2f
-                            val cy = size.height / 2f
-                            val outerR = size.minDimension / 2f - 10.dp.toPx()
-
-                            drawCircle(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFF153461), Color(0xFF0A1D38), Color(0xFF050F1F)),
-                                    center = Offset(cx, cy),
-                                    radius = outerR
-                                ),
-                                radius = outerR
-                            )
-                            drawCircle(
-                                color = if (isAligned && hasSensor) Color(0xFF5BE39D) else SoftGold,
-                                radius = outerR,
-                                style = Stroke(width = 3.dp.toPx())
-                            )
-                            repeat(8) { n ->
-                                val a=Math.PI*n/4
-                                val len=outerR*(if(n%2==0).65f else .44f)
-                                fun spoke(d:Double,l:Float)=Offset(cx+cos(d).toFloat()*l,cy+sin(d).toFloat()*l)
-                                val tip=spoke(a,len)
-                                for(sign in listOf(-1,1)) {
-                                    val edge=spoke(a+.38*sign,outerR*.19f)
-                                    drawPath(Path().apply{moveTo(cx,cy);lineTo(tip.x,tip.y);lineTo(edge.x,edge.y);close()},
-                                        if(sign>0) Color(0xFFB97D22) else Color(0xFFFFDD8D))
-                                }
-                            }
-                            repeat(16) { index ->
-                                val a = Math.PI * index / 8.0
-                                val tip = if (index % 2 == 0) .72f else .51f
-                                fun point(angle: Double, length: Float) = Offset(cx + kotlin.math.cos(angle).toFloat()*outerR*length,
-                                    cy + kotlin.math.sin(angle).toFloat()*outerR*length)
-                                drawLine(SoftGold.copy(alpha=.35f),point(a-.19,.27f),point(a,tip),1.dp.toPx())
-                                drawLine(SoftGold.copy(alpha=.35f),point(a+.19,.27f),point(a,tip),1.dp.toPx())
-                            }
-                            drawCircle(
-                                color = SoftGold.copy(alpha = 0.28f),
-                                radius = outerR * 0.72f,
-                                style = Stroke(width = 1.dp.toPx())
-                            )
-                        }
-
-                        // Rotating Degree Ring & Cardinal Directions (True Geographic North)
-                        Box(
-                            modifier = Modifier
-                                .size(262.dp)
-                                .rotate(dialRotation),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val cx = size.width / 2f
-                                val cy = size.height / 2f
-                                val r = size.minDimension / 2f - 6.dp.toPx()
-                                for (deg in 0 until 360 step 5) {
-                                    val rad = Math.toRadians((deg - 90).toDouble())
-                                    val isMajor = deg % 90 == 0
-                                    val isMid = deg % 30 == 0
-                                    val len = when {
-                                        isMajor -> 16.dp.toPx()
-                                        isMid -> 11.dp.toPx()
-                                        else -> 6.dp.toPx()
-                                    }
-                                    val start = Offset(cx + (r - len) * cos(rad).toFloat(), cy + (r - len) * sin(rad).toFloat())
-                                    val end = Offset(cx + r * cos(rad).toFloat(), cy + r * sin(rad).toFloat())
-                                    drawLine(
-                                        color = when {
-                                            deg == 0 -> Color(0xFFFF6B6B)
-                                            isMajor -> SoftGold
-                                            isMid -> SoftGold.copy(alpha = 0.65f)
-                                            else -> Color.White.copy(alpha = 0.25f)
-                                        },
-                                        start = start,
-                                        end = end,
-                                        strokeWidth = if (isMajor) 2.5.dp.toPx() else 1.2.dp.toPx(),
-                                        cap = StrokeCap.Round
-                                    )
-                                }
-                            }
-
-                            // Physically verified in LTR: North=Top, South=Bottom, East(ق)=Right, West(غ)=Left
-                            Text("ش", color = Color(0xFFFF6B6B), fontWeight = FontWeight.ExtraBold, fontSize = 15.sp, modifier = Modifier.align(Alignment.TopCenter).padding(top = 24.dp))
-                            Text("ج", color = Color.White.copy(alpha = 0.85f), fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 24.dp))
-                            Text("ق", color = SoftGold, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 24.dp))
-                            Text("غ", color = SoftGold, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.align(Alignment.CenterStart).padding(start = 24.dp))
-                        }
-
-                        // Rotating Qibla Needle + Kaaba Badge
-                        Box(
-                            modifier = Modifier
-                                .size(236.dp)
-                                .rotate(needleRotation),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Canvas(modifier = Modifier.fillMaxSize()) {
-                                val cx = size.width / 2f
-                                val cy = size.height / 2f
-                                val tipY = 30.dp.toPx()
-                                val path = Path().apply {
-                                    moveTo(cx, tipY)
-                                    lineTo(cx - 13.dp.toPx(), cy)
-                                    lineTo(cx + 13.dp.toPx(), cy)
-                                    close()
-                                }
-                                drawPath(
-                                    path = path,
-                                    brush = Brush.verticalGradient(
-                                        listOf(
-                                            if (isAligned && hasSensor) Color(0xFF5BE39D) else Color(0xFFFFE599),
-                                            if (isAligned && hasSensor) Color(0xFF1F8A56) else SoftGold
-                                        )
-                                    )
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .padding(top = 2.dp)
-                                    .size(38.dp)
-                                    .shadow(6.dp, CircleShape)
-                                    .clip(CircleShape)
-                                    .background(EmeraldDark)
-                                    .border(1.5.dp, if (isAligned && hasSensor) Color(0xFF5BE39D) else SoftGold, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Image(
-                                    painter = painterResource(id = R.drawable.kaaba_icon),
-                                    contentDescription = "الكعبة المشرفة",
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(18.dp)
-                                    .clip(CircleShape)
-                                    .background(SoftGold)
-                                    .border(2.dp, EmeraldDark, CircleShape)
-                            )
-                        }
-                    }
+                Row(Modifier.padding(16.dp).fillMaxWidth().clip(RoundedCornerShape(18.dp))
+                    .background(cardBg).border(1.dp,goldAccent.copy(.55f),RoundedCornerShape(18.dp))
+                    .padding(vertical=12.dp), horizontalArrangement=Arrangement.SpaceEvenly) {
+                    Text("القبلة  ${qiblaBearing.roundToInt()}°", color=primaryText,fontWeight=FontWeight.Bold)
+                    Text("│",color=goldAccent)
+                    Text("$distanceKm كم",color=primaryText,fontWeight=FontWeight.Bold)
                 }
-
-                Rosette()
+                Text("ضع الهاتف أفقيًا بعيدًا عن المعادن",color=secondaryText, fontSize=13.sp)
                 OutlinedButton(onClick={guidance=true},border=BorderStroke(1.dp,goldAccent),modifier=Modifier.fillMaxWidth(.82f)) {
                     Text("معايرة البوصلة")
                 }
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = cardBg,
-                    border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.45f))
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("اتجاه القبلة", color = goldAccent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${qiblaBearing.roundToInt()}°", color = primaryText, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("الشمال الحقيقي", color = goldAccent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${trueAzimuthDeg.roundToInt()}°", color = primaryText, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("الانحراف", color = goldAccent, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-                                Text("${"%+.1f".format(magneticDeclination)}°", color = primaryText, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                        Text(
-                            text = "مُصحّح للشمال الجغرافي الحقيقي (GeomagneticField) • ضع الهاتف بشكل مستوٍ بعيداً عن المعادن",
-                            color = secondaryText,
-                            fontSize = 11.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
+
+                if (hasSensor && reliable) Text("اتجاه الهاتف ${trueAzimuthDeg.roundToInt()}°  •  الانحراف المغناطيسي ${"%.1f".format(magneticDeclination)}°",
+                    color=secondaryText,fontSize=12.sp)
             }
         }
     }

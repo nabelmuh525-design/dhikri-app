@@ -82,6 +82,7 @@ fun HomeScreen(
     onOpenMore: () -> Unit,
     onOpenHijri: () -> Unit
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val todayTasbih by viewModel.todayTasbihTotal.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val updateMessage by viewModel.updateStatusMsg.collectAsState()
@@ -114,7 +115,7 @@ fun HomeScreen(
             timeZone = java.util.TimeZone.getTimeZone(prayerSchedule.city.timeZoneId)
         }.format(Date(nowMillis))
     }
-    val navy = Midnight
+    val navy = tones.paper
     val next = prayerSchedule.nextPrayer
 
     BoxWithConstraints(Modifier.fillMaxSize().background(navy)) {
@@ -123,7 +124,7 @@ fun HomeScreen(
             if (availableUpdate == null && updateMessage?.startsWith("تعذّر فحص") == true) {
                 TextButton(onClick = { viewModel.checkForAppUpdate(context = context.applicationContext) },
                     modifier = Modifier.fillMaxWidth()) {
-                    Text("تعذّر فحص التحديثات  •  إعادة المحاولة", color = SoftGold)
+                    Text("تعذّر فحص التحديثات  •  إعادة المحاولة", color = tones.accent)
                 }
             }
             availableUpdate?.let { update ->
@@ -145,35 +146,34 @@ fun HomeScreen(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(Modifier.fillMaxWidth().background(EmeraldDark)) {
+            Box(Modifier.fillMaxWidth().background(tones.panel)) {
                 Image(
-                    painterResource(R.drawable.home_night), null, Modifier.matchParentSize(),
-                    alignment = Alignment.CenterEnd, contentScale = ContentScale.Crop
+                    painterResource(tones.scene), null, Modifier.matchParentSize(),
+                    alignment = Alignment.TopEnd, contentScale = ContentScale.Crop
                 )
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                    0f to navy.copy(alpha = .22f), .50f to navy.copy(alpha = .08f),
+                    0f to navy.copy(alpha = if (effectiveDark) .22f else .63f), .50f to navy.copy(alpha = if (effectiveDark) .08f else .42f),
                     .82f to Color.Transparent, 1f to navy
                 )))
                 Column(Modifier.fillMaxWidth().heightIn(min = heroHeight).padding(horizontal = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Image(painterResource(R.drawable.ic_launcher_art), null, Modifier.size(48.dp))
-                        Text("ذِكْرِي", color = SoftGold, fontWeight = FontWeight.Bold, fontSize = 25.sp)
+                        Text("ذِكْرِي", color = tones.accent, fontWeight = FontWeight.Bold, fontSize = 25.sp)
                         Spacer(Modifier.weight(1f))
-                        Text(prayerSchedule.city.nameArabic, color = Color.White,
+                        Text(prayerSchedule.city.nameArabic, color = tones.ink,
                             modifier = Modifier.clickable { showCityPicker = true }.padding(12.dp))
                         IconButton(onClick = onOpenSettings) {
-                            Icon(Icons.Default.Settings, "الإعدادات", tint = SoftGold)
+                            Icon(Icons.Default.Settings, "الإعدادات", tint = tones.accent)
                         }
                     }
                     Box(Modifier.fillMaxWidth().clickable { onOpenPrayerTimes() }, contentAlignment = Alignment.TopCenter) {
                         Column(Modifier.padding(top = 5.dp, bottom = 90.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Rosette()
-                            Text("باقي على صلاة ${next.nameArabic}", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            Text("باقي على صلاة ${next.nameArabic}", color = tones.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Text(PrayerTimesCalculator.formatCountdown(prayerSchedule.millisRemaining),
-                                    color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                                    color = tones.ink, fontSize = 36.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -241,8 +241,8 @@ fun HomeScreen(
                                 }
                             },
                         shape = RoundedCornerShape(18.dp),
-                        color = EmeraldDark.copy(alpha = 0.72f),
-                        border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.7f))
+                        color = tones.panel.copy(alpha = 0.72f),
+                        border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.7f))
                     ) {
                         Row(
                             modifier = Modifier
@@ -271,7 +271,7 @@ fun HomeScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = activePlayback.episodeTitle,
-                                    color = Color.White,
+                                    color = tones.ink,
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -279,7 +279,7 @@ fun HomeScreen(
                                 )
                                 Text(
                                     text = activePlayback.showTitle,
-                                    color = SoftGold,
+                                    color = tones.accent,
                                     fontSize = 10.5.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -313,7 +313,7 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Default.Close,
                                     contentDescription = "إغلاق المشغل",
-                                    tint = Color.White.copy(alpha = 0.85f),
+                                    tint = tones.ink.copy(alpha = 0.85f),
                                     modifier = Modifier.size(16.dp)
                                 )
                             }
@@ -323,14 +323,14 @@ fun HomeScreen(
 
             }
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                .background(Color(0xFF0D2849), RoundedCornerShape(14.dp)),
+                .background(tones.surface(Color(0xFF0D2849)), RoundedCornerShape(14.dp)),
                 verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onOpenMore) { Icon(Icons.Default.Menu, "المزيد", tint = Color.White) }
+                IconButton(onClick = onOpenMore) { Icon(Icons.Default.Menu, "المزيد", tint = tones.ink) }
                 Text(datePillText, Modifier.weight(1f).clickable(onClick = onOpenHijri).padding(vertical = 12.dp),
-                    textAlign = TextAlign.Center, color = Color.White, fontSize = 14.sp)
+                    textAlign = TextAlign.Center, color = tones.ink, fontSize = 14.sp)
                 IconButton(onClick = { viewModel.setDarkMode(!effectiveDark) }) {
                     Icon(if (effectiveDark) Icons.Default.DarkMode else Icons.Default.WbSunny,
-                        "تبديل مظهر التطبيق", tint = SoftGold)
+                        "تبديل مظهر التطبيق", tint = tones.accent)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -344,7 +344,7 @@ fun HomeScreen(
                         .shadow(6.dp, RoundedCornerShape(22.dp)),
                     shape = RoundedCornerShape(22.dp),
                     color = navy,
-                    border = BorderStroke(1.2.dp, SoftGold.copy(alpha = 0.75f))
+                    border = BorderStroke(1.2.dp, tones.accent.copy(alpha = 0.75f))
                 ) {
                     Column(
                         modifier = Modifier
@@ -356,7 +356,7 @@ fun HomeScreen(
                             text = "﴿ أَلَا بِذِكۡرِ ٱللَّهِ تَطۡمَئِنُّ ٱلۡقُلُوبُ ﴾",
                             fontFamily = HafsFontFamily,
                             fontSize = 20.sp,
-                            color = Color(0xFFFFF3D1),
+                            color = tones.muted(Color(0xFFFFF3D1)),
                             textAlign = TextAlign.Center
                         )
                     }
@@ -372,13 +372,13 @@ fun HomeScreen(
                     .padding(horizontal = 16.dp)
                     .shadow(4.dp, RoundedCornerShape(20.dp)),
                 shape = RoundedCornerShape(20.dp),
-                color = EmeraldDark,
-                border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.65f))
+                color = tones.panel,
+                border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.65f))
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(Color(0xFF081A31), Midnight)))
+                        .background(Brush.verticalGradient(listOf(tones.surface(Color(0xFF081A31)), tones.paper)))
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -390,14 +390,14 @@ fun HomeScreen(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "الصلاة القادمة: ${prayerSchedule.nextPrayer.nameArabic} • ${prayerSchedule.nextPrayer.formatted12h()}",
-                                color = SoftGold,
+                                color = tones.accent,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 14.sp,
                                 maxLines = 1
                             )
                             Text(
                                 text = "متبقي ${PrayerTimesCalculator.formatCountdown(prayerSchedule.millisRemaining)}",
-                                color = Color.White,
+                                color = tones.ink,
                                 fontWeight = FontWeight.ExtraBold,
                                 fontSize = 18.sp
                             )
@@ -408,7 +408,7 @@ fun HomeScreen(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color.White.copy(alpha = 0.12f),
+                                color = tones.ink.copy(alpha = 0.12f),
                                 modifier = Modifier.clickable { showCityPicker = true }
                             ) {
                                 Row(
@@ -416,8 +416,8 @@ fun HomeScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                                 ) {
-                                    Icon(Icons.Default.LocationOn, contentDescription = "المدينة", tint = SoftGold, modifier = Modifier.size(14.dp))
-                                    Text(prayerSchedule.city.nameArabic, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                    Icon(Icons.Default.LocationOn, contentDescription = "المدينة", tint = tones.accent, modifier = Modifier.size(14.dp))
+                                    Text(prayerSchedule.city.nameArabic, color = tones.ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                             IconButton(
@@ -426,14 +426,14 @@ fun HomeScreen(
                                     .size(34.dp)
                                     .clip(CircleShape)
                                     .background(
-                                        if (settings.preAdhanReminderEnabled) SoftGold.copy(alpha = 0.25f)
-                                        else Color.White.copy(alpha = 0.10f)
+                                        if (settings.preAdhanReminderEnabled) tones.accent.copy(alpha = 0.25f)
+                                        else tones.ink.copy(alpha = 0.10f)
                                     )
                             ) {
                                 Icon(
                                     imageVector = if (settings.preAdhanReminderEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
                                     contentDescription = "تنبيه قبل الأذان",
-                                    tint = if (settings.preAdhanReminderEnabled) SoftGold else Color.White.copy(alpha = 0.75f),
+                                    tint = if (settings.preAdhanReminderEnabled) tones.accent else tones.ink.copy(alpha = 0.75f),
                                     modifier = Modifier.size(18.dp)
                                 )
                             }
@@ -443,14 +443,14 @@ fun HomeScreen(
                     Artwork(R.drawable.prayer_lake,Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp)))
                     prayerSchedule.prayers.forEach { p ->
                         val isNext = p.nameArabic == prayerSchedule.nextPrayer.nameArabic
-                        val fg = if(isNext) Midnight else Color.White
+                        val fg = if(isNext) Midnight else tones.ink
                         Row(Modifier.fillMaxWidth().clip(CircleShape)
-                            .background(if(isNext) Gilt else Brush.horizontalGradient(listOf(Midnight,Color(0xFF0B2341))))
+                            .background(if(isNext) Gilt else Brush.horizontalGradient(listOf(tones.paper,tones.surface(Color(0xFF0B2341)))))
                             .padding(horizontal=20.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically) {
                             Text(p.nameArabic,Modifier.weight(1f),color=fg,fontSize=16.sp,fontWeight=FontWeight.Bold)
                             Text(p.formatted12h(),color=fg,fontSize=16.sp,fontWeight=FontWeight.Bold)
                             Spacer(Modifier.width(12.dp))
-                            Icon(if(isNext) Icons.Default.Schedule else Icons.Default.AccessTime,null,tint=if(isNext) Midnight else SoftGold)
+                            Icon(if(isNext) Icons.Default.Schedule else Icons.Default.AccessTime,null,tint=if(isNext) Midnight else tones.accent)
                         }
                     }
                     Artwork(R.drawable.filigree,Modifier.fillMaxWidth().height(45.dp))
@@ -471,7 +471,7 @@ fun HomeScreen(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HomeTile("المفضلة", Icons.Default.Star, onOpenFavorites)
                 }
-                if (todayTasbih > 0) Text("اليوم: $todayTasbih تسبيحة", Modifier.clickable { onOpenTasbih() }, color = Color.White)
+                if (todayTasbih > 0) Text("اليوم: $todayTasbih تسبيحة", Modifier.clickable { onOpenTasbih() }, color = tones.ink)
             }
             Spacer(Modifier.height(14.dp))
 
@@ -482,7 +482,7 @@ fun HomeScreen(
                     .padding(horizontal = 24.dp, vertical = 4.dp),
                 shape = RoundedCornerShape(18.dp),
                 color = if (effectiveDark) Color(0xFF132642) else Color(0xFFF5EFE3),
-                border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.45f))
+                border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.45f))
             ) {
                 Row(
                     modifier = Modifier
@@ -507,7 +507,7 @@ fun HomeScreen(
                     Icon(
                         imageVector = Icons.Default.Spa,
                         contentDescription = null,
-                        tint = Color(0xFF2E7D32),
+                        tint = tones.surface(Color(0xFF2E7D32)),
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -521,12 +521,13 @@ fun HomeScreen(
 
 @Composable
 private fun RowScope.HomeTile(label: String, icon: ImageVector, action: () -> Unit) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Surface(onClick = action, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, SoftGold.copy(alpha = .78f)), color = Color(0xFF081D37)) {
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF123559), Color(0xFF05152C)))).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null, tint = SoftGold, modifier = Modifier.size(32.dp))
+        border = BorderStroke(1.dp, tones.accent.copy(alpha = .78f)), color = tones.surface(Color(0xFF081D37))) {
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(tones.surface(Color(0xFF123559)), tones.surface(Color(0xFF05152C))))).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, null, tint = tones.accent, modifier = Modifier.size(32.dp))
             Spacer(Modifier.height(6.dp))
-            Text(label, color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center)
+            Text(label, color = tones.ink, fontSize = 14.sp, textAlign = TextAlign.Center)
         }
     }
 }
@@ -536,6 +537,7 @@ private fun ModernSeek15IconButton(
     isForward: Boolean,
     onClick: () -> Unit
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Box(
         modifier = Modifier
             .size(30.dp)
@@ -545,7 +547,7 @@ private fun ModernSeek15IconButton(
     ) {
         Canvas(modifier = Modifier.size(22.dp)) {
             val stroke = Stroke(width = 1.7.dp.toPx(), cap = StrokeCap.Round)
-            val tint = Color(0xFFFFF3D1)
+            val tint = tones.muted(Color(0xFFFFF3D1))
             if (isForward) {
                 drawArc(
                     color = tint,
@@ -582,7 +584,7 @@ private fun ModernSeek15IconButton(
         }
         Text(
             text = "15",
-            color = Color(0xFFFFF3D1),
+            color = tones.muted(Color(0xFFFFF3D1)),
             fontSize = 8.sp,
             fontWeight = FontWeight.Bold
         )
@@ -592,6 +594,7 @@ private fun ModernSeek15IconButton(
 
 @Composable
 fun PrayerTimesScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val settings by viewModel.settings.collectAsState()
     val context = LocalContext.current
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
@@ -605,36 +608,36 @@ fun PrayerTimesScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
     val prayerSchedule = remember(settings.prayerCityName, nowMillis / 1000L) {
         PrayerTimesCalculator.computeSchedule(settings.prayerCityName, nowMillis)
     }
-    Surface(modifier=Modifier.fillMaxSize(),color=Midnight,contentColor=Color.White) {
+    Surface(modifier=Modifier.fillMaxSize(),color=tones.paper,contentColor=tones.ink) {
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp),
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                IconButton(onClick=onBack) {Icon(Icons.Default.Close,"رجوع",tint=SoftGold)}
+                IconButton(onClick=onBack) {Icon(Icons.Default.Close,"رجوع",tint=tones.accent)}
                 Text("مواقيت الصلاة",fontWeight=FontWeight.Bold,fontSize=21.sp)
-                TextButton(onClick={showCityPicker=true}) {Text(prayerSchedule.city.nameArabic,color=SoftGold)}
+                TextButton(onClick={showCityPicker=true}) {Text(prayerSchedule.city.nameArabic,color=tones.accent)}
             }
             Rosette()
             Box(Modifier.fillMaxWidth().clip(MasjidArch).height(255.dp),contentAlignment=Alignment.TopCenter) {
                 Artwork(R.drawable.prayer_lake,Modifier.fillMaxWidth().height(155.dp).align(Alignment.BottomCenter))
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color(0xFF0C2648),Color(0xFF0C2648),Color.Transparent,Color.Transparent))))
+                Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(tones.surface(Color(0xFF0C2648)),tones.surface(Color(0xFF0C2648)),Color.Transparent,Color.Transparent))))
                 Column(Modifier.padding(top=42.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                    Text("باقي على صلاة ${prayerSchedule.nextPrayer.nameArabic}",color=SoftGold,fontSize=18.sp)
+                    Text("باقي على صلاة ${prayerSchedule.nextPrayer.nameArabic}",color=tones.accent,fontSize=18.sp)
                     Text(PrayerTimesCalculator.formatCountdown(prayerSchedule.millisRemaining),fontWeight=FontWeight.Bold,fontSize=34.sp)
                 }
             }
             prayerSchedule.prayers.forEach { p ->
                 val active=p.nameArabic==prayerSchedule.nextPrayer.nameArabic
-                val fg=if(active) Midnight else Color.White
-                Row(Modifier.fillMaxWidth().clip(CircleShape).background(if(active)Gilt else Brush.horizontalGradient(listOf(Midnight,Color(0xFF102846))))
+                val fg=if(active) Midnight else tones.ink
+                Row(Modifier.fillMaxWidth().clip(CircleShape).background(if(active)Gilt else Brush.horizontalGradient(listOf(tones.paper,tones.surface(Color(0xFF102846)))))
                     .padding(horizontal=20.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {
                     Text(p.nameArabic,Modifier.weight(1f),color=fg,fontSize=17.sp)
                     Text(p.formatted12h(),color=fg,fontWeight=FontWeight.Bold,fontSize=18.sp)
                     Spacer(Modifier.width(14.dp))
-                    Icon(Icons.Default.Schedule,null,tint=if(active)Midnight else SoftGold)
+                    Icon(Icons.Default.Schedule,null,tint=if(active)Midnight else tones.accent)
                 }
             }
             OutlinedButton(onClick={ viewModel.setPreAdhanReminderEnabled(context,!settings.preAdhanReminderEnabled) }) {
-                Text(if(settings.preAdhanReminderEnabled)"إيقاف التذكير قبل الصلاة" else "تفعيل التذكير قبل الصلاة",color=SoftGold)
+                Text(if(settings.preAdhanReminderEnabled)"إيقاف التذكير قبل الصلاة" else "تفعيل التذكير قبل الصلاة",color=tones.accent)
             }
             Artwork(R.drawable.filigree,Modifier.fillMaxWidth().height(64.dp))
         }
@@ -644,6 +647,7 @@ fun PrayerTimesScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
 
 @Composable
 private fun PrayerCityPicker(viewModel: DhikriViewModel, dismiss: () -> Unit) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val settings by viewModel.settings.collectAsState()
     val context = LocalContext.current
     AlertDialog(
@@ -664,11 +668,11 @@ private fun PrayerCityPicker(viewModel: DhikriViewModel, dismiss: () -> Unit) {
                                 dismiss()
                             },
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selected) EmeraldDark else MaterialTheme.colorScheme.surfaceVariant
+                        color = if (selected) tones.panel else MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
                             text = city.nameArabic,
-                            color = if (selected) SoftGold else MaterialTheme.colorScheme.onSurface,
+                            color = if (selected) tones.accent else MaterialTheme.colorScheme.onSurface,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                         )

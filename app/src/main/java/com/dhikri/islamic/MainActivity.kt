@@ -97,7 +97,7 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(effectiveDark) {
                 enableEdgeToEdge(
-                    statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+                    statusBarStyle = if (effectiveDark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
                     navigationBarStyle = if (effectiveDark) {
                         SystemBarStyle.dark(Color.TRANSPARENT)
                     } else {

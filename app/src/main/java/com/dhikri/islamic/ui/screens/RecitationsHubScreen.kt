@@ -310,6 +310,7 @@ fun RecitationsHubScreen(
     onRead: (Int,Int) -> Unit,
     onBack: () -> Unit
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val surahs by viewModel.surahs.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -608,7 +609,7 @@ fun RecitationsHubScreen(
         val matches = recitersCatalog.sortedByDescending { it.id == "husr" }.filter {
             query.isBlank() || it.nameArabic.replace('أ','ا').contains(query.trim().replace('أ','ا'))
         }
-        Scaffold(containerColor = Midnight, topBar = {
+        Scaffold(containerColor = tones.paper, topBar = {
             DhikriCompactTopBar(title = "مكتبة التلاوات", subtitle = "استماع وتنزيل السور", onBack = onBack)
         }) { padding ->
             LazyColumn(Modifier.fillMaxSize().padding(padding),
@@ -616,25 +617,25 @@ fun RecitationsHubScreen(
                 item {
                     OutlinedTextField(query, { query = it }, singleLine = true,
                         modifier = Modifier.fillMaxWidth(), shape = CircleShape,
-                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White, cursorColor = SoftGold, focusedBorderColor = SoftGold),
-                        placeholder = { Text("ابحث باسم القارئ", color = Color(0xFFADC2DB)) },
-                        leadingIcon = { Icon(Icons.Default.Search, null, tint = SoftGold) },
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = tones.ink,
+                            unfocusedTextColor = tones.ink, cursorColor = tones.accent, focusedBorderColor = tones.accent),
+                        placeholder = { Text("ابحث باسم القارئ", color = tones.muted(Color(0xFFADC2DB))) },
+                        leadingIcon = { Icon(Icons.Default.Search, null, tint = tones.accent) },
                         trailingIcon = { if (query.isNotEmpty()) IconButton({ query = "" }) {
-                            Icon(Icons.Default.Close, "مسح البحث", tint = SoftGold)
+                            Icon(Icons.Default.Close, "مسح البحث", tint = tones.accent)
                         } })
                 }
-                if (matches.isEmpty()) item { Text("لم نجد قارئًا بهذا الاسم", color = Color.White) }
+                if (matches.isEmpty()) item { Text("لم نجد قارئًا بهذا الاسم", color = tones.ink) }
                 items(matches, key = { it.id }) { reader ->
                     Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
                         .clickable { selectedReciter = reader }) {
-                        Artwork(com.dhikri.islamic.R.drawable.home_night, Modifier.matchParentSize())
+                        Artwork(tones.scene, Modifier.matchParentSize())
                         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-                            Color(0x22031930), Color(0xF0031930)))).padding(20.dp)) {
-                            Icon(Icons.Default.Headphones, null, tint = SoftGold, modifier = Modifier.size(32.dp))
+                            tones.surface(Color(0x22031930)), tones.surface(Color(0xF0031930))))).padding(20.dp)) {
+                            Icon(Icons.Default.Headphones, null, tint = tones.accent, modifier = Modifier.size(32.dp))
                             Spacer(Modifier.height(32.dp))
-                            Text(reader.nameArabic, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text("${reader.styleArabic}  •  تصفّح السور", color = SoftGold, fontSize = 14.sp)
+                            Text(reader.nameArabic, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = tones.ink)
+                            Text("${reader.styleArabic}  •  تصفّح السور", color = tones.accent, fontSize = 14.sp)
                         }
                     }
                 }
@@ -646,7 +647,7 @@ fun RecitationsHubScreen(
             val q = searchSurah.trim().removePrefix("سورة ").trim()
             surahs.filter { it.nameArabic.contains(q) || it.id == q.toIntOrNull() }
         }
-        Scaffold(containerColor = Midnight,
+        Scaffold(containerColor = tones.paper,
             bottomBar = {
                 if (statusMessage != null) {
                     Surface(
@@ -655,8 +656,8 @@ fun RecitationsHubScreen(
                                 showSurahPlayer = true
                             }
                         },
-                        color = EmeraldDark,
-                        border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.6f)),
+                        color = tones.panel,
+                        border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.6f)),
                         shadowElevation = 8.dp
                     ) {
                         Row(
@@ -672,10 +673,10 @@ fun RecitationsHubScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Icon(Icons.Default.GraphicEq, contentDescription = null, tint = SoftGold)
+                                Icon(Icons.Default.GraphicEq, contentDescription = null, tint = tones.accent)
                                 Text(
                                     text = statusMessage ?: "",
-                                    color = Color.White,
+                                    color = tones.ink,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
@@ -684,7 +685,7 @@ fun RecitationsHubScreen(
                             }
                             if (playingSurahId != null) {
                                 IconButton(onClick = { stopPlayback() }, modifier = Modifier.size(32.dp)) {
-                                    Icon(Icons.Default.Close, contentDescription = "إيقاف", tint = SoftGold)
+                                    Icon(Icons.Default.Close, contentDescription = "إيقاف", tint = tones.accent)
                                 }
                             }
                         }
@@ -699,97 +700,97 @@ fun RecitationsHubScreen(
                 contentPadding = PaddingValues(bottom = 28.dp)) {
                 item {
                     Box(Modifier.fillMaxWidth()) {
-                        Artwork(com.dhikri.islamic.R.drawable.home_night, Modifier.matchParentSize())
+                        Artwork(tones.scene, Modifier.matchParentSize())
                         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-                            Color(0x77021226), Midnight))).statusBarsPadding().padding(16.dp)) {
+                            tones.surface(Color(0x77021226)), tones.paper))).statusBarsPadding().padding(16.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton({ selectedReciter = null; searchSurah = "" }) {
-                                    Icon(Icons.Default.ArrowForward, "رجوع", tint = SoftGold)
+                                    Icon(Icons.Default.ArrowForward, "رجوع", tint = tones.accent)
                                 }
-                                Text("مكتبة التلاوات", Modifier.weight(1f), color = SoftGold)
+                                Text("مكتبة التلاوات", Modifier.weight(1f), color = tones.accent)
                                 if (playingSurahId != null) IconButton({ stopPlayback() }) {
-                                    Icon(Icons.Default.StopCircle, "إيقاف", tint = SoftGold)
+                                    Icon(Icons.Default.StopCircle, "إيقاف", tint = tones.accent)
                                 }
                             }
                             Spacer(Modifier.height(28.dp))
-                            Text(currentReciter.nameArabic, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                            Text(currentReciter.styleArabic, color = SoftGold)
+                            Text(currentReciter.nameArabic, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = tones.ink)
+                            Text(currentReciter.styleArabic, color = tones.accent)
                         }
                     }
                 }
                 item {
                     OutlinedTextField(searchSurah, { searchSurah = it }, singleLine = true,
                         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp), shape = CircleShape,
-                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White, cursorColor = SoftGold, focusedBorderColor = SoftGold),
-                        placeholder = { Text("اسم السورة أو رقمها", color = Color(0xFFADC2DB)) },
-                        leadingIcon = { Icon(Icons.Default.Search, null, tint = SoftGold) },
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = tones.ink,
+                            unfocusedTextColor = tones.ink, cursorColor = tones.accent, focusedBorderColor = tones.accent),
+                        placeholder = { Text("اسم السورة أو رقمها", color = tones.muted(Color(0xFFADC2DB))) },
+                        leadingIcon = { Icon(Icons.Default.Search, null, tint = tones.accent) },
                         trailingIcon = { if (searchSurah.isNotEmpty()) IconButton({ searchSurah = "" }) {
-                            Icon(Icons.Default.Close, "مسح البحث", tint = SoftGold)
+                            Icon(Icons.Default.Close, "مسح البحث", tint = tones.accent)
                         } })
                 }
                 if (searchSurah.isBlank()) item {
                     Column(Modifier.fillMaxWidth().padding(16.dp).clip(RoundedCornerShape(22.dp))
-                        .background(Color(0xFF102E4A)).padding(horizontal = 16.dp, vertical = 8.dp)) {
+                        .background(tones.surface(Color(0xFF102E4A))).padding(horizontal = 16.dp, vertical = 8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("جزء عمّ", fontSize = 18.sp, color = Color.White, fontWeight = FontWeight.Bold)
-                                Text("تم تنزيل $juzAmmaDownloaded من 37 سورة", color = Color(0xFFB3C9E0), fontSize = 13.sp)
+                                Text("جزء عمّ", fontSize = 18.sp, color = tones.ink, fontWeight = FontWeight.Bold)
+                                Text("تم تنزيل $juzAmmaDownloaded من 37 سورة", color = tones.muted(Color(0xFFB3C9E0)), fontSize = 13.sp)
                             }
                             TextButton(onClick = { if (isBatchDownloading) batchJob?.cancel() else downloadJuzAmma(currentReciter) },
                                 enabled = isBatchDownloading || juzAmmaDownloaded < 37) {
-                                Text(if (isBatchDownloading) "إيقاف" else if (juzAmmaDownloaded == 37) "مكتمل" else "تنزيل الكل", color = SoftGold)
+                                Text(if (isBatchDownloading) "إيقاف" else if (juzAmmaDownloaded == 37) "مكتمل" else "تنزيل الكل", color = tones.accent)
                             }
                         }
-                        LinearProgressIndicator(progress = { juzAmmaDownloaded / 37f }, color = SoftGold,
-                            trackColor = Color(0xFF315371), modifier = Modifier.fillMaxWidth().clip(CircleShape))
+                        LinearProgressIndicator(progress = { juzAmmaDownloaded / 37f }, color = tones.accent,
+                            trackColor = tones.surface(Color(0xFF315371)), modifier = Modifier.fillMaxWidth().clip(CircleShape))
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("تشغيل تلقائي للسورة التالية", Modifier.weight(1f), color = Color.White, fontSize = 14.sp)
+                            Text("تشغيل تلقائي للسورة التالية", Modifier.weight(1f), color = tones.ink, fontSize = 14.sp)
                             Switch(checked = bgPlayback.autoPlayNext,
                                 onCheckedChange = { PodcastPlaybackService.setAutoPlayNext(context, it) },
-                                colors = SwitchDefaults.colors(checkedThumbColor = Midnight, checkedTrackColor = SoftGold))
+                                colors = SwitchDefaults.colors(checkedThumbColor = tones.paper, checkedTrackColor = SoftGold))
                         }
                     }
                 }
                 item {
                     Text(if (filteredSurahs.isEmpty()) "لم نجد سورة مطابقة" else "السور  •  ${filteredSurahs.size}",
-                        Modifier.padding(horizontal = 20.dp, vertical = 10.dp), color = SoftGold, fontWeight = FontWeight.Bold)
+                        Modifier.padding(horizontal = 20.dp, vertical = 10.dp), color = tones.accent, fontWeight = FontWeight.Bold)
                 }
                 items(filteredSurahs, key = { it.id }) { surah ->
                     val isPlaying = playingSurahId == surah.id && bgPlayback.showId == "quran_${currentReciter.id}"
                         val isDownloaded = localAudioFile(currentReciter, surah.id).let { it.exists() && it.length() > 10_000L }
                         val isDownloading = downloadingSurahId == surah.id
-                    Row(Modifier.fillMaxWidth().background(if (isPlaying) Color(0xFF123556) else Midnight)
+                    Row(Modifier.fillMaxWidth().background(if (isPlaying) tones.surface(Color(0xFF123556)) else tones.paper)
                         .clickable { playSurah(currentReciter, surah.id, surah.nameArabic) }
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).border(1.dp, SoftGold.copy(alpha = .65f),
+                        Box(Modifier.size(44.dp).border(1.dp, tones.accent.copy(alpha = .65f),
                             RoundedCornerShape(22.dp,22.dp,8.dp,8.dp)), contentAlignment = Alignment.Center) {
-                            Text(surah.id.toString(), color = SoftGold)
+                            Text(surah.id.toString(), color = tones.accent)
                         }
                         Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                            Text("سورة ${surah.nameArabic}", color = Color.White, fontSize = 20.sp,
+                            Text("سورة ${surah.nameArabic}", color = tones.ink, fontSize = 20.sp,
                                 fontFamily = com.dhikri.islamic.ui.theme.HafsFontFamily)
                             Text(if (isPlaying) "قيد التشغيل" else "${surah.ayahCount} آية",
-                                color = if (isPlaying) SoftGold else Color(0xFFB3C9E0), fontSize = 13.sp)
+                                color = if (isPlaying) tones.accent else tones.muted(Color(0xFFB3C9E0)), fontSize = 13.sp)
                         }
                                 if (isDownloading) {
-                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = SoftGold)
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = tones.accent)
                                 } else {
                                     IconButton(onClick = { downloadSurah(currentReciter, surah.id, surah.nameArabic) }) {
                                         Icon(
                                             imageVector = if (isDownloaded) Icons.Default.CheckCircle else Icons.Default.Download,
                                             contentDescription = if (isDownloaded) "تم التنزيل" else "تنزيل",
-                                            tint = if (isDownloaded) Color(0xFF4ADE80) else Color(0xFFB3C9E0)
+                                            tint = if (isDownloaded) tones.muted(Color(0xFF4ADE80)) else tones.muted(Color(0xFFB3C9E0))
                                         )
                                     }
                                 }
                         IconButton({ if (isPlaying) stopPlayback() else playSurah(currentReciter, surah.id, surah.nameArabic) }) {
                             Icon(if (isPlaying) Icons.Default.StopCircle else Icons.Default.PlayCircle,
-                                if (isPlaying) "إيقاف" else "تشغيل", tint = SoftGold, modifier = Modifier.size(36.dp))
+                                if (isPlaying) "إيقاف" else "تشغيل", tint = tones.accent, modifier = Modifier.size(36.dp))
                         }
                     }
-                    HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = Color(0xFF193750))
+                    HorizontalDivider(Modifier.padding(horizontal = 18.dp), color = tones.surface(Color(0xFF193750)))
                 }
             }
         }
@@ -823,30 +824,30 @@ fun RecitationsHubScreen(
             playSurah(reader,id,chapter.nameArabic)
         }
         Dialog(onDismissRequest={ showSurahPlayer=false },properties=DialogProperties(usePlatformDefaultWidth=false)) {
-            Surface(Modifier.fillMaxSize(),color=Color(0xFF06152C),contentColor=Color.White) {
+            Surface(Modifier.fillMaxSize(),color=tones.surface(Color(0xFF06152C)),contentColor=tones.ink) {
                 BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
                     val coverHeight=(maxHeight-418.dp).coerceIn(160.dp,370.dp)
                     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=18.dp),
                         horizontalAlignment=Alignment.CenterHorizontally) {
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                            IconButton(onClick={ showSurahPlayer=false }) { Icon(Icons.Default.KeyboardArrowDown,"تصغير",tint=SoftGold) }
+                            IconButton(onClick={ showSurahPlayer=false }) { Icon(Icons.Default.KeyboardArrowDown,"تصغير",tint=tones.accent) }
                             Text("مشغّل التلاوات",fontSize=19.sp)
                             IconButton(onClick={ resolveJob?.cancel(); waitingFor=null;stopPlayback();showSurahPlayer=false }) {
-                                Icon(Icons.Default.Stop,"إيقاف",tint=SoftGold)
+                                Icon(Icons.Default.Stop,"إيقاف",tint=tones.accent)
                             }
                         }
                         val arch=RoundedCornerShape(145.dp,145.dp,12.dp,12.dp)
                         androidx.compose.foundation.Image(
-                            androidx.compose.ui.res.painterResource(com.dhikri.islamic.R.drawable.home_night),null,
+                            androidx.compose.ui.res.painterResource(tones.scene),null,
                             Modifier.fillMaxWidth(.88f).height(coverHeight).padding(vertical=8.dp)
-                                .border(1.dp,SoftGold,arch).padding(5.dp).clip(arch).border(1.dp,SoftGold,arch),
+                                .border(1.dp,tones.accent,arch).padding(5.dp).clip(arch).border(1.dp,tones.accent,arch),
                             alignment=Alignment.CenterEnd,contentScale=androidx.compose.ui.layout.ContentScale.Crop)
                         Text(activeTitle,fontSize=30.sp,fontFamily=com.dhikri.islamic.ui.theme.HafsFontFamily,textAlign=TextAlign.Center)
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Box(Modifier.weight(1.4f)) {
                                 TextButton(onClick={readerMenu=true},modifier=Modifier.fillMaxWidth()) {
-                                    Text(currentReciter.nameArabic,color=SoftGold,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
-                                    Icon(Icons.Default.ArrowDropDown,"القارئ",tint=SoftGold)
+                                    Text(currentReciter.nameArabic,color=tones.accent,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
+                                    Icon(Icons.Default.ArrowDropDown,"القارئ",tint=tones.accent)
                                 }
                                 DropdownMenu(readerMenu,{readerMenu=false}) {
                                     recitersCatalog.forEach { reader ->
@@ -856,8 +857,8 @@ fun RecitationsHubScreen(
                             }
                             Box(Modifier.weight(1f)) {
                                 TextButton(onClick={surahMenu=true},modifier=Modifier.fillMaxWidth()) {
-                                    Text(activeSurah?.nameArabic ?: "السورة",color=SoftGold,maxLines=1,modifier=Modifier.weight(1f))
-                                    Icon(Icons.Default.ArrowDropDown,"السورة",tint=SoftGold)
+                                    Text(activeSurah?.nameArabic ?: "السورة",color=tones.accent,maxLines=1,modifier=Modifier.weight(1f))
+                                    Icon(Icons.Default.ArrowDropDown,"السورة",tint=tones.accent)
                                 }
                                 DropdownMenu(surahMenu,{surahMenu=false}) {
                                     surahs.forEach { chapter ->
@@ -872,21 +873,21 @@ fun RecitationsHubScreen(
                             bgPlayback.isBuffering -> "جارٍ التحميل…"
                             bgPlayback.isPlaying -> "يُتلى الآن"
                             else -> "متوقف مؤقتًا"
-                        },fontSize=12.sp,color=Color(0xFFC2D4EF))
+                        },fontSize=12.sp,color=tones.muted(Color(0xFFC2D4EF)))
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             Box(Modifier.fillMaxWidth().height(56.dp),contentAlignment=Alignment.Center) {
                                 androidx.compose.foundation.Canvas(Modifier.fillMaxWidth().padding(horizontal=10.dp).height(44.dp)) {
                                     repeat(48) { n ->
                                         val x=(n+.5f)*size.width/48
                                         val half=size.height*(.075f+.41f*kotlin.math.abs(kotlin.math.sin(n*.37)*kotlin.math.cos(n*2.6)).toFloat())
-                                        drawLine(if(n<progress*48) SoftGold else Color(0xFF496487),
+                                        drawLine(if(n<progress*48) tones.accent else Color(0xFF496487),
                                             androidx.compose.ui.geometry.Offset(x,center.y-half),androidx.compose.ui.geometry.Offset(x,center.y+half),
                                             3.dp.toPx(),androidx.compose.ui.graphics.StrokeCap.Round)
                                     }
                                 }
                                 if(ready && durationSec>0) Slider(value=progress,
                                     onValueChange={PodcastPlaybackService.seekTo(context,(it*bgPlayback.durationMs).toInt())},
-                                    colors=SliderDefaults.colors(thumbColor=SoftGold,activeTrackColor=Color.Transparent,inactiveTrackColor=Color.Transparent))
+                                    colors=SliderDefaults.colors(thumbColor=tones.accent,activeTrackColor=Color.Transparent,inactiveTrackColor=Color.Transparent))
                             }
                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                                 Text(fmtSec(if(ready)posSec else 0),fontSize=12.sp)
@@ -894,22 +895,22 @@ fun RecitationsHubScreen(
                             }
                             Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceEvenly) {
                                 IconButton(onClick={choose(chapterId-1)},enabled=canPrev) {Icon(Icons.Default.SkipPrevious,"السابقة")}
-                                IconButton(onClick={action(PodcastPlaybackService.ACTION_REWIND)},enabled=ready) {Text("−15",color=SoftGold)}
+                                IconButton(onClick={action(PodcastPlaybackService.ACTION_REWIND)},enabled=ready) {Text("−15",color=tones.accent)}
                                 FilledIconButton(onClick={if(ready)action(PodcastPlaybackService.ACTION_TOGGLE) else choose(chapterId)},
                                     enabled=waitingFor==null,modifier=Modifier.size(64.dp),colors=IconButtonDefaults.filledIconButtonColors(containerColor=SoftGold,contentColor=EmeraldDark)) {
                                     Icon(if(ready && bgPlayback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,"تشغيل أو إيقاف مؤقت",Modifier.size(36.dp))
                                 }
-                                IconButton(onClick={action(PodcastPlaybackService.ACTION_FORWARD)},enabled=ready) {Text("+15",color=SoftGold)}
+                                IconButton(onClick={action(PodcastPlaybackService.ACTION_FORWARD)},enabled=ready) {Text("+15",color=tones.accent)}
                                 IconButton(onClick={choose(chapterId+1)},enabled=canNext) {Icon(Icons.Default.SkipNext,"التالية")}
                             }
                         }
-                        HorizontalDivider(color=SoftGold.copy(.35f))
+                        HorizontalDivider(color=tones.accent.copy(.35f))
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
                             TextButton(onClick={action(PodcastPlaybackService.ACTION_TOGGLE_REPEAT)},enabled=ready) {
-                                Text(if(bgPlayback.repeatCurrent)"تكرار ✓" else "تكرار",color=SoftGold)
+                                Text(if(bgPlayback.repeatCurrent)"تكرار ✓" else "تكرار",color=tones.accent)
                             }
-                            TextButton(onClick={activeSurah?.let { showSurahPlayer=false;onRead(it.startPage,it.id) }}) {Text("اقرأ السورة",color=SoftGold)}
-                            TextButton(onClick={action(PodcastPlaybackService.ACTION_CYCLE_SPEED)},enabled=ready) {Text("${bgPlayback.playbackSpeed}×",color=SoftGold)}
+                            TextButton(onClick={activeSurah?.let { showSurahPlayer=false;onRead(it.startPage,it.id) }}) {Text("اقرأ السورة",color=tones.accent)}
+                            TextButton(onClick={action(PodcastPlaybackService.ACTION_CYCLE_SPEED)},enabled=ready) {Text("${bgPlayback.playbackSpeed}×",color=tones.accent)}
                         }
                     }
                 }

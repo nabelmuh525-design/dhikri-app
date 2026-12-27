@@ -78,6 +78,7 @@ fun KhatmahScreen(
     onBack: () -> Unit,
     onOpenPage: (Int) -> Unit
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val context = LocalContext.current
     val settings by viewModel.settings.collectAsState()
     val dailyPages = ceil(604.0 / settings.khatmahDays.coerceAtLeast(1)).toInt()
@@ -130,12 +131,12 @@ fun KhatmahScreen(
                 var expanded by remember { mutableStateOf(false) }
                 Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Medallion(progress,"$percent%","صفحة $currentPageSafe من 604")
-                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=Midnight,border=BorderStroke(1.dp,SoftGold)) {
+                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=tones.paper,border=BorderStroke(1.dp,tones.accent)) {
                         Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text("ورد اليوم",color=SoftGold,fontSize=16.sp)
-                                Text("الجزء $part",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-                                Text("$dailyPages صفحة يومياً",color=Color.White)
+                                Text("ورد اليوم",color=tones.accent,fontSize=16.sp)
+                                Text("الجزء $part",color=tones.ink,fontSize=24.sp,fontWeight=FontWeight.Bold)
+                                Text("$dailyPages صفحة يومياً",color=tones.ink)
                             }
                             Artwork(R.drawable.quran_stand,Modifier.size(116.dp,82.dp))
                         }
@@ -146,8 +147,8 @@ fun KhatmahScreen(
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
                             group.forEach { j ->
                                 Surface(onClick={onOpenPage(j.startPage)},modifier=Modifier.weight(1f),shape=RoundedCornerShape(10.dp),
-                                    color=if(j.juzNumber<=part)SoftGold else Midnight,border=BorderStroke(1.dp,SoftGold)) {
-                                    Text("${j.juzNumber}",Modifier.padding(vertical=10.dp),color=if(j.juzNumber<=part) Midnight else Color.White,
+                                    color=if(j.juzNumber<=part)SoftGold else tones.paper,border=BorderStroke(1.dp,tones.accent)) {
+                                    Text("${j.juzNumber}",Modifier.padding(vertical=10.dp),color=if(j.juzNumber<=part) Midnight else tones.ink,
                                         textAlign=androidx.compose.ui.text.style.TextAlign.Center)
                                 }
                             }
@@ -171,8 +172,8 @@ fun KhatmahScreen(
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    color = EmeraldDark,
-                    border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.65f))
+                    color = tones.panel,
+                    border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.65f))
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -180,7 +181,7 @@ fun KhatmahScreen(
                     ) {
                         Text(
                             "الملخص الأسبوعي وموعد الختم المتوقع",
-                            color = SoftGold,
+                            color = tones.accent,
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp
                         )
@@ -189,22 +190,22 @@ fun KhatmahScreen(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Column {
-                                Text("صفحات هذا الأسبوع", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
-                                Text("$weeklyPages صفحة", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                Text("صفحات هذا الأسبوع", color = tones.ink.copy(alpha = 0.72f), fontSize = 11.sp)
+                                Text("$weeklyPages صفحة", color = tones.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                             }
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text("المتبقي للختمة", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
-                                Text("$remainingPages صفحة", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                                Text("المتبقي للختمة", color = tones.ink.copy(alpha = 0.72f), fontSize = 11.sp)
+                                Text("$remainingPages صفحة", color = tones.ink, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                             }
                             Column(horizontalAlignment = Alignment.End) {
-                                Text("الموعد المتوقع", color = Color.White.copy(alpha = 0.72f), fontSize = 11.sp)
-                                Text(estimatedDateLabel, color = SoftGold, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                                Text("الموعد المتوقع", color = tones.ink.copy(alpha = 0.72f), fontSize = 11.sp)
+                                Text(estimatedDateLabel, color = tones.accent, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                             }
                         }
                         Text(
                             text = if (weeklyPages > 0) "معدلك الحالي: ${"%.1f".format(dailyPace)} صفحة يومياً (متبقٍ ~${estimatedDaysLeft} يوم)"
                             else "سجّل أول ورد بالضغط على «أتممت ورد اليوم» ليُحسب معدلك الأسبوعي",
-                            color = Color.White.copy(alpha = 0.85f),
+                            color = tones.ink.copy(alpha = 0.85f),
                             fontSize = 12.sp
                         )
                         Row(
@@ -224,10 +225,10 @@ fun KhatmahScreen(
                                             .width(16.dp)
                                             .height((34f * barFraction).dp)
                                             .clip(RoundedCornerShape(topStart = 5.dp, topEnd = 5.dp))
-                                            .background(if (count > 0) SoftGold else Color.White.copy(alpha = 0.16f))
+                                            .background(if (count > 0) tones.accent else tones.ink.copy(alpha = 0.16f))
                                     )
                                     Spacer(Modifier.height(4.dp))
-                                    Text(label, color = Color.White.copy(alpha = 0.72f), fontSize = 10.sp, maxLines = 1)
+                                    Text(label, color = tones.ink.copy(alpha = 0.72f), fontSize = 10.sp, maxLines = 1)
                                 }
                             }
                         }
@@ -282,6 +283,7 @@ fun KhatmahScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RuqyahScreen(onBack: () -> Unit) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val progressMap = remember { mutableStateMapOf<Int, Int>() }
     val context = LocalContext.current
     val entries=IslamicToolsData.ruqyahItems
@@ -320,7 +322,7 @@ fun RuqyahScreen(onBack: () -> Unit) {
                 }
                 items(entries.indices.toList()) { i ->
                     if(i==0 || i==3)Text(if(i==0)"آيات الرقية" else "أدعية الرقية",Modifier.padding(vertical=10.dp),color=MaterialTheme.colorScheme.primary,fontSize=19.sp)
-                    Surface(onClick={pos=i},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,SoftGold)) {
+                    Surface(onClick={pos=i},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,tones.accent)) {
                         Row(Modifier.padding(14.dp)) {Text(entries[i].title,Modifier.weight(1f));Text(if((progressMap[i] ?: 0)>=entries[i].repeatCount)"✓" else "‹")}
                     }
                 }
@@ -330,7 +332,7 @@ fun RuqyahScreen(onBack: () -> Unit) {
                 val count = progressMap[idx] ?: 0
                 val done = count >= item.repeatCount
                 Card(
-                    modifier=Modifier.fillMaxWidth().illumination(),border=BorderStroke(1.dp,SoftGold),
+                    modifier=Modifier.fillMaxWidth().illumination(),border=BorderStroke(1.dp,tones.accent),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (done) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
@@ -381,6 +383,7 @@ fun RuqyahScreen(onBack: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AsmaUlHusnaScreen(onBack: () -> Unit) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     var query by remember { mutableStateOf("") }
     val filtered = IslamicToolsData.asmaUlHusna.filter {
         query.isBlank() || it.name.contains(query.trim()) || it.meaning.contains(query.trim())
@@ -404,7 +407,7 @@ fun AsmaUlHusnaScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(filtered, key = { it.number }) { item ->
-                    Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),border=BorderStroke(1.dp,SoftGold.copy(.55f))) {
+                    Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),border=BorderStroke(1.dp,tones.accent.copy(.55f))) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("${item.number}. ${item.name}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                             Text(item.meaning, style = MaterialTheme.typography.bodyMedium)
@@ -419,6 +422,7 @@ fun AsmaUlHusnaScreen(onBack: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QiblaScreen(onBack: (() -> Unit)? = null) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val context = LocalContext.current
     var selectedCity by remember { mutableStateOf(IslamicToolsData.qiblaCities.first()) }
     var azimuthDeg by remember { mutableFloatStateOf(0f) }
@@ -525,8 +529,8 @@ fun QiblaScreen(onBack: (() -> Unit)? = null) {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
-                    color = if (isAligned) EmeraldDark else Color(0xFFFFFBF0),
-                    border = BorderStroke(1.5.dp, SoftGold),
+                    color = if (isAligned) tones.panel else Color(0xFFFFFBF0),
+                    border = BorderStroke(1.5.dp, tones.accent),
                     shadowElevation = 4.dp
                 ) {
                     Column(
@@ -539,13 +543,13 @@ fun QiblaScreen(onBack: (() -> Unit)? = null) {
                             else "زاوية القبلة من ${selectedCity.nameArabic}: ${qiblaBearing.toInt()}°",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (isAligned) SoftGold else EmeraldDark,
+                            color = if (isAligned) tones.accent else EmeraldDark,
                             textAlign = TextAlign.Center
                         )
                         Text(
                             text = "مكة المكرمة — 21.4225° N, 39.8262° E",
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (isAligned) Color.White.copy(alpha = 0.85f) else Color(0xFF6B5833)
+                            color = if (isAligned) tones.ink.copy(alpha = 0.85f) else Color(0xFF6B5833)
                         )
                     }
                 }
@@ -563,11 +567,11 @@ fun QiblaScreen(onBack: (() -> Unit)? = null) {
                                 listOf(Color(0xFFFFFDF7), Color(0xFFF3E9D2), Color(0xFFE3D2AC))
                             )
                         )
-                        .border(5.dp, SoftGold, CircleShape),
+                        .border(5.dp, tones.accent, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     // Cardinal Labels
-                    Text("ش", fontWeight = FontWeight.Bold, color = EmeraldDark, modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
+                    Text("ش", fontWeight = FontWeight.Bold, color = tones.panel, modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp))
                     Text("ج", fontWeight = FontWeight.Bold, color = Color(0xFF6B5833), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp))
                     Text("ق", fontWeight = FontWeight.Bold, color = Color(0xFF6B5833), modifier = Modifier.align(Alignment.CenterEnd).padding(end = 16.dp))
                     Text("غ", fontWeight = FontWeight.Bold, color = Color(0xFF6B5833), modifier = Modifier.align(Alignment.CenterStart).padding(start = 16.dp))
@@ -582,7 +586,7 @@ fun QiblaScreen(onBack: (() -> Unit)? = null) {
                             center = center
                         )
                         drawCircle(
-                            color = SoftGold.copy(alpha = 0.65f),
+                            color = tones.accent.copy(alpha = 0.65f),
                             radius = r * 0.78f,
                             center = center,
                             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 3f)
@@ -599,7 +603,7 @@ fun QiblaScreen(onBack: (() -> Unit)? = null) {
                                 center.y - ((r * 0.96f - len) * cos(rad)).toFloat()
                             )
                             drawLine(
-                                color = if (deg % 90 == 0) EmeraldDark else SoftGold.copy(alpha = 0.7f),
+                                color = if (deg % 90 == 0) tones.panel else tones.accent.copy(alpha = 0.7f),
                                 start = start,
                                 end = end,
                                 strokeWidth = if (deg % 30 == 0) 3.5f else 2f
@@ -620,14 +624,14 @@ fun QiblaScreen(onBack: (() -> Unit)? = null) {
                             val tipY = cy - size.minDimension * 0.30f
                             val tailY = cy + size.minDimension * 0.18f
                             drawLine(
-                                color = if (isAligned) SoftGold else EmeraldDark,
+                                color = if (isAligned) tones.accent else EmeraldDark,
                                 start = Offset(cx, tailY),
                                 end = Offset(cx, tipY),
                                 strokeWidth = 12f,
                                 cap = StrokeCap.Round
                             )
-                            drawCircle(color = SoftGold, radius = 14f, center = Offset(cx, cy))
-                            drawCircle(color = EmeraldDark, radius = 7f, center = Offset(cx, cy))
+                            drawCircle(color = tones.accent, radius = 14f, center = Offset(cx, cy))
+                            drawCircle(color = tones.panel, radius = 7f, center = Offset(cx, cy))
                         }
 
                         // Holy Kaaba Medallion positioned right at the tip of the arrow
@@ -640,7 +644,7 @@ fun QiblaScreen(onBack: (() -> Unit)? = null) {
                                 .size(58.dp)
                                 .shadow(6.dp, CircleShape)
                                 .clip(CircleShape)
-                                .border(2.dp, SoftGold, CircleShape)
+                                .border(2.dp, tones.accent, CircleShape)
                         )
                     }
                 }
@@ -649,7 +653,7 @@ fun QiblaScreen(onBack: (() -> Unit)? = null) {
                     text = if (hasSensor) "ضع الهاتف بشكل أفقي بعيداً عن المعادن، وحرّكه حتى تصبح الكعبة المشرفة في أعلى البوصلة."
                     else "جهازك لا يحتوي على حساس بوصلة، يمكنك الاعتماد على زاوية القبلة الموضّحة أعلاه.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = EmeraldDark.copy(alpha = 0.85f),
+                    color = tones.panel.copy(alpha = 0.85f),
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 12.dp)
                 )
@@ -661,6 +665,7 @@ fun QiblaScreen(onBack: (() -> Unit)? = null) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HijriCalendarScreen(onBack: () -> Unit) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val hijriFormatted = remember {
         runCatching {
             val locale = ULocale("ar@calendar=islamic-umalqura")
@@ -733,7 +738,7 @@ fun HijriCalendarScreen(onBack: () -> Unit) {
                 Card(
                     shape = RoundedCornerShape(14.dp),
                     modifier = Modifier.fillMaxWidth(),
-                    border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.45f))
+                    border = BorderStroke(0.8.dp, tones.accent.copy(alpha = 0.45f))
                 ) {
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
@@ -779,6 +784,7 @@ fun AudioRecitationsScreen(
     viewModel: DhikriViewModel,
     onBack: () -> Unit
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val surahs by viewModel.surahs.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -961,7 +967,7 @@ fun AudioRecitationsScreen(
                     val file = localFile(selectedReciter.key, surah.id)
                     val isDownloaded = file.exists() && file.length() > 1000
                     val isPlaying = playingSurahId == surah.id
-                    Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),border=BorderStroke(1.dp,SoftGold.copy(.55f))) {
+                    Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),border=BorderStroke(1.dp,tones.accent.copy(.55f))) {
                         Row(
                             Modifier.fillMaxWidth().padding(12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,

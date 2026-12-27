@@ -36,33 +36,35 @@ internal fun Modifier.illumination(ink: Color = SoftGold) = drawWithContent {
 
 @Composable
 internal fun NightPanel(label: String, caption: String) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val panelShape = RoundedCornerShape(22.dp)
-    Box(Modifier.fillMaxWidth().border(1.dp,SoftGold,panelShape)
+    Box(Modifier.fillMaxWidth().border(1.dp,tones.accent,panelShape)
         .then(Modifier.graphicsLayer { this.shape = panelShape; clip = true }).illumination()) {
-        Image(painterResource(R.drawable.home_night),null, Modifier.matchParentSize(),contentScale = ContentScale.Crop)
+        Image(painterResource(tones.scene),null, Modifier.matchParentSize(),contentScale = ContentScale.Crop)
         Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(
-            Color(0x33021429), Color(0xF0021429)))).padding(horizontal=26.dp,vertical=20.dp)) {
-            Text(label, color=SoftGold, fontWeight=FontWeight.Bold, fontSize=22.sp)
-            Text(caption, color=Color.White, fontSize=14.sp)
+            tones.surface(Color(0x33021429)), tones.surface(Color(0xF0021429))))).padding(horizontal=26.dp,vertical=20.dp)) {
+            Text(label, color=tones.accent, fontWeight=FontWeight.Bold, fontSize=22.sp)
+            Text(caption, color=tones.ink, fontSize=14.sp)
         }
     }
 }
 
 @Composable
 internal fun ReadingDial(progress: Float, label: String, detail: String) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), contentAlignment=Alignment.Center) {
         Canvas(Modifier.size(176.dp)) {
-            drawCircle(Brush.radialGradient(listOf(Color(0xFF12335B),Color(0xFF031326))))
-            drawCircle(SoftGold.copy(alpha=.3f), style=Stroke(3.dp.toPx()))
-            drawArc(SoftGold,-90f,360f * progress.coerceIn(0f,1f),false,style=Stroke(4.dp.toPx(),cap=StrokeCap.Round))
+            drawCircle(Brush.radialGradient(listOf(tones.surface(Color(0xFF12335B)),tones.surface(Color(0xFF031326)))))
+            drawCircle(tones.accent.copy(alpha=.3f), style=Stroke(3.dp.toPx()))
+            drawArc(tones.accent,-90f,360f * progress.coerceIn(0f,1f),false,style=Stroke(4.dp.toPx(),cap=StrokeCap.Round))
             repeat(60) { i -> rotate(i*6f) {
-                drawLine(SoftGold.copy(alpha=if (i%5==0) 1f else .5f),Offset(center.x,7.dp.toPx()),
+                drawLine(tones.accent.copy(alpha=if (i%5==0) 1f else .5f),Offset(center.x,7.dp.toPx()),
                     Offset(center.x, if(i%5==0) 16.dp.toPx() else 11.dp.toPx()),1.dp.toPx())
             } }
         }
         Column(horizontalAlignment=Alignment.CenterHorizontally) {
-            Text(label,color=SoftGold,fontSize=28.sp,fontWeight=FontWeight.Bold)
-            Text(detail,color=Color.White,fontSize=14.sp)
+            Text(label,color=tones.accent,fontSize=28.sp,fontWeight=FontWeight.Bold)
+            Text(detail,color=tones.ink,fontSize=14.sp)
         }
     }
 }

@@ -98,44 +98,42 @@ private fun computeDaysUntilOccasion(uLocale: ULocale, targetMonth1Based: Int, t
     if (target.timeInMillis < todayStart.timeInMillis) {
         target = targetCal(todayYear + 1)
     }
-    return ((target.timeInMillis - todayStart.timeInMillis) / 86_400_000L).toInt().coerceAtLeast(0)
+    return (target.get(Calendar.JULIAN_DAY) - todayStart.get(Calendar.JULIAN_DAY)).coerceAtLeast(0)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HijriCalendarModernScreen(onBack: () -> Unit) {
+    var dateKey by remember { mutableIntStateOf(Calendar.getInstance().get(Calendar.JULIAN_DAY)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            kotlinx.coroutines.delay(30_000)
+            dateKey = Calendar.getInstance().get(Calendar.JULIAN_DAY)
+        }
+    }
+    key(dateKey) { CalendarBody(onBack) }
+}
+
+@Composable
+private fun CalendarBody(onBack: () -> Unit) {
     val uLocale = remember { ULocale("ar@calendar=islamic-umalqura") }
     val todayCal = remember { Calendar.getInstance(uLocale) }
     val todayYear = remember { todayCal.get(Calendar.YEAR) }
     val todayMonth = remember { todayCal.get(Calendar.MONTH) } // 0-based
     val todayDay = remember { todayCal.get(Calendar.DAY_OF_MONTH) }
 
-    val todayHijriFull = remember {
-        val dayName = SimpleDateFormat("EEEE", Locale("ar")).format(Date())
-        val formatted = runCatching {
-            DateFormat.getDateInstance(DateFormat.LONG, uLocale).format(todayCal)
-        }.getOrElse { "$todayDay ${hijriMonthsList.getOrNull(todayMonth)?.name ?: ""} $todayYear هـ" }
-        "$dayName، $formatted"
-    }
-    val todayGregFull = remember {
-        SimpleDateFormat("EEEE، d MMMM yyyy", Locale("ar")).format(Date())
-    }
-
-    // Nearest upcoming occasion for countdown hero
     val occasionsWithDays = remember {
         islamicOccasionsList.map { occ ->
             occ to computeDaysUntilOccasion(uLocale, occ.hijriMonth, occ.hijriDay)
         }.sortedBy { it.second }
     }
-    val nearestOccasion = occasionsWithDays.firstOrNull()
-
-    var selectedTab by remember { mutableIntStateOf(0) } // 0 = التقويم الشهري, 1 = المناسبات والأشهر
+    var selectedTab by remember { mutableIntStateOf(1) } // 0 = التقويم الشهري, 1 = المناسبات والأشهر
     var displayedYear by remember { mutableIntStateOf(todayYear) }
     var displayedMonth by remember { mutableIntStateOf(todayMonth) } // 0..11
     var selectedDayNum by remember { mutableIntStateOf(todayDay) }
 
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-    val goldAccent = if (isDark) SoftGold else Color(0xFF9C7826)
+    val goldAccent = if (isDark) SoftGold else Color(0xFF80540C)
 
     // Compute cells for displayed Hijri month
     val monthData = remember(displayedYear, displayedMonth) {
@@ -158,10 +156,14 @@ fun HijriCalendarModernScreen(onBack: () -> Unit) {
     val cells = monthData.third
     val selectedCell = cells.firstOrNull { it.dayNumber == selectedDayNum } ?: cells.firstOrNull()
 
+    var weekOffset by remember { mutableIntStateOf(0) }
+    val focus = (todayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, weekOffset) }
+    val heroTitle = "${focus.get(Calendar.DAY_OF_MONTH)} ${hijriMonthsList[focus.get(Calendar.MONTH)].name} ${focus.get(Calendar.YEAR)} هـ"
+    val gregorian = SimpleDateFormat("d MMMM yyyy", Locale("ar"))
     Scaffold(
         topBar = {
             DhikriCompactTopBar(
-                title = "التقويم والمناسبات الإسلامية",
+                title = "التقويم الهجري",
                 subtitle = "تقويم أم القرى الهجري",
                 onBack = onBack
             )
@@ -172,86 +174,41 @@ fun HijriCalendarModernScreen(onBack: () -> Unit) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            item { Artwork(com.dhikri.islamic.R.drawable.sanctuary,Modifier.fillMaxWidth().height(118.dp)) }
-            // 1. Modern Royal Navy & Gold Today + Nearest Occasion Countdown Hero Card
             item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().shadow(6.dp, RoundedCornerShape(22.dp)),
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.2.dp, SoftGold.copy(alpha = 0.75f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(Color(0xFF163A69), EmeraldDark)))
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("التاريخ الهجري اليوم (أم القرى)", color = SoftGold, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                Text(todayHijriFull, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                                Text("الموافق ميلادياً: $todayGregFull", color = Color.White.copy(alpha = 0.82f), fontSize = 12.5.sp)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(SoftGold.copy(alpha = 0.2f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(Icons.Default.CalendarMonth, contentDescription = null, tint = SoftGold, modifier = Modifier.size(25.dp))
-                            }
-                        }
-
-                        nearestOccasion?.let { (occ, daysLeft) ->
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = Color.White.copy(alpha = 0.10f),
-                                border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.55f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Row(
-                                        modifier = Modifier.weight(1f),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = SoftGold, modifier = Modifier.size(16.dp))
-                                        Text(
-                                            text = "المناسبة القادمة: ${occ.title}",
-                                            color = Color.White,
-                                            fontSize = 12.5.sp,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                    }
-                                    Surface(
-                                        shape = RoundedCornerShape(10.dp),
-                                        color = SoftGold
-                                    ) {
-                                        Text(
-                                            text = if (daysLeft == 0) "اليوم!" else "بعد $daysLeft يوم",
-                                            color = Color(0xFF1F1604),
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
-                                        )
-                                    }
-                                }
+                Box(Modifier.fillMaxWidth().height(205.dp).clip(RoundedCornerShape(24.dp))) {
+                    Artwork(com.dhikri.islamic.ui.theme.LocalTones.current.scene, Modifier.matchParentSize())
+                    Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(
+                        MaterialTheme.colorScheme.background.copy(alpha = .86f),
+                        MaterialTheme.colorScheme.background.copy(alpha = .50f), Color.Transparent))))
+                    Column(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(heroTitle, color = MaterialTheme.colorScheme.onBackground, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        Text(gregorian.format(Date(focus.timeInMillis)), color = MaterialTheme.colorScheme.onBackground, fontSize = 16.sp)
+                    }
+                }
+            }
+            item {
+                Surface(shape = RoundedCornerShape(20.dp), border = BorderStroke(1.dp, goldAccent.copy(.5f))) {
+                    Row(Modifier.fillMaxWidth().padding(6.dp)) {
+                        repeat(7) { i ->
+                            val delta = i + Calendar.SUNDAY - todayCal.get(Calendar.DAY_OF_WEEK)
+                            val day = (todayCal.clone() as Calendar).apply { add(Calendar.DAY_OF_MONTH, delta) }
+                            val chosen = delta == weekOffset
+                            Column(Modifier.weight(1f).clip(RoundedCornerShape(14.dp))
+                                .background(if (chosen) SoftGold else Color.Transparent)
+                                .clickable {
+                                    weekOffset = delta
+                                    displayedYear = day.get(Calendar.YEAR)
+                                    displayedMonth = day.get(Calendar.MONTH)
+                                    selectedDayNum = day.get(Calendar.DAY_OF_MONTH)
+                                }.padding(vertical = 9.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                val fg = if (chosen) Color(0xFF102037) else MaterialTheme.colorScheme.onSurface
+                                Text(listOf("أحد","اثن","ثلا","أرب","خمي","جمع","سبت")[i], color = fg, fontSize = 12.sp)
+                                Text(day.get(Calendar.DAY_OF_MONTH).toString(), color = fg, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
             }
-
             // 2. Clean 2-Tab Segmented Switcher
             item {
                 Row(
@@ -513,7 +470,7 @@ fun HijriCalendarModernScreen(onBack: () -> Unit) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Box(Modifier.width(4.dp).height(18.dp).clip(RoundedCornerShape(2.dp)).background(SoftGold))
-                        Text("المناسبات والأيام الدينية القادمة", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = goldAccent)
+                        Text("المقبل من المناسبات", fontWeight = FontWeight.ExtraBold, fontSize = 16.sp, color = goldAccent)
                     }
                 }
 
@@ -534,10 +491,15 @@ fun HijriCalendarModernScreen(onBack: () -> Unit) {
                                 modifier = Modifier.size(42.dp).clip(CircleShape).background(EmeraldDark),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Default.NightsStay, contentDescription = null, tint = SoftGold, modifier = Modifier.size(20.dp))
+                                Icon(when (occ.hijriMonth) {
+                                    10 -> Icons.Default.CardGiftcard
+                                    12 -> Icons.Default.Mosque
+                                    else -> Icons.Default.NightsStay
+                                }, contentDescription = null, tint = SoftGold, modifier = Modifier.size(20.dp))
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(occ.title, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                                Text(if (daysLeft == 0) "اليوم" else "بعد $daysLeft يومًا", fontSize = 12.sp, color = goldAccent)
                                 Text(occ.subtitle, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -554,7 +516,9 @@ fun HijriCalendarModernScreen(onBack: () -> Unit) {
                                     )
                                 }
                                 Text(
-                                    text = if (daysLeft == 0) "اليوم" else "بعد $daysLeft يوم",
+                                    text = gregorian.format(Date((todayCal.clone() as Calendar).apply {
+                                    add(Calendar.DAY_OF_MONTH, daysLeft)
+                                }.timeInMillis)),
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = goldAccent

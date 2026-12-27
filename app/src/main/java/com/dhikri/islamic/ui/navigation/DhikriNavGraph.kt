@@ -92,6 +92,7 @@ fun DhikriAppShell(
     deepLinkTarget: Triple<Int, Int, Int>? = null,
     onDeepLinkConsumed: () -> Unit = {}
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val navController = rememberNavController()
     val context = LocalContext.current
     var showWhatsNew by remember { mutableStateOf(WhatsNewTracker.shouldShowForCurrentVersion(context)) }
@@ -374,8 +375,8 @@ fun DhikriAppShell(
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     shape = RoundedCornerShape(18.dp),
-                    color = EmeraldDark.copy(alpha = 0.94f),
-                    border = BorderStroke(1.2.dp, SoftGold),
+                    color = tones.panel.copy(alpha = 0.94f),
+                    border = BorderStroke(1.2.dp, tones.accent),
                     shadowElevation = 8.dp
                 ) {
                     Column(
@@ -386,10 +387,10 @@ fun DhikriAppShell(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = SoftGold)
+                            Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = tones.accent)
                             Text(
                                 text = "جاري تنزيل تحديث ذِكري (${availableUpdate?.latestVersion ?: ""})... $pct%",
-                                color = Color.White,
+                                color = tones.ink,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp
                             )
@@ -397,8 +398,8 @@ fun DhikriAppShell(
                         LinearProgressIndicator(
                             progress = { pct / 100f },
                             modifier = Modifier.fillMaxWidth(),
-                            color = SoftGold,
-                            trackColor = Color.White.copy(alpha = 0.2f)
+                            color = tones.accent,
+                            trackColor = tones.ink.copy(alpha = 0.2f)
                         )
                     }
                 }
@@ -413,6 +414,7 @@ private fun DhikriElegantBottomBar(
     currentRoute: String?,
     onSelect: (BottomTab) -> Unit
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -425,7 +427,7 @@ private fun DhikriElegantBottomBar(
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF0A203C), Color(0xFF020D20))
+                        listOf(tones.surface(Color(0xFF0A203C)), tones.surface(Color(0xFF020D20)))
                     )
                 )
                 .navigationBarsPadding()
@@ -437,9 +439,9 @@ private fun DhikriElegantBottomBar(
                     .background(
                         Brush.horizontalGradient(
                             listOf(
-                                SoftGold.copy(alpha = 0.25f),
-                                SoftGold,
-                                SoftGold.copy(alpha = 0.25f)
+                                tones.accent.copy(alpha = 0.25f),
+                                tones.accent,
+                                tones.accent.copy(alpha = 0.25f)
                             )
                         )
                     )
@@ -464,14 +466,14 @@ private fun DhikriElegantBottomBar(
                         Icon(
                             imageVector = tab.icon,
                             contentDescription = tab.label,
-                            tint = if (selected) SoftGold else Color.White.copy(alpha = 0.78f),
+                            tint = if (selected) tones.accent else tones.ink.copy(alpha = 0.78f),
                             modifier = Modifier.size(if (selected) 25.dp else 22.dp)
                         )
                         Text(
                             text = tab.label,
                             fontSize = 12.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            color = if (selected) SoftGold else Color.White.copy(alpha = 0.80f),
+                            color = if (selected) tones.accent else tones.ink.copy(alpha = 0.80f),
                             maxLines = 1
                         )
                         Box(
@@ -487,7 +489,7 @@ private fun DhikriElegantBottomBar(
                             modifier = Modifier
                                 .width(1.dp)
                                 .height(24.dp)
-                                .background(Color.White.copy(alpha = 0.16f))
+                                .background(tones.ink.copy(alpha = 0.16f))
                         )
                     }
                 }

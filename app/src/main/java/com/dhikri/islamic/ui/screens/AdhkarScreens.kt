@@ -134,6 +134,7 @@ fun AdhkarListScreen(
     onOpenCategory: (Int, String) -> Unit,
     onBack: (() -> Unit)? = null
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val categories by viewModel.adhkarCategories.collectAsState()
     var searchQuery by remember { mutableStateOf("") }
     var activeGroup by remember { mutableStateOf("all") }
@@ -193,13 +194,13 @@ fun AdhkarListScreen(
                         }
                     }
                     androidx.compose.foundation.pager.HorizontalPager(state=pager,contentPadding=PaddingValues(horizontal=22.dp),pageSpacing=12.dp) { n ->
-                        val art=listOf(com.dhikri.islamic.R.drawable.dawn,com.dhikri.islamic.R.drawable.prayer_lake,com.dhikri.islamic.R.drawable.home_night)[n]
+                        val art=listOf(com.dhikri.islamic.R.drawable.dawn,com.dhikri.islamic.R.drawable.prayer_lake,tones.scene)[n]
                         ArchScene(art,"أذكار ${times[n]}","ابدأ القراءة") {
                             when(n){ 0->onOpenCategory(27,"morning");1->onOpenCategory(27,"evening");else->onOpenCategory(28,"all") }
                         }
                     }
                     Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.Center) {
-                        repeat(3) { i -> Box(Modifier.padding(4.dp).size(if(i==pager.currentPage)10.dp else 7.dp).background(if(i==pager.currentPage)SoftGold else Color.Gray,CircleShape)) }
+                        repeat(3) { i -> Box(Modifier.padding(4.dp).size(if(i==pager.currentPage)10.dp else 7.dp).background(if(i==pager.currentPage)tones.accent else Color.Gray,CircleShape)) }
                     }
                 }
             }
@@ -232,12 +233,12 @@ fun AdhkarListScreen(
                         Surface(
                             modifier = Modifier.clickable { activeGroup = filter.key },
                             shape = RoundedCornerShape(999.dp),
-                            color = if (selected) SoftGold else MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, if (selected) SoftGold else SoftGold.copy(alpha = 0.4f))
+                            color = if (selected) tones.accent else MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, if (selected) tones.accent else tones.accent.copy(alpha = 0.4f))
                         ) {
                             Text(
                                 text = filter.label,
-                                color = if (selected) EmeraldDark else MaterialTheme.colorScheme.onSurface,
+                                color = if (selected) tones.panel else MaterialTheme.colorScheme.onSurface,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -255,7 +256,7 @@ fun AdhkarListScreen(
                             text = "الأكثر استخداماً يومياً",
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
-                            color = SoftGold
+                            color = tones.accent
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -318,7 +319,7 @@ fun AdhkarListScreen(
                         text = "${filteredCategories.size} باب",
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = SoftGold
+                        color = tones.accent
                     )
                 }
             }
@@ -346,7 +347,7 @@ fun AdhkarListScreen(
                             .clickable { onOpenCategory(cat.id, "all") },
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.35f))
+                        border = BorderStroke(0.8.dp, tones.accent.copy(alpha = 0.35f))
                     ) {
                         Row(
                             modifier = Modifier
@@ -359,13 +360,13 @@ fun AdhkarListScreen(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(EmeraldDark),
+                                    .background(tones.panel),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
                                     imageVector = categoryIconFor(cleanTitle, grpKey),
                                     contentDescription = null,
-                                    tint = SoftGold,
+                                    tint = tones.accent,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -381,13 +382,13 @@ fun AdhkarListScreen(
                                 Text(
                                     text = grpLabel,
                                     fontSize = 11.sp,
-                                    color = SoftGold.copy(alpha = 0.85f)
+                                    color = tones.accent.copy(alpha = 0.85f)
                                 )
                             }
                             Icon(
                                 imageVector = Icons.Default.ChevronLeft,
                                 contentDescription = null,
-                                tint = SoftGold
+                                tint = tones.accent
                             )
                         }
                     }
@@ -405,11 +406,12 @@ private fun QuickAdhkarTile(
     icon: ImageVector,
     onClick: () -> Unit
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Surface(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(15.dp),
-        color = EmeraldDark.copy(alpha = 0.85f),
-        border = BorderStroke(0.9.dp, SoftGold.copy(alpha = 0.4f))
+        color = tones.panel.copy(alpha = 0.85f),
+        border = BorderStroke(0.9.dp, tones.accent.copy(alpha = 0.4f))
     ) {
         Row(
             modifier = Modifier
@@ -428,21 +430,21 @@ private fun QuickAdhkarTile(
                 Icon(
                     imageVector = icon,
                     contentDescription = title,
-                    tint = SoftGold,
+                    tint = tones.accent,
                     modifier = Modifier.size(18.dp)
                 )
             }
             Column(Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    color = Color.White,
+                    color = tones.ink,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.5.sp,
                     maxLines = 1
                 )
                 Text(
                     text = subtitle,
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = tones.ink.copy(alpha = 0.72f),
                     fontSize = 10.5.sp,
                     maxLines = 1
                 )
@@ -471,6 +473,7 @@ fun AdhkarDetailScreen(
     viewModel: DhikriViewModel,
     onBack: () -> Unit
 ) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val categories by viewModel.adhkarCategories.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val rawItems by viewModel.observeAdhkarItems(categoryId).collectAsState(initial = emptyList())
@@ -633,7 +636,7 @@ fun AdhkarDetailScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(5.dp),
-                        color = SoftGold,
+                        color = tones.accent,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant
                     )
                 }
@@ -647,8 +650,8 @@ fun AdhkarDetailScreen(
                     ) {
                         Surface(
                             shape = RoundedCornerShape(24.dp),
-                            color = EmeraldDark,
-                            border = BorderStroke(1.5.dp, SoftGold),
+                            color = tones.panel,
+                            border = BorderStroke(1.5.dp, tones.accent),
                             shadowElevation = 8.dp,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -660,18 +663,18 @@ fun AdhkarDetailScreen(
                                 Icon(
                                     imageVector = Icons.Default.CheckCircle,
                                     contentDescription = null,
-                                    tint = SoftGold,
+                                    tint = tones.accent,
                                     modifier = Modifier.size(64.dp)
                                 )
                                 Text(
                                     text = "تقبّل الله ذكرك!",
-                                    color = SoftGold,
+                                    color = tones.accent,
                                     fontSize = 22.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                                 Text(
                                     text = "أتممت جميع $screenTitle بنجاح.",
-                                    color = Color.White.copy(alpha = 0.92f),
+                                    color = tones.ink.copy(alpha = 0.92f),
                                     fontSize = 15.sp,
                                     textAlign = TextAlign.Center
                                 )
@@ -732,7 +735,7 @@ fun AdhkarDetailScreen(
                                         color = MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(
                                             if (remaining == 0) 1.5.dp else 1.dp,
-                                            if (remaining == 0) Color(0xFF4ADE80) else SoftGold.copy(alpha = 0.45f)
+                                            if (remaining == 0) tones.muted(Color(0xFF4ADE80)) else tones.accent.copy(alpha = 0.45f)
                                         )
                                     ) {
                                         Column(Modifier.fillMaxWidth()) {
@@ -747,12 +750,12 @@ fun AdhkarDetailScreen(
                                                 card.titleBadge?.let { badge ->
                                                     Surface(
                                                         shape = RoundedCornerShape(10.dp),
-                                                        color = SoftGold.copy(alpha = 0.18f),
-                                                        border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.65f))
+                                                        color = tones.accent.copy(alpha = 0.18f),
+                                                        border = BorderStroke(0.8.dp, tones.accent.copy(alpha = 0.65f))
                                                     ) {
                                                         Text(
                                                             text = badge,
-                                                            color = SoftGold,
+                                                            color = tones.accent,
                                                             fontWeight = FontWeight.Bold,
                                                             fontSize = 13.sp,
                                                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
@@ -783,7 +786,7 @@ fun AdhkarDetailScreen(
                                                     .fillMaxWidth()
                                                     .background(
                                                         Brush.horizontalGradient(
-                                                            listOf(Color(0xFF163A69), EmeraldDark)
+                                                            listOf(tones.surface(Color(0xFF163A69)), tones.panel)
                                                         )
                                                     )
                                                     .padding(horizontal = 14.dp, vertical = 10.dp),
@@ -799,7 +802,7 @@ fun AdhkarDetailScreen(
                                                 ) {
                                                     Text(
                                                         text = "المتبقي",
-                                                        color = Color.White,
+                                                        color = tones.ink,
                                                         fontWeight = FontWeight.Bold,
                                                         fontSize = 15.sp
                                                     )
@@ -807,14 +810,14 @@ fun AdhkarDetailScreen(
                                                         modifier = Modifier
                                                             .size(34.dp)
                                                             .clip(CircleShape)
-                                                            .background(if (remaining == 0) Color(0xFF4ADE80) else SoftGold),
+                                                            .background(if (remaining == 0) tones.muted(Color(0xFF4ADE80)) else SoftGold),
                                                         contentAlignment = Alignment.Center
                                                     ) {
                                                         if (remaining == 0) {
                                                             Icon(
                                                                 Icons.Default.Check,
                                                                 contentDescription = "مكتمل",
-                                                                tint = Color(0xFF062814),
+                                                                tint = tones.surface(Color(0xFF062814)),
                                                                 modifier = Modifier.size(20.dp)
                                                             )
                                                         } else {
@@ -832,7 +835,7 @@ fun AdhkarDetailScreen(
                                                     modifier = Modifier
                                                         .width(1.dp)
                                                         .height(24.dp)
-                                                        .background(Color.White.copy(alpha = 0.25f))
+                                                        .background(tones.ink.copy(alpha = 0.25f))
                                                 )
 
                                                 Row(
@@ -859,14 +862,14 @@ fun AdhkarDetailScreen(
                                                     ) {
                                                         Text(
                                                             text = "مشاركة",
-                                                            color = Color.White,
+                                                            color = tones.ink,
                                                             fontWeight = FontWeight.Bold,
                                                             fontSize = 14.sp
                                                         )
                                                         Icon(
                                                             imageVector = Icons.Default.Share,
                                                             contentDescription = "مشاركة",
-                                                            tint = SoftGold,
+                                                            tint = tones.accent,
                                                             modifier = Modifier.size(18.dp)
                                                         )
                                                     }
@@ -877,7 +880,7 @@ fun AdhkarDetailScreen(
                                                         Icon(
                                                             imageVector = if (card.isFavorite == 1) Icons.Default.Favorite else Icons.Default.FavoriteBorder,
                                                             contentDescription = "مفضلة",
-                                                            tint = if (card.isFavorite == 1) SoftGold else Color.White.copy(alpha = 0.8f),
+                                                            tint = if (card.isFavorite == 1) tones.accent else tones.ink.copy(alpha = 0.8f),
                                                             modifier = Modifier.size(19.dp)
                                                         )
                                                     }
@@ -899,8 +902,8 @@ fun AdhkarDetailScreen(
                         .padding(10.dp)
                         .clickable { isFullScreen = false },
                     shape = RoundedCornerShape(14.dp),
-                    color = EmeraldDark.copy(alpha = 0.82f),
-                    border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.7f))
+                    color = tones.panel.copy(alpha = 0.82f),
+                    border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.7f))
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -910,10 +913,10 @@ fun AdhkarDetailScreen(
                         Icon(
                             Icons.Default.FullscreenExit,
                             contentDescription = "إظهار الأشرطة",
-                            tint = SoftGold,
+                            tint = tones.accent,
                             modifier = Modifier.size(16.dp)
                         )
-                        Text("إظهار الأشرطة", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("إظهار الأشرطة", color = tones.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }

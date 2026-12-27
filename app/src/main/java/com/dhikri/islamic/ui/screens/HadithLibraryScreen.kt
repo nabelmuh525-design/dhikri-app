@@ -124,12 +124,13 @@ private suspend fun loadCollection(dir: File, book: String): List<Narration> = w
 
 @Composable
 fun HadithLibraryScreen(onBack: () -> Unit) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val dir = LocalContext.current.noBackupFilesDir
     var book by rememberSaveable { mutableStateOf("bukhari") }
     val title = if (book == "bukhari") "صحيح البخاري" else "صحيح مسلم"
     var query by rememberSaveable { mutableStateOf("") }
     var attempt by remember { mutableIntStateOf(0) }
-    val navy = Color(0xFF04162C)
+    val navy = tones.surface(Color(0xFF04162C))
     var library by rememberSaveable { mutableStateOf(true) }
     var selected by rememberSaveable { mutableIntStateOf(0) }
     val prefs=LocalContext.current.getSharedPreferences("saved_hadith",android.content.Context.MODE_PRIVATE)
@@ -137,7 +138,7 @@ fun HadithLibraryScreen(onBack: () -> Unit) {
     var saved by remember { mutableStateOf(prefs.getStringSet("ids",emptySet())?.toSet().orEmpty()) }
     val back:()->Unit={ when {selected!=0->selected=0;!library->library=true;else->onBack()} }
     BackHandler(onBack=back)
-    Scaffold(containerColor=navy,contentColor=Color.White,topBar={
+    Scaffold(containerColor=navy,contentColor=tones.ink,topBar={
         DhikriCompactTopBar(title=if(library)"الأحاديث النبوية" else title,onBack=back)
     }) { padding ->
         if(library) {
@@ -145,11 +146,11 @@ fun HadithLibraryScreen(onBack: () -> Unit) {
                 item { Rosette() }
                 items(listOf("bukhari","muslim")) { id ->
                     Surface(onClick={book=id;query="";library=false},shape=androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
-                        border=androidx.compose.foundation.BorderStroke(1.dp,SoftGold),color=Midnight) {
+                        border=androidx.compose.foundation.BorderStroke(1.dp,tones.accent),color=tones.paper) {
                         Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(if(id=="bukhari")"صحيح البخاري" else "صحيح مسلم",fontSize=25.sp,color=Color.White)
-                                Text(if(savedOnly)"المحفوظ • ${saved.count { it.startsWith(id) }}" else "فتح الكتاب  ‹",color=SoftGold)
+                                Text(if(id=="bukhari")"صحيح البخاري" else "صحيح مسلم",fontSize=25.sp,color=tones.ink)
+                                Text(if(savedOnly)"المحفوظ • ${saved.count { it.startsWith(id) }}" else "فتح الكتاب  ‹",color=tones.accent)
                             }
                             Artwork(if(id=="bukhari")com.dhikri.islamic.R.drawable.bukhari_cover else com.dhikri.islamic.R.drawable.muslim_cover,Modifier.size(110.dp,128.dp))
                         }
@@ -163,7 +164,7 @@ fun HadithLibraryScreen(onBack: () -> Unit) {
             return@Scaffold
         }
         Column(Modifier.padding(padding).fillMaxSize().padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            Text("المصدر: AhmedBaset/hadith-json • الترقيم حسب هذه النسخة", fontSize = 12.sp, color = SoftGold)
+            Text("المصدر: AhmedBaset/hadith-json • الترقيم حسب هذه النسخة", fontSize = 12.sp, color = tones.accent)
             key(book, attempt) {
                 var entries by remember { mutableStateOf<List<Narration>?>(null) }
                 var failed by remember { mutableStateOf(false) }
@@ -177,7 +178,7 @@ fun HadithLibraryScreen(onBack: () -> Unit) {
                     Text("تعذّر فتح الكتاب. تأكد من الإنترنت والمساحة المتاحة.")
                     Button(onClick = { attempt++ }) { Text("إعادة المحاولة") }
                 } else if (rows == null) {
-                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = SoftGold)
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = tones.accent)
                     Text("جارٍ فتح $title… يحتاج الكتاب إلى الإنترنت عند فتحه لأول مرة.")
                 } else {
                     val opened=rows.firstOrNull{it.number==selected}
@@ -187,8 +188,8 @@ fun HadithLibraryScreen(onBack: () -> Unit) {
                         LazyColumn(Modifier.weight(1f)) {
                             item(key=keyId) {
                                 Rosette()
-                                Text("حديث رقم ${opened.number}",color=SoftGold,fontSize=20.sp)
-                                Text(opened.text,Modifier.padding(vertical=20.dp),fontSize=24.sp,lineHeight=44.sp,color=Color.White)
+                                Text("حديث رقم ${opened.number}",color=tones.accent,fontSize=20.sp)
+                                Text(opened.text,Modifier.padding(vertical=20.dp),fontSize=24.sp,lineHeight=44.sp,color=tones.ink)
                                 Gilded(if(keyId in saved)"إزالة من المحفوظ" else "حفظ الحديث",Modifier.fillMaxWidth()) {
                                     saved=if(keyId in saved)saved-keyId else saved+keyId
                                     prefs.edit().putStringSet("ids",saved).apply()
@@ -196,16 +197,16 @@ fun HadithLibraryScreen(onBack: () -> Unit) {
                             }
                         }
                         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                            TextButton(onClick={selected=rows[idx-1].number},enabled=idx>0){Text("السابق",color=SoftGold)}
-                            TextButton(onClick={selected=0}){Text("الفهرس",color=SoftGold)}
-                            TextButton(onClick={selected=rows[idx+1].number},enabled=idx<rows.lastIndex){Text("التالي",color=SoftGold)}
+                            TextButton(onClick={selected=rows[idx-1].number},enabled=idx>0){Text("السابق",color=tones.accent)}
+                            TextButton(onClick={selected=0}){Text("الفهرس",color=tones.accent)}
+                            TextButton(onClick={selected=rows[idx+1].number},enabled=idx<rows.lastIndex){Text("التالي",color=tones.accent)}
                         }
                     } else {
                     OutlinedTextField(value = query, onValueChange = { query = it },
                         modifier = Modifier.fillMaxWidth(), singleLine = true,
-                        label = { Text("ابحث بالنص أو الرقم", color = SoftGold) },
-                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White, focusedBorderColor = SoftGold, cursorColor = SoftGold))
+                        label = { Text("ابحث بالنص أو الرقم", color = tones.accent) },
+                        colors = OutlinedTextFieldDefaults.colors(focusedTextColor = tones.ink,
+                            unfocusedTextColor = tones.ink, focusedBorderColor = tones.accent, cursorColor = tones.accent))
                     val listState = rememberLazyListState()
                     var visible by remember { mutableStateOf(if(savedOnly) rows.filter{"$book-${it.number}" in saved} else rows) }
                     LaunchedEffect(query,saved) {
@@ -222,11 +223,11 @@ fun HadithLibraryScreen(onBack: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(bottom = 24.dp)) {
                         items(visible) { entry ->
-                            Card(onClick={selected=entry.number},border = androidx.compose.foundation.BorderStroke(1.dp, SoftGold.copy(alpha=.68f)), colors = CardDefaults.cardColors(containerColor = Color(0xFF081B32))) {
+                            Card(onClick={selected=entry.number},border = androidx.compose.foundation.BorderStroke(1.dp, tones.accent.copy(alpha=.68f)), colors = CardDefaults.cardColors(containerColor = tones.surface(Color(0xFF081B32)))) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                                    Text("$title • رقم ${entry.number}", color = SoftGold)
-                                    Text(entry.text, color = Color.White, fontSize = 18.sp, lineHeight = 32.sp,maxLines=3,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                                    TextButton(onClick={selected=entry.number}) {Text("عرض الحديث كاملًا",color=SoftGold)}
+                                    Text("$title • رقم ${entry.number}", color = tones.accent)
+                                    Text(entry.text, color = tones.ink, fontSize = 18.sp, lineHeight = 32.sp,maxLines=3,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                    TextButton(onClick={selected=entry.number}) {Text("عرض الحديث كاملًا",color=tones.accent)}
                                 }
                             }
                         }

@@ -201,7 +201,10 @@ class UserSettingsRepository(private val context: Context) {
     suspend fun setReadingTheme(themeKey: String) {
         context.dataStore.edit {
             it[Keys.READING_THEME_KEY] = themeKey
-            it[Keys.NIGHT_READING] = (themeKey == "amoled_dark" || themeKey == "sepia_dark")
+            val dark = themeKey == "amoled_dark" || themeKey == "sepia_dark"
+            it[Keys.NIGHT_READING] = dark
+            it[Keys.THEME_MODE] = if (dark) "dark" else "light"
+            it[Keys.DARK_MODE] = dark
         }
     }
 

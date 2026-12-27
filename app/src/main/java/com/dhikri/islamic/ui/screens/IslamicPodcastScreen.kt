@@ -41,6 +41,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun IslamicPodcastScreen(onBack: () -> Unit) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val playback by PodcastPlaybackService.state.collectAsState()
@@ -152,7 +153,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                 actions = {
                     selectedShow?.let { current ->
                         IconButton(onClick = { loadShowEpisodes(current, forceRefresh = true) }) {
-                            Icon(Icons.Default.Refresh, contentDescription = "تحديث الحلقات", tint = SoftGold)
+                            Icon(Icons.Default.Refresh, contentDescription = "تحديث الحلقات", tint = tones.accent)
                         }
                     }
                 }
@@ -166,14 +167,14 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                         .navigationBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 8.dp),
                     shape = RoundedCornerShape(20.dp),
-                    color = EmeraldDark,
-                    border = BorderStroke(1.2.dp, SoftGold),
+                    color = tones.panel,
+                    border = BorderStroke(1.2.dp, tones.accent),
                     shadowElevation = 8.dp
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(Color(0xFF14345E), EmeraldDark)))
+                            .background(Brush.verticalGradient(listOf(tones.surface(Color(0xFF14345E)), tones.panel)))
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -185,7 +186,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = if (playback.isOfflineFile) "${playback.showTitle} • أوفلاين" else playback.showTitle,
-                                    color = SoftGold,
+                                    color = tones.accent,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
@@ -193,7 +194,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                 )
                                 Text(
                                     text = playback.episodeTitle,
-                                    color = Color.White,
+                                    color = tones.ink,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -205,19 +206,19 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                     onClick = { PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_CYCLE_SPEED) },
                                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp)
                                 ) {
-                                    Text("${playback.playbackSpeed}x", color = SoftGold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                    Text("${playback.playbackSpeed}x", color = tones.accent, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                                 }
                                 IconButton(
                                     onClick = { PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_STOP) },
                                     modifier = Modifier.size(30.dp)
                                 ) {
-                                    Icon(Icons.Default.Close, contentDescription = "إغلاق المشغّل", tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.Close, contentDescription = "إغلاق المشغّل", tint = tones.ink.copy(alpha = 0.8f), modifier = Modifier.size(18.dp))
                                 }
                             }
                         }
 
                         playback.errorMessage?.let { err ->
-                            Text(err, color = Color(0xFFFFB4AB), fontSize = 11.sp)
+                            Text(err, color = tones.muted(Color(0xFFFFB4AB)), fontSize = 11.sp)
                         }
 
                         if (playback.durationMs > 0) {
@@ -228,9 +229,9 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                 },
                                 valueRange = 0f..playback.durationMs.toFloat(),
                                 colors = SliderDefaults.colors(
-                                    thumbColor = SoftGold,
-                                    activeTrackColor = SoftGold,
-                                    inactiveTrackColor = Color.White.copy(alpha = 0.25f)
+                                    thumbColor = tones.accent,
+                                    activeTrackColor = tones.accent,
+                                    inactiveTrackColor = tones.ink.copy(alpha = 0.25f)
                                 ),
                                 modifier = Modifier.height(26.dp)
                             )
@@ -241,7 +242,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(formatMillis(playback.currentPositionMs), color = Color.White.copy(alpha = 0.8f), fontSize = 11.sp)
+                            Text(formatMillis(playback.currentPositionMs), color = tones.ink.copy(alpha = 0.8f), fontSize = 11.sp)
 
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             Row(
@@ -252,7 +253,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                     onClick = { PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_REWIND) },
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(Icons.Default.Replay10, contentDescription = "ترجيع 15 ثانية", tint = Color.White)
+                                    Icon(Icons.Default.Replay10, contentDescription = "ترجيع 15 ثانية", tint = tones.ink)
                                 }
 
                                 Box(
@@ -285,14 +286,14 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                     onClick = { PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_FORWARD) },
                                     modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(Icons.Default.Forward10, contentDescription = "تقديم 15 ثانية", tint = Color.White)
+                                    Icon(Icons.Default.Forward10, contentDescription = "تقديم 15 ثانية", tint = tones.ink)
                                 }
                             }
                             }
 
                             Text(
                                 text = if (playback.durationMs > 0) formatMillis(playback.durationMs) else playback.durationLabel,
-                                color = Color.White.copy(alpha = 0.8f),
+                                color = tones.ink.copy(alpha = 0.8f),
                                 fontSize = 11.sp
                             )
                         }
@@ -316,7 +317,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                             modifier = Modifier.clickable { selectedCategory = cat },
                             shape = RoundedCornerShape(14.dp),
                             color = if (active) SoftGold else cardBg,
-                            border = BorderStroke(1.dp, if (active) SoftGold else SoftGold.copy(alpha = 0.35f))
+                            border = BorderStroke(1.dp, if (active) tones.accent else tones.accent.copy(alpha = 0.35f))
                         ) {
                             Text(
                                 text = cat.labelArabic,
@@ -359,7 +360,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                     com.dhikri.islamic.R.drawable.valley,com.dhikri.islamic.R.drawable.holy_book)
                                 val slot=IslamicPodcastRepository.shows.indexOf(show).coerceAtLeast(0)%covers.size
                                 Surface(Modifier.weight(1f).clickable{loadShowEpisodes(show)},color=cardBg,
-                                    shape=RoundedCornerShape(17.dp),border=BorderStroke(1.dp,SoftGold.copy(.7f))) {
+                                    shape=RoundedCornerShape(17.dp),border=BorderStroke(1.dp,tones.accent.copy(.7f))) {
                                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
                                         Artwork(covers[slot],Modifier.fillMaxWidth().height(114.dp))
                                         Text(show.titleArabic,Modifier.padding(6.dp),color=primaryText,fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
@@ -386,7 +387,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                     onValueChange = { episodeQuery = it },
                     modifier = Modifier.fillMaxWidth(),
                     placeholder = { Text("ابحث في حلقات ${activeShow.titleArabic}...", fontSize = 13.sp) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = SoftGold) },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = tones.accent) },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp)
                 )
@@ -409,8 +410,8 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                 scope.launch { episodeListState.scrollToItem(0) }
                             },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (newestFirst) EmeraldDark else cardBg,
-                            border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.5f))
+                            color = if (newestFirst) tones.panel else cardBg,
+                            border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.5f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -420,12 +421,12 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                 Icon(
                                     imageVector = Icons.Default.SwapVert,
                                     contentDescription = "تبديل الترتيب",
-                                    tint = if (newestFirst) SoftGold else primaryText,
+                                    tint = if (newestFirst) tones.accent else primaryText,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = if (newestFirst) "الأحدث أولاً" else "من الأولى",
-                                    color = if (newestFirst) SoftGold else primaryText,
+                                    color = if (newestFirst) tones.accent else primaryText,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -436,8 +437,8 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                 PodcastPlaybackService.setAutoPlayNext(context, !playback.autoPlayNext)
                             },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (playback.autoPlayNext) EmeraldDark else cardBg,
-                            border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.5f))
+                            color = if (playback.autoPlayNext) tones.panel else cardBg,
+                            border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.5f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
@@ -447,12 +448,12 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                 Icon(
                                     imageVector = Icons.Default.SkipNext,
                                     contentDescription = "تشغيل تلقائي للتالي",
-                                    tint = if (playback.autoPlayNext) SoftGold else primaryText,
+                                    tint = if (playback.autoPlayNext) tones.accent else primaryText,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = "تلقائي",
-                                    color = if (playback.autoPlayNext) SoftGold else primaryText,
+                                    color = if (playback.autoPlayNext) tones.accent else primaryText,
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -461,8 +462,8 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                         Surface(
                             modifier = Modifier.clickable { offlineOnlyFilter = !offlineOnlyFilter },
                             shape = RoundedCornerShape(12.dp),
-                            color = if (offlineOnlyFilter) EmeraldDark else cardBg,
-                            border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.5f))
+                            color = if (offlineOnlyFilter) tones.panel else cardBg,
+                            border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.5f))
                         ) {
                             Row(
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
@@ -472,12 +473,12 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                 Icon(
                                     imageVector = Icons.Default.OfflinePin,
                                     contentDescription = null,
-                                    tint = if (offlineOnlyFilter) SoftGold else primaryText,
+                                    tint = if (offlineOnlyFilter) tones.accent else primaryText,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
                                     text = "أوفلاين",
-                                    color = if (offlineOnlyFilter) SoftGold else primaryText,
+                                    color = if (offlineOnlyFilter) tones.accent else primaryText,
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold
                                 )
@@ -493,7 +494,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                CircularProgressIndicator(color = SoftGold)
+                                CircularProgressIndicator(color = tones.accent)
                                 Text("جاري جلب أحدث الحلقات...", color = secondaryText, fontSize = 13.sp)
                             }
                         }
@@ -508,7 +509,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                 Text(loadError.orEmpty(), color = primaryText, fontSize = 13.5.sp)
                                 Button(
                                     onClick = { loadShowEpisodes(activeShow, forceRefresh = true) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark, contentColor = SoftGold)
+                                    colors = ButtonDefaults.buttonColors(containerColor = tones.panel, contentColor = tones.accent)
                                 ) {
                                     Text("إعادة المحاولة")
                                 }
@@ -548,10 +549,10 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                             PodcastPlaybackService.playEpisodeQueue(context, activeShow, filteredEpisodes, idx)
                                         },
                                     shape = RoundedCornerShape(16.dp),
-                                    color = if (isCurrent) EmeraldDark else cardBg,
+                                    color = if (isCurrent) tones.panel else cardBg,
                                     border = BorderStroke(
                                         1.dp,
-                                        if (isCurrent) SoftGold else SoftGold.copy(alpha = 0.32f)
+                                        if (isCurrent) tones.accent else tones.accent.copy(alpha = 0.32f)
                                     )
                                 ) {
                                     Row(
@@ -565,20 +566,20 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                             modifier = Modifier
                                                 .size(40.dp)
                                                 .clip(CircleShape)
-                                                .background(if (isCurrent) SoftGold else EmeraldDark),
+                                                .background(if (isCurrent) tones.accent else tones.panel),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = if (isCurrent && playback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
                                                 contentDescription = "تشغيل",
-                                                tint = if (isCurrent) EmeraldDark else SoftGold,
+                                                tint = if (isCurrent) tones.panel else tones.accent,
                                                 modifier = Modifier.size(22.dp)
                                             )
                                         }
                                         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                             Text(
                                                 text = ep.title,
-                                                color = if (isCurrent) Color.White else primaryText,
+                                                color = if (isCurrent) tones.ink else primaryText,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.5.sp,
                                                 maxLines = 2,
@@ -591,7 +592,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                             if (metaParts.isNotEmpty()) {
                                                 Text(
                                                     text = metaParts.joinToString(" • "),
-                                                    color = if (isCurrent) SoftGold else secondaryText,
+                                                    color = if (isCurrent) tones.accent else secondaryText,
                                                     fontSize = 11.sp
                                                 )
                                             }
@@ -603,9 +604,9 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                                     CircularProgressIndicator(
                                                         modifier = Modifier.size(22.dp),
                                                         strokeWidth = 2.dp,
-                                                        color = SoftGold
+                                                        color = tones.accent
                                                     )
-                                                    Text("$dlPct%", fontSize = 9.sp, color = if (isCurrent) SoftGold else secondaryText)
+                                                    Text("$dlPct%", fontSize = 9.sp, color = if (isCurrent) tones.accent else secondaryText)
                                                 }
                                             }
                                             downloaded -> {
@@ -619,7 +620,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                                     Icon(
                                                         imageVector = Icons.Default.DownloadDone,
                                                         contentDescription = "محفوظة أوفلاين (اضغط للحذف)",
-                                                        tint = Color(0xFF4ADE80),
+                                                        tint = tones.muted(Color(0xFF4ADE80)),
                                                         modifier = Modifier.size(21.dp)
                                                     )
                                                 }
@@ -641,7 +642,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                                     Icon(
                                                         imageVector = Icons.Default.Download,
                                                         contentDescription = "تنزيل للاستماع بدون إنترنت",
-                                                        tint = SoftGold,
+                                                        tint = tones.accent,
                                                         modifier = Modifier.size(21.dp)
                                                     )
                                                 }
