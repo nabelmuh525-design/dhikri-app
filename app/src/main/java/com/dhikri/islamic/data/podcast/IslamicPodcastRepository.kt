@@ -42,6 +42,22 @@ object IslamicPodcastRepository {
 
     val shows: List<PodcastShow> = listOf(
         PodcastShow(
+            id = "omam",
+            titleArabic = "أُمم",
+            hostArabic = "ميرنا الزيني",
+            descriptionArabic = "قصص من القرآن والسيرة والتاريخ الإسلامي، من هاجر وبلقيس إلى عمّار بن ياسر.",
+            rssUrl = "https://feeds.simplecast.com/mSjz_vxW",
+            category = PodcastCategory.HISTORY
+        ),
+        PodcastShow(
+            id = "mokhtasar_tafsir",
+            titleArabic = "المختصر في تفسير القرآن الكريم",
+            hostArabic = "الطبعة السابعة الصوتية",
+            descriptionArabic = "تلاوة وتفسير مبسّط لمعاني الآيات، مع حلقة مستقلة لكل سورة.",
+            rssUrl = "https://anchor.fm/s/fbad4c00/podcast/rss",
+            category = PodcastCategory.FAITH
+        ),
+        PodcastShow(
             id = "fahem",
             titleArabic = "بودكاست فاهم",
             hostArabic = "حوارات إسلامية وتوعوية شبابية",
