@@ -17,14 +17,14 @@ import com.dhikri.islamic.R
 val EmeraldPrimary = Color(0xFF14345E)
 val EmeraldDark = Color(0xFF0B1F3B)
 val EmeraldLight = Color(0xFF2B5A94)
-val SoftGold = Color(0xFFD4AF37)
+val SoftGold = Color(0xFFF2C653)
 val SoftGoldContainer = Color(0xFFF6EBD1)
 val IvoryBackground = Color(0xFFF8F4EC)
 val IvorySurface = Color(0xFFFFFDF8)
 val IvorySurfaceVariant = Color(0xFFF0EADF)
-val DeepNightBackground = Color(0xFF08111F)
-val DeepNightSurface = Color(0xFF0F1C30)
-val DeepNightCard = Color(0xFF172842)
+val DeepNightBackground = Color(0xFF020E20)
+val DeepNightSurface = Color(0xFF071A32)
+val DeepNightCard = Color(0xFF0D2644)
 
 val HafsFontFamily = FontFamily(
     Font(R.font.hafs_20, FontWeight.Normal)
@@ -116,7 +116,7 @@ private val LightColors = lightColorScheme(
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF8AB8EB),
+    primary = Color(0xFFF6CC68),
     onPrimary = Color(0xFF081C36),
     primaryContainer = EmeraldPrimary,
     onPrimaryContainer = Color(0xFFDCE7F5),

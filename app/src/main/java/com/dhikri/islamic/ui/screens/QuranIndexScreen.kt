@@ -96,7 +96,7 @@ fun QuranIndexScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF1B4275), EmeraldDark)))
+                            .background(Brush.horizontalGradient(listOf(Color(0xFF14385D), Color(0xFF020E21)))).illumination()
                             .padding(horizontal = 14.dp, vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)

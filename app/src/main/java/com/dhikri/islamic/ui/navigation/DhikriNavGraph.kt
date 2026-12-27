@@ -410,7 +410,7 @@ private fun DhikriElegantBottomBar(
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color(0xFF163A69).copy(alpha = 0.92f), EmeraldDark.copy(alpha = 0.95f))
+                        listOf(Color(0xFF0A203C), Color(0xFF020D20))
                     )
                 )
                 .navigationBarsPadding()

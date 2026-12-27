@@ -186,6 +186,14 @@ fun AdhkarListScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            if (searchQuery.isBlank() && activeGroup == "all") {
+                item {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Box(Modifier.weight(1f).clickable { onOpenCategory(27, "morning") }) { NightPanel("الصباح", "ابدأ القراءة") }
+                        Box(Modifier.weight(1f).clickable { onOpenCategory(27, "evening") }) { NightPanel("المساء", "ابدأ القراءة") }
+                    }
+                }
+            }
             // 1. Time-Smart Suggestion Banner
             if (searchQuery.isBlank() && activeGroup == "all") {
                 item {
@@ -245,32 +253,6 @@ fun AdhkarListScreen(
                     }
                 }
 
-                // 2. Compact Side-by-Side Morning & Evening Hero Cards
-                item {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        CompactPinnedBanner(
-                            modifier = Modifier.weight(1f),
-                            title = "أذكار الصباح",
-                            subtitle = "بداية يومك بحفظ الله",
-                            icon = Icons.Default.WbSunny,
-                            gradient = listOf(Color(0xFFE09F3E), Color(0xFFB56E18)),
-                            iconTint = Color(0xFFFFF7D6),
-                            onClick = { onOpenCategory(27, "morning") }
-                        )
-                        CompactPinnedBanner(
-                            modifier = Modifier.weight(1f),
-                            title = "أذكار المساء",
-                            subtitle = "طمأنينة وحصن للمساء",
-                            icon = Icons.Default.NightsStay,
-                            gradient = listOf(Color(0xFF1A3C6E), EmeraldDark),
-                            iconTint = SoftGold,
-                            onClick = { onOpenCategory(27, "evening") }
-                        )
-                    }
-                }
             }
 
             // 3. Search Bar
@@ -461,65 +443,6 @@ fun AdhkarListScreen(
                         }
                     }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun CompactPinnedBanner(
-    modifier: Modifier = Modifier,
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    gradient: List<Color>,
-    iconTint: Color,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = modifier
-            .shadow(5.dp, RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.2.dp, SoftGold.copy(alpha = 0.7f)),
-        color = Color.Transparent
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(gradient))
-                .padding(horizontal = 12.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color.White.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = title,
-                    tint = iconTint,
-                    modifier = Modifier.size(23.dp)
-                )
-            }
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = title,
-                    color = Color.White,
-                    fontSize = 15.5.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    maxLines = 1
-                )
-                Text(
-                    text = subtitle,
-                    color = Color.White.copy(alpha = 0.88f),
-                    fontSize = 11.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
             }
         }
     }
@@ -827,7 +750,7 @@ fun AdhkarDetailScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
                     ) {
-                        items(displayCards, key = { it.uniqueKey }) { card ->
+                        items(displayCards.filterNot { hiddenMap[it.uniqueKey] == true }.take(1), key = { it.uniqueKey }) { card ->
                             val tapped = progressMap[card.uniqueKey] ?: 0
                             val remaining = (card.repeatCount - tapped).coerceAtLeast(0)
                             val isVisible = hiddenMap[card.uniqueKey] != true
@@ -853,6 +776,7 @@ fun AdhkarDetailScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .padding(bottom = 14.dp)
+                                            .illumination()
                                             .shadow(4.dp, RoundedCornerShape(20.dp))
                                             .clickable { handleCardTap(card) },
                                         shape = RoundedCornerShape(20.dp),
@@ -870,6 +794,8 @@ fun AdhkarDetailScreen(
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
+                                                ReadingDial(tapped.toFloat() / card.repeatCount.coerceAtLeast(1),
+                                                    "$tapped / ${card.repeatCount}", "عدد التكرارات")
                                                 card.titleBadge?.let { badge ->
                                                     Surface(
                                                         shape = RoundedCornerShape(10.dp),

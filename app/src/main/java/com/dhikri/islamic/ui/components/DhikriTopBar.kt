@@ -36,8 +36,8 @@ fun DhikriCompactTopBar(
             .background(
                 Brush.verticalGradient(
                     colors = listOf(
-                        EmeraldDark.copy(alpha = 0.88f),
-                        Color(0xFF14345E).copy(alpha = 0.78f)
+                        Color(0xFF020D1D),
+                        Color(0xFF0A213D)
                     )
                 )
             )
@@ -46,7 +46,7 @@ fun DhikriCompactTopBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .heightIn(min = 56.dp)
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -74,7 +74,7 @@ fun DhikriCompactTopBar(
                 Text(
                     text = title,
                     color = SoftGold,
-                    fontSize = 18.sp,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,

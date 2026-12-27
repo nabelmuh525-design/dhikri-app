@@ -523,7 +523,7 @@ fun SettingsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(Color(0xFF163A69), EmeraldDark)))
+                            .background(Brush.verticalGradient(listOf(Color(0xFF0B2848), Color(0xFF020F21)))).illumination()
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
@@ -543,9 +543,9 @@ fun SettingsScreen(
                                     Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = SoftGold, modifier = Modifier.size(20.dp))
                                 }
                                 Column {
-                                    Text("تحديث تطبيق ذِكري", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Text("ذِكْرِي  •  ${com.dhikri.islamic.BuildConfig.VERSION_NAME}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                     Text(
-                                        updateStatusMsg ?: "أنت تستخدم أحدث إصدار من التطبيق",
+                                        updateStatusMsg ?: "اضغط لفحص التحديثات",
                                         color = Color.White.copy(alpha = 0.80f),
                                         fontSize = 12.sp
                                     )

@@ -541,25 +541,21 @@ fun TasbihScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     Canvas(modifier = Modifier.fillMaxSize().padding(10.dp)) {
-                        drawArc(
-                            color = if (isDarkTheme) Color.White.copy(alpha = 0.12f) else EmeraldDark.copy(alpha = 0.12f),
-                            startAngle = -90f,
-                            sweepAngle = 360f,
-                            useCenter = false,
-                            style = Stroke(width = 13.dp.toPx(), cap = StrokeCap.Round)
-                        )
-                        drawArc(
-                            brush = Brush.sweepGradient(listOf(SoftGold, Color(0xFFFFE599), Color(0xFFB88A1E), SoftGold)),
-                            startAngle = -90f,
-                            sweepAngle = 360f * animatedProgress,
-                            useCenter = false,
-                            style = Stroke(width = 13.dp.toPx(), cap = StrokeCap.Round)
-                        )
+                        repeat(33) { i ->
+                            val angle = 2.0 * Math.PI * i / 33.0 - Math.PI / 2
+                            val r = size.minDimension / 2f - 3.dp.toPx()
+                            val point = androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(angle).toFloat() * r,
+                                center.y + kotlin.math.sin(angle).toFloat() * r)
+                            val bead = if (i == 0 || i < animatedProgress * 33f) SoftGold else Color(0xFF235088)
+                            drawCircle(Brush.radialGradient(listOf(Color.White,bead,Color(0xFF061327)),
+                                point - androidx.compose.ui.geometry.Offset(2.dp.toPx(),3.dp.toPx()),12.dp.toPx()),
+                                9.2.dp.toPx(),point)
+                        }
                     }
 
                     Box(
                         modifier = Modifier
-                            .size(188.dp)
+                            .size(176.dp)
                             .shadow(14.dp, CircleShape)
                             .clip(CircleShape)
                             .background(

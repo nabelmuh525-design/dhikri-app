@@ -67,4 +67,14 @@ class PodcastStorageAndUpdaterTest {
             )
         }
     }
+
+    @org.junit.Test
+    fun release52IsOfferedOnlyToOlderInstallations() {
+        assertTrue(AppUpdater.isNewerVersion("5.2.0", "5.1.0"))
+        assertTrue(AppUpdater.isNewerVersion("5.2.0", "5.0.0"))
+        assertFalse(AppUpdater.isNewerVersion("5.2.0", "5.2.0"))
+        assertFalse(AppUpdater.isNewerVersion("5.1.0", "5.2.0"))
+        assertTrue(AppUpdater.isVersionCodeAllowed(54L, 53L))
+        assertFalse(AppUpdater.isVersionCodeAllowed(54L, 54L))
+    }
 }

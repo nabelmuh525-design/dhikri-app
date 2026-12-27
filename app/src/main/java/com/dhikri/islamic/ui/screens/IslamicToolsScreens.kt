@@ -138,10 +138,7 @@ fun KhatmahScreen(
                             color = MaterialTheme.colorScheme.primary
                         )
                         Text("الورد اليومي المقترح: $dailyPages صفحة يومياً (حوالي ${max(1, dailyPages / 5)} صفحات بعد كل صلاة)")
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.fillMaxWidth().height(10.dp)
-                        )
+                        ReadingDial(progress, "$percent%", "من الختمة")
                         Text(
                             "التقدم: صفحة ${settings.khatmahCurrentPage} من 604 ($percent%)",
                             fontWeight = FontWeight.Bold
@@ -304,6 +301,7 @@ fun RuqyahScreen(onBack: () -> Unit) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item { NightPanel("الرُّقية الشرعية", "آيات من القرآن وأدعية مأثورة") }
             items(IslamicToolsData.ruqyahItems.indices.toList()) { idx ->
                 val item = IslamicToolsData.ruqyahItems[idx]
                 val count = progressMap[idx] ?: 0

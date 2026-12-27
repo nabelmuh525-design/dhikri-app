@@ -76,8 +76,9 @@ class MainActivity : ComponentActivity() {
             val settings by vm.settings.collectAsState()
             val shouldAutoUpdate by autoUpdateRequested
 
-            LaunchedEffect(Unit) {
-                vm.checkForAppUpdateWithNotify(this@MainActivity)
+            androidx.lifecycle.compose.LifecycleResumeEffect(vm) {
+                vm.checkForAppUpdate(silent = true, context = applicationContext)
+                onPauseOrDispose { }
             }
 
             LaunchedEffect(shouldAutoUpdate) {

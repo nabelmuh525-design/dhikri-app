@@ -138,7 +138,8 @@ fun HadithLibraryScreen(onBack: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf("bukhari" to "صحيح البخاري", "muslim" to "صحيح مسلم").forEach { (id, label) ->
-                    Button(onClick = { book = id; query = "" }, modifier = Modifier.weight(1f),
+                    Button(onClick = { book = id; query = "" }, modifier = Modifier.weight(1f).heightIn(min = 78.dp).illumination(if (book == id) navy else SoftGold),
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (book == id) SoftGold else Color(0xFF103258),
                             contentColor = if (book == id) navy else Color.White
@@ -182,7 +183,7 @@ fun HadithLibraryScreen(onBack: () -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                         contentPadding = PaddingValues(bottom = 24.dp)) {
                         items(visible) { entry ->
-                            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF103258))) {
+                            Card(border = androidx.compose.foundation.BorderStroke(1.dp, SoftGold.copy(alpha=.68f)), colors = CardDefaults.cardColors(containerColor = Color(0xFF081B32))) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
                                     Text("$title • رقم ${entry.number}", color = SoftGold)
                                     Text(entry.text, color = Color.White, fontSize = 20.sp, lineHeight = 36.sp)

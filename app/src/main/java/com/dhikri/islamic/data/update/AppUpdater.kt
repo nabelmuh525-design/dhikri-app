@@ -89,26 +89,30 @@ object AppUpdater {
         error("تجاوز الحد الأقصى للتحويلات")
     }
 
-    suspend fun checkForUpdate(): AppUpdateInfo? = withContext(Dispatchers.IO) {
+    suspend fun checkForUpdate(): AppUpdateInfo? = lookupRelease().getOrNull()
+
+    suspend fun lookupRelease(): Result<AppUpdateInfo?> = withContext(Dispatchers.IO) {
         var conn: HttpsURLConnection? = null
         try {
-            conn = (URL(RELEASES_API).openConnection() as? HttpsURLConnection) ?: return@withContext null
+            conn = (URL(RELEASES_API).openConnection() as? HttpsURLConnection) ?: error("Release metadata unavailable")
             conn.apply {
+                useCaches = false
                 connectTimeout = 10_000
                 readTimeout = 10_000
                 setRequestProperty("Accept", "application/vnd.github+json")
                 setRequestProperty("User-Agent", "DHIKRI-Android/${BuildConfig.VERSION_NAME}")
             }
-            if (conn.responseCode != 200) return@withContext null
+            if (conn.responseCode != 200) error("Release metadata unavailable")
             val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
 
             val json = JSONObject(body)
             val tag = json.optString("tag_name").trim().removePrefix("v")
-            if (tag.isBlank() || !isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
-                return@withContext null
+            require(tag.matches(Regex("[0-9]+([.][0-9]+)+")))
+            if (!isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
+                return@withContext Result.success<AppUpdateInfo?>(null)
             }
 
-            val assets = json.optJSONArray("assets") ?: return@withContext null
+            val assets = json.optJSONArray("assets") ?: error("Release metadata unavailable")
             var apkUrl: String? = null
             var sha256Url: String? = null
             for (i in 0 until assets.length()) {
@@ -122,18 +126,18 @@ object AppUpdater {
                     sha256Url = url
                 }
             }
-            if (apkUrl == null || sha256Url == null) return@withContext null
+            if (apkUrl == null || sha256Url == null) error("Release metadata unavailable")
 
-            AppUpdateInfo(
+            Result.success<AppUpdateInfo?>(AppUpdateInfo(
                 latestVersion = tag,
                 apkUrl = apkUrl,
                 sha256Url = sha256Url,
                 releaseNotes = json.optString("body").ifBlank { "تحسينات وميزات جديدة لتطبيق ذِكري." }
-            )
+            ))
         } catch (ce: CancellationException) {
             throw ce
-        } catch (_: Throwable) {
-            null
+        } catch (e: Exception) {
+            Result.failure<AppUpdateInfo?>(e)
         } finally {
             conn?.disconnect()
         }

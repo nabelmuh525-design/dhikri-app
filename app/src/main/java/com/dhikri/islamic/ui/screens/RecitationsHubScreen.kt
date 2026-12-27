@@ -606,7 +606,7 @@ fun RecitationsHubScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Brush.verticalGradient(reciter.gradient))
+                                .background(Brush.verticalGradient(reciter.gradient)).illumination()
                                 .padding(14.dp),
                             contentAlignment = Alignment.Center
                         ) {

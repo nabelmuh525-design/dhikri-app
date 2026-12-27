@@ -1,6 +1,11 @@
 package com.dhikri.islamic.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import android.media.AudioAttributes
 import android.media.MediaPlayer
 import android.speech.tts.TextToSpeech
@@ -424,6 +429,32 @@ fun MushafReaderScreen(
     val displaySurahId = if (selectedSurahOverride > 0) selectedSurahOverride else (activeAyah?.surahId ?: 1)
     val headerSurah = surahs.firstOrNull { it.id == displaySurahId }
 
+    var fold by remember { mutableFloatStateOf(0f) }
+    var turning by remember { mutableStateOf(false) }
+    fun turnPage(step: Int) {
+        if (turning) return
+        val from = currentPage
+        val destination = (from + step).coerceIn(1,604)
+        val direction = if (step < 0) -1f else 1f
+        turning = true
+        scope.launch {
+            try {
+                val flip = androidx.compose.animation.core.Animatable(fold)
+                if (from != destination) {
+                    flip.animateTo(direction, androidx.compose.animation.core.tween(165)) { fold = value }
+                    if (currentPage != from) return@launch
+                    pendingSurahId = 0
+                    pendingAyahNumber = 0
+                    selectedSurahOverride = 0
+                    hasScrolledToTarget = false
+                    currentPage = destination
+                    flip.snapTo(-direction)
+                    fold = -direction
+                }
+                flip.animateTo(0f, androidx.compose.animation.core.tween(180)) { fold = value }
+            } finally { fold = 0f; turning = false }
+        }
+    }
     Scaffold(
         containerColor = palette.background,
         topBar = {
@@ -455,30 +486,14 @@ fun MushafReaderScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         OutlinedButton(
-                            onClick = {
-                                if (currentPage > 1) {
-                                    pendingSurahId = 0
-                                    pendingAyahNumber = 0
-                                    selectedSurahOverride = 0
-                                    hasScrolledToTarget = false
-                                    currentPage--
-                                }
-                            },
+                            onClick = { turnPage(-1) },
                             enabled = currentPage > 1
                         ) { Text("الصفحة السابقة") }
 
                         Text("$currentPage / 604", fontWeight = FontWeight.Bold, color = palette.textColor)
 
                         Button(
-                            onClick = {
-                                if (currentPage < 604) {
-                                    pendingSurahId = 0
-                                    pendingAyahNumber = 0
-                                    selectedSurahOverride = 0
-                                    hasScrolledToTarget = false
-                                    currentPage++
-                                }
-                            },
+                            onClick = { turnPage(1) },
                             enabled = currentPage < 604
                         ) { Text("الصفحة التالية") }
                     }
@@ -554,8 +569,32 @@ fun MushafReaderScreen(
                     .padding(horizontal = if (isFullScreen) 8.dp else 12.dp, vertical = if (isFullScreen) 8.dp else 10.dp)
             ) {
                 Surface(
-                    modifier = Modifier.fillMaxSize(),
-                    shape = RoundedCornerShape(18.dp),
+                    modifier = Modifier.fillMaxSize()
+                        .pointerInput(currentPage) {
+                            detectHorizontalDragGestures(
+                                onDragCancel = { turnPage(0) },
+                                onDragEnd = { turnPage(when { fold > .13f -> 1; fold < -.13f -> -1; else -> 0 }) }
+                            ) { change, dx ->
+                                if (!turning) {
+                                    change.consume()
+                                    fold = (fold + dx / size.width.coerceAtLeast(1)).coerceIn(-.88f,.88f)
+                                }
+                            }
+                        }
+                        .graphicsLayer {
+                            transformOrigin = TransformOrigin(if (fold > 0f) 1f else 0f, .5f)
+                            rotationY = -88f * fold
+                            cameraDistance = 18f * density
+                        }
+                        .drawWithContent {
+                            drawContent()
+                            if (fold != 0f) {
+                                val shadow = Color.Black.copy(alpha = kotlin.math.abs(fold) * .32f)
+                                val stops = listOf(shadow, Color.White.copy(alpha=.13f),Color.Transparent)
+                                drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(if (fold > 0f) stops else stops.reversed()))
+                            }
+                        }.illumination(palette.accentColor),
+                    shape = RoundedCornerShape(12.dp),
                     color = palette.background,
                     border = BorderStroke(1.5.dp, SoftGold.copy(alpha = 0.65f))
                 ) {
@@ -565,7 +604,7 @@ fun MushafReaderScreen(
                             .fillMaxSize()
                             .padding(horizontal = 16.dp),
                         contentPadding = PaddingValues(vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                 items(ayahs, key = { it.id }) { ayah ->
                     val surah = surahs.firstOrNull { it.id == ayah.surahId }

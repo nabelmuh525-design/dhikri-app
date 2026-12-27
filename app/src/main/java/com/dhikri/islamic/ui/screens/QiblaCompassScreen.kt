@@ -410,6 +410,14 @@ fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
                                 radius = outerR,
                                 style = Stroke(width = 3.dp.toPx())
                             )
+                            repeat(16) { index ->
+                                val a = Math.PI * index / 8.0
+                                val tip = if (index % 2 == 0) .72f else .51f
+                                fun point(angle: Double, length: Float) = Offset(cx + kotlin.math.cos(angle).toFloat()*outerR*length,
+                                    cy + kotlin.math.sin(angle).toFloat()*outerR*length)
+                                drawLine(SoftGold.copy(alpha=.35f),point(a-.19,.27f),point(a,tip),1.dp.toPx())
+                                drawLine(SoftGold.copy(alpha=.35f),point(a+.19,.27f),point(a,tip),1.dp.toPx())
+                            }
                             drawCircle(
                                 color = SoftGold.copy(alpha = 0.28f),
                                 radius = outerR * 0.72f,

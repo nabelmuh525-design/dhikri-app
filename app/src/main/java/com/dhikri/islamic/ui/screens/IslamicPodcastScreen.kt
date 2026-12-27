@@ -315,12 +315,12 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                         Surface(
                             modifier = Modifier.clickable { selectedCategory = cat },
                             shape = RoundedCornerShape(14.dp),
-                            color = if (active) EmeraldDark else cardBg,
+                            color = if (active) SoftGold else cardBg,
                             border = BorderStroke(1.dp, if (active) SoftGold else SoftGold.copy(alpha = 0.35f))
                         ) {
                             Text(
                                 text = cat.labelArabic,
-                                color = if (active) SoftGold else primaryText,
+                                color = if (active) EmeraldDark else primaryText,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 12.5.sp,
                                 modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
@@ -333,6 +333,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
+                    item { NightPanel("البودكاست", selectedCategory.labelArabic) }
                     items(filteredShows, key = { it.id }) { show ->
                         Surface(
                             modifier = Modifier

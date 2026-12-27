@@ -87,6 +87,7 @@ fun HomeScreen(
     val surahs by viewModel.surahs.collectAsState()
     val todayTasbih by viewModel.todayTasbihTotal.collectAsState()
     val settings by viewModel.settings.collectAsState()
+    val updateMessage by viewModel.updateStatusMsg.collectAsState()
     val availableUpdate by viewModel.availableUpdate.collectAsState()
     val activePlayback by PodcastPlaybackService.state.collectAsState()
     val updateProgress by viewModel.updateProgress.collectAsState()
@@ -125,9 +126,31 @@ fun HomeScreen(
     val percentage = java.text.NumberFormat.getPercentInstance(Locale("ar")).format(progress.toDouble())
 
     BoxWithConstraints(Modifier.fillMaxSize().background(navy)) {
+        val scroll = rememberScrollState()
+        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            if (availableUpdate == null && updateMessage?.startsWith("تعذّر فحص") == true) {
+                TextButton(onClick = { viewModel.checkForAppUpdate(context = context.applicationContext) },
+                    modifier = Modifier.fillMaxWidth()) {
+                    Text("تعذّر فحص التحديثات  •  إعادة المحاولة", color = SoftGold)
+                }
+            }
+            availableUpdate?.let { update ->
+                Surface(color = SoftGold, modifier = Modifier.fillMaxWidth()) {
+                    Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Default.SystemUpdate, null, tint = EmeraldDark)
+                        Text("تحديث جديد متاح  v${update.latestVersion}", Modifier.weight(1f),
+                            color = EmeraldDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Button(onClick = { viewModel.installAppUpdate(context) }, enabled = updateProgress == null,
+                            colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark, contentColor = Color.White)) {
+                            Text(updateProgress?.let { "$it%" } ?: "تحديث الآن")
+                        }
+                    }
+                }
+            }
         val heroHeight = (maxHeight - 370.dp).coerceIn(230.dp, 420.dp)
         Column(
-            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+            modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(Modifier.fillMaxWidth().background(EmeraldDark)) {
@@ -139,10 +162,11 @@ fun HomeScreen(
                     0f to navy.copy(alpha = .22f), .50f to navy.copy(alpha = .08f),
                     .82f to Color.Transparent, 1f to navy
                 )))
-                Column(Modifier.fillMaxWidth().heightIn(min = heroHeight).statusBarsPadding().padding(horizontal = 14.dp),
+                Column(Modifier.fillMaxWidth().heightIn(min = heroHeight).padding(horizontal = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("ذِكري", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 25.sp)
+                        Image(painterResource(R.drawable.ic_launcher_art), null, Modifier.size(48.dp))
+                        Text("ذِكْرِي", color = SoftGold, fontWeight = FontWeight.Bold, fontSize = 25.sp)
                         Spacer(Modifier.weight(1f))
                         Text(prayerSchedule.city.nameArabic, color = Color.White,
                             modifier = Modifier.clickable { showCityPicker = true }.padding(12.dp))
@@ -157,7 +181,7 @@ fun HomeScreen(
                             Text("صلاة ${next.nameArabic}", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Text(PrayerTimesCalculator.formatCountdown(prayerSchedule.millisRemaining),
-                                    color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+                                    color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -166,13 +190,13 @@ fun HomeScreen(
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Surface(onClick = { onContinueReading(lastPage) }, shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF103258)) {
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    border = BorderStroke(1.dp, SoftGold.copy(alpha = .78f)), color = Color(0xFF081D37)) {
+                    Column(Modifier.fillMaxWidth().illumination().padding(horizontal = 21.dp, vertical = 14.dp)) {
                         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                             Icon(Icons.Default.MenuBook, null, tint = SoftGold, modifier = Modifier.size(42.dp))
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.Start) {
-                                Text("تابع القراءة", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                Text("تابع القراءة", color = SoftGold, fontSize = 17.sp, fontWeight = FontWeight.Bold)
                                 Text("سورة $lastSurahName", color = Color.White, fontSize = 15.sp)
                                 Text("صفحة $lastPage • آية $lastAyah", color = Color.White, fontSize = 13.sp)
                             }
@@ -370,62 +394,6 @@ fun HomeScreen(
             }
 
             Spacer(Modifier.height(12.dp))
-
-            // In-App Update Notification Banner
-            availableUpdate?.let { update ->
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                        .padding(bottom = 10.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFFFF4D6),
-                    border = BorderStroke(1.5.dp, SoftGold),
-                    shadowElevation = 4.dp
-                ) {
-                    Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = EmeraldDark)
-                                Column {
-                                    Text(
-                                        "تحديث جديد متاح (v${update.latestVersion})",
-                                        fontWeight = FontWeight.Bold,
-                                        color = EmeraldDark
-                                    )
-                                    Text(
-                                        "اضغط للتحديث المباشر دون حذف بياناتك",
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = Color(0xFF5A4519)
-                                    )
-                                }
-                            }
-                            Button(
-                                onClick = { viewModel.installAppUpdate(context) },
-                                enabled = updateProgress == null,
-                                colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark, contentColor = SoftGold)
-                            ) {
-                                Text(if (updateProgress != null) "${updateProgress}%" else "تحديث الآن")
-                            }
-                        }
-                        updateProgress?.let { pct ->
-                            LinearProgressIndicator(
-                                progress = { pct / 100f },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = EmeraldDark
-                            )
-                        }
-                    }
-                }
-            }
 
             // Prayer Times & Live Countdown Card
             Surface(
@@ -634,14 +602,15 @@ fun HomeScreen(
 
             Spacer(Modifier.height(16.dp))
         }
+        }
     }
 }
 
 @Composable
 private fun RowScope.HomeTile(label: String, icon: ImageVector, action: () -> Unit) {
     Surface(onClick = action, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp),
-        color = Color(0xFF103258)) {
-        Column(Modifier.padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        border = BorderStroke(1.dp, SoftGold.copy(alpha = .78f)), color = Color(0xFF081D37)) {
+        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xFF123559), Color(0xFF05152C)))).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Icon(icon, null, tint = SoftGold, modifier = Modifier.size(32.dp))
             Spacer(Modifier.height(6.dp))
             Text(label, color = Color.White, fontSize = 14.sp, textAlign = TextAlign.Center)

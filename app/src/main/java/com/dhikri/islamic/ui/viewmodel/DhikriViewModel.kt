@@ -86,31 +86,30 @@ class DhikriViewModel(
     private val _updateStatusMsg = MutableStateFlow<String?>(null)
     val updateStatusMsg: StateFlow<String?> = _updateStatusMsg.asStateFlow()
 
-    init {
-        checkForAppUpdate(silent = true)
-    }
+    private var checking = false
+    private var lastSuccessfulCheck: Long? = null
 
-    fun checkForAppUpdate(silent: Boolean = false) {
+    fun checkForAppUpdate(silent: Boolean = false, context: Context? = null) {
+        if (checking || _updateProgress.value != null) return
+        if (silent && lastSuccessfulCheck?.let { android.os.SystemClock.elapsedRealtime() - it < 60000L } == true) return
+        checking = true
         viewModelScope.launch {
-            if (!silent) _updateStatusMsg.value = "جاري التحقق من وجود تحديثات..."
-            val info = AppUpdater.checkForUpdate()
-            _availableUpdate.value = info
-            if (!silent) {
+            try {
+                if (!silent) _updateStatusMsg.value = "جارٍ البحث عن تحديث…"
+                val result = AppUpdater.lookupRelease()
+                if (result.isFailure) {
+                    _updateStatusMsg.value = "تعذّر فحص التحديثات. تحقق من الاتصال وأعد المحاولة."
+                    return@launch
+                }
+                val info = result.getOrNull()
+                lastSuccessfulCheck = android.os.SystemClock.elapsedRealtime()
+                _availableUpdate.value = info
                 _updateStatusMsg.value = if (info != null) {
                     "يتوفر تحديث جديد (${info.latestVersion})"
-                } else {
-                    "أنت تستخدم أحدث إصدار من تطبيق ذِكري"
-                }
-            }
-        }
-    }
-
-    fun checkForAppUpdateWithNotify(context: Context) {
-        viewModelScope.launch {
-            val info = AppUpdater.checkForUpdate()
-            _availableUpdate.value = info
-            if (info != null) {
-                UpdateCheckWorker.notifyIfNew(context, info.latestVersion)
+                } else "أنت تستخدم أحدث إصدار من تطبيق ذِكْرِي"
+                if (context != null && info != null) UpdateCheckWorker.notifyIfNew(context, info.latestVersion)
+            } finally {
+                checking = false
             }
         }
     }
