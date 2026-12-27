@@ -70,6 +70,7 @@ object Routes {
     const val FAVORITES = "favorites"
     const val KHATMAH = "khatmah"
     const val RECITATIONS = "recitations?openPlayer={openPlayer}"
+    const val HADITH = "hadith"
     const val RUQYAH = "ruqyah"
     const val ASMA_UL_HUSNA = "asma_ul_husna"
     const val QIBLA = "qibla"
@@ -178,6 +179,8 @@ fun DhikriAppShell(
                         onOpenRecitations = { navController.navigate(Routes.recitations(false)) },
                         onOpenRecitationPlayer = { navController.navigate(Routes.recitations(true)) },
                         onOpenTasbih = { navController.navigate(Routes.TASBIH) },
+                        onOpenRuqyah = { navController.navigate(Routes.RUQYAH) },
+                        onOpenHadith = { navController.navigate(Routes.HADITH) },
                         onOpenPodcasts = { navController.navigate(Routes.PODCASTS) },
                         onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -292,6 +295,9 @@ fun DhikriAppShell(
                         openActivePlayer = openPlayer,
                         onBack = { navController.popBackStack() }
                     )
+                }
+                composable(Routes.HADITH) {
+                    HadithLibraryScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.RUQYAH) {
                     RuqyahScreen(onBack = { navController.popBackStack() })
