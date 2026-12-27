@@ -76,6 +76,8 @@ fun HomeScreen(
     onOpenRecitationPlayer: () -> Unit = onOpenRecitations,
     onOpenTasbih: () -> Unit,
     onOpenPodcasts: () -> Unit,
+    onOpenRuqyah: () -> Unit,
+    onOpenHadith: () -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenMore: () -> Unit,
@@ -190,6 +192,10 @@ fun HomeScreen(
                     HomeTile("المسبحة", Icons.Default.TouchApp, onOpenTasbih)
                     HomeTile("التلاوات", Icons.Default.Headphones, onOpenRecitations)
                     HomeTile("البودكاست", Icons.Default.Podcasts, onOpenPodcasts)
+                }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    HomeTile("الرقية الشرعية", Icons.Default.VolunteerActivism, onOpenRuqyah)
+                    HomeTile("الأحاديث", Icons.Default.MenuBook, onOpenHadith)
                 }
             }
             Spacer(Modifier.height(12.dp))
