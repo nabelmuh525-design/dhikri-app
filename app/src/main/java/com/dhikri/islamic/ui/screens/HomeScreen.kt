@@ -148,7 +148,7 @@ fun HomeScreen(
                     }
                 }
             }
-        val heroHeight = (maxHeight - 370.dp).coerceIn(230.dp, 420.dp)
+        val heroHeight = (this@BoxWithConstraints.maxHeight - 370.dp).coerceIn(230.dp, 420.dp)
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally
