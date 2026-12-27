@@ -134,8 +134,8 @@ object WhatsNewTracker {
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(
-            title = "تصميم ذِكْرِي",
-            description = "افتح المصحف والأذكار من بطاقات الرئيسية، والأحاديث والمواقيت من الشريط السفلي.",
+            title = "مكتبة التلاوات",
+            description = "تصفّح بطاقات القرّاء، واختر قارئًا للبحث عن سورة باسمها أو رقمها ومتابعة تنزيل جزء عمّ.",
             icon = Icons.Default.AutoAwesome
         ),
         WhatsNewEntry(
