@@ -30,7 +30,7 @@ DB_PATH = Path("app/src/main/assets/databases/dhikri_database.db")
 API_LIST_URL = "https://quranenc.com/api/v1/translations/list/ar/?localization=ar"
 ALLOWED_HOSTS = {"quranenc.com", "www.quranenc.com", "d.quranenc.com"}
 TARGET_KEYS = ["arabic_moyassar", "arabic_seraj", "arabic_mokhtasar"]
-REQUIRED_KEYS = ["arabic_moyassar", "arabic_seraj"]
+REQUIRED_KEYS = ["arabic_moyassar", "arabic_seraj", "arabic_mokhtasar"]
 MIN_REQUIRED_ENTRIES = 6236
 MAX_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # 50 MB zip-bomb safety cap
 SQL_IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")

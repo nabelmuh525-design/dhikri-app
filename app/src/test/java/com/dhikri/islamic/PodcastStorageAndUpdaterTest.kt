@@ -26,7 +26,7 @@ class PodcastStorageAndUpdaterTest {
     @Test
     fun appUpdater_versionCodeGuard_blocksDowngrades() {
         assertTrue(AppUpdater.isVersionCodeAllowed(candidateCode = 51L, installedCode = 50L))
-        assertTrue(AppUpdater.isVersionCodeAllowed(candidateCode = 50L, installedCode = 50L))
+        assertFalse(AppUpdater.isVersionCodeAllowed(candidateCode = 50L, installedCode = 50L))
         assertFalse(AppUpdater.isVersionCodeAllowed(candidateCode = 49L, installedCode = 50L))
         assertFalse(AppUpdater.isVersionCodeAllowed(candidateCode = 0L, installedCode = 0L))
     }

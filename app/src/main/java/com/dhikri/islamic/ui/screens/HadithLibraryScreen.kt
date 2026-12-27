@@ -20,6 +20,7 @@ import kotlinx.coroutines.*
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.MessageDigest
 
 private val marks = Regex("[\\p{M}ـ]")
 private fun plainHadith(text: String) = text.replace(marks, "")
@@ -64,31 +65,55 @@ private fun readCollection(file: File): List<Narration> {
     return result
 }
 
+// Pin both downloads and cached copies to the reviewed v1.2.0 files.
+private fun verifiedCollection(file: File, book: String): List<Narration> {
+    val expected = when (book) {
+        "bukhari" -> "8b0038db684b9a37efe2f047627c8076496b2a6d05bff576272de17b6da699f7"
+        "muslim" -> "530ed720dea65c7eb4d6ebfef86e9be22ed284f3cb2d33e33d1d66c8318fd24f"
+        else -> error("Unknown collection")
+    }
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().buffered().use { input ->
+        val buf = ByteArray(32768)
+        while (true) {
+            val size = input.read(buf)
+            if (size < 0) break
+            digest.update(buf, 0, size)
+        }
+    }
+    check(digest.digest().joinToString("") { "%02x".format(it) } == expected)
+    return readCollection(file)
+}
+
 private suspend fun loadCollection(dir: File, book: String): List<Narration> = withContext(Dispatchers.IO) {
     require(book == "bukhari" || book == "muslim")
     val file = File(dir, "hadith-v1.2.0-$book.json")
     if (file.exists()) {
-        try { return@withContext readCollection(file) } catch (_: Exception) { file.delete() }
+        try { return@withContext verifiedCollection(file, book) } catch (_: Exception) { file.delete() }
     }
     val tmp = File.createTempFile(book, ".part", dir)
     val url = "https://raw.githubusercontent.com/AhmedBaset/hadith-json/v1.2.0/db/by_book/the_9_books/$book.json"
     val conn = URL(url).openConnection() as HttpURLConnection
     try {
+        conn.instanceFollowRedirects = false
         conn.connectTimeout = 15000
         conn.readTimeout = 30000
         check(conn.responseCode == 200)
         conn.inputStream.use { input ->
             tmp.outputStream().buffered().use { out ->
+                var total = 0L
                 val buf = ByteArray(32768)
                 while (true) {
                     ensureActive()
                     val size = input.read(buf)
                     if (size < 0) break
+                    total += size
+                    check(total <= 16L * 1024 * 1024)
                     if (size > 0) out.write(buf, 0, size)
                 }
             }
         }
-        val entries = readCollection(tmp)
+        val entries = verifiedCollection(tmp, book)
         check(tmp.renameTo(file) || file.exists())
         entries
     } finally {

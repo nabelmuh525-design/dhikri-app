@@ -368,11 +368,15 @@ fun RecitationsHubScreen(
 
     fun localAudioFile(reciter: QuranReciterCard, surahId: Int): File {
         val dir = File(context.filesDir, "recitations_v2/${reciter.id}").apply { mkdirs() }
-        return File(dir, "%03d.mp3".format(surahId))
+        val standard = File(dir, "%03d.mp3".format(java.util.Locale.ROOT, surahId))
+        if (standard.exists()) return standard
+        // Preserve offline files named using the device locale in older builds.
+        val previous = File(dir, "%03d.mp3".format(java.util.Locale.getDefault(), surahId))
+        return if (previous.exists()) previous else standard
     }
 
     fun candidateUrls(reciter: QuranReciterCard, surahId: Int): List<String> {
-        val fileName = "%03d.mp3".format(surahId)
+        val fileName = "%03d.mp3".format(java.util.Locale.ROOT, surahId)
         val bases = listOfNotNull(
             quranicAudioServers[reciter.id],
             reciter.quranicAudioDirectUrl,
@@ -442,7 +446,7 @@ fun RecitationsHubScreen(
                 } else if (f.exists() && f.length() > 10_000L) {
                     f.absolutePath
                 } else {
-                    "$resolvedBase%03d.mp3".format(s.id)
+                    resolvedBase + "%03d.mp3".format(java.util.Locale.ROOT, s.id)
                 }
                 PlaybackQueueItem(
                     showId = "quran_${reciter.id}",

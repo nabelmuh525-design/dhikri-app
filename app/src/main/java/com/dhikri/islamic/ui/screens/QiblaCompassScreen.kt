@@ -78,6 +78,7 @@ fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
     // Continuous unwrapped azimuth for smooth rotation without 359° -> 0° spin glitch
     var continuousAzimuthDeg by remember { mutableFloatStateOf(0f) }
     var hasSensor by remember { mutableStateOf(true) }
+    var reliable by remember { mutableStateOf(false) }
     var wasAligned by remember { mutableStateOf(false) }
 
     // True geographic Qibla bearing & distance using verified WGS-84 Kaaba coordinates
@@ -142,6 +143,13 @@ fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
                 val orient = FloatArray(3)
 
                 override fun onSensorChanged(event: SensorEvent) {
+                    val isHeadingSensor = event.sensor.type == Sensor.TYPE_ROTATION_VECTOR ||
+                        event.sensor.type == Sensor.TYPE_MAGNETIC_FIELD
+                    if (isHeadingSensor && event.accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) {
+                        reliable = false
+                        hasGeomagnetic = false
+                        return
+                    }
                     val gotMatrix = when (event.sensor.type) {
                         Sensor.TYPE_ROTATION_VECTOR -> {
                             // Truncate to 4 floats for ColorOS/Xiaomi/Samsung HAL compatibility
@@ -172,7 +180,11 @@ fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
                         else -> false
                     }
 
-                    if (!gotMatrix) return
+                    if (!gotMatrix) {
+                        reliable = false
+                        return
+                    }
+                    if (isHeadingSensor || hasGeomagnetic) reliable = true
 
                     SensorManager.getOrientation(rotMatrix, orient)
                     val pitchDeg = Math.toDegrees(orient[1].toDouble())
@@ -194,10 +206,19 @@ fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
                     publishTrueAzimuth(trueDeg)
                 }
 
-                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+                override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {
+                    if (sensor?.type != Sensor.TYPE_ACCELEROMETER && accuracy < SensorManager.SENSOR_STATUS_ACCURACY_MEDIUM) {
+                        reliable = false
+                        hasGeomagnetic = false
+                    }
+                }
             }
 
             fun registerSensors() {
+                reliable = false
+                hasGeomagnetic = false
+                hasGravity = false
+                smoothedAzimuth = -1f
                 if (useRotVector) {
                     sensorManager.registerListener(listener, rotSensor, SensorManager.SENSOR_DELAY_GAME)
                 } else {
@@ -225,7 +246,7 @@ fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
     }
 
     val diffToQibla = QiblaMath.shortestAngleDelta(qiblaBearing, trueAzimuthDeg)
-    val isAligned = abs(diffToQibla) <= 5f
+    val isAligned = hasSensor && reliable && abs(diffToQibla) <= 5f
 
     LaunchedEffect(isAligned) {
         if (isAligned && !wasAligned && hasSensor) {
@@ -334,7 +355,8 @@ fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
                 // Alignment Status Pill
                 val statusText = when {
                     !hasSensor -> "لا يتوفر حساس بوصلة — اتجه نحو الزاوية ${qiblaBearing.roundToInt()}° من الشمال"
-                    isAligned -> "أنت الآن باتجاه القبلة تماماً"
+                    !reliable -> "انتظر ثبات القراءة، وأبعد الهاتف عن المعادن وعاير البوصلة"
+                    isAligned -> "أنت باتجاه القبلة تقريبًا"
                     diffToQibla > 0 -> "أدِر الهاتف قليلاً نحو اليمين (${abs(diffToQibla).roundToInt()}°)"
                     else -> "أدِر الهاتف قليلاً نحو اليسار (${abs(diffToQibla).roundToInt()}°)"
                 }

@@ -44,6 +44,8 @@ class QiblaAndSecurityTest {
 
     @Test
     fun appUpdater_blocksUntrustedAndHttpUrls() {
+        assertFalse(AppUpdater.isTrustedHttpsUrl("https://github.com:8443/app.apk"))
+        assertFalse(AppUpdater.isTrustedHttpsUrl("https://name@github.com/app.apk"))
         assertTrue(AppUpdater.isTrustedHttpsUrl("https://github.com/nabelmuh525-design/dhikri-app/releases/download/v4.0.0/DHIKRI-v4.0.0.apk"))
         assertFalse(AppUpdater.isTrustedHttpsUrl("http://github.com/nabelmuh525-design/dhikri-app/releases/download/v4.0.0/DHIKRI-v4.0.0.apk"))
         assertFalse(AppUpdater.isTrustedHttpsUrl("https://evil.example.com/fake.apk"))

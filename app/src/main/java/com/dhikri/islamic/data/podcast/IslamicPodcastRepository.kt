@@ -299,7 +299,7 @@ object IslamicPodcastRepository {
         var guid = ""
 
         var eventType = parser.eventType
-        while (eventType != XmlPullParser.END_DOCUMENT && episodes.size < 500) {
+        while (eventType != XmlPullParser.END_DOCUMENT && episodes.size < 2000) {
             when (eventType) {
                 XmlPullParser.START_TAG -> {
                     val tag = parser.name.lowercase()
@@ -359,11 +359,12 @@ object IslamicPodcastRepository {
         }
         // Sort chronologically ascending (Oldest / Episode 1 first) using parsed pubDate when available,
         // falling back to reversing RSS newest-first order
-        val hasValidDates = episodes.count { it.publishedMillis > 0L } >= (episodes.size / 2).coerceAtLeast(1)
+        val distinct = episodes.distinctBy { it.id }
+        val hasValidDates = distinct.count { it.publishedMillis > 0L } >= (distinct.size / 2).coerceAtLeast(1)
         return if (hasValidDates) {
-            episodes.sortedWith(compareBy<PodcastEpisode> { it.publishedMillis }.thenBy { it.title })
+            distinct.sortedWith(compareBy<PodcastEpisode> { it.publishedMillis }.thenBy { it.title })
         } else {
-            episodes.reversed()
+            distinct.reversed()
         }
     }
 

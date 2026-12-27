@@ -51,9 +51,9 @@ object AppUpdater {
         return MessageDigest.isEqual(e.toByteArray(Charsets.US_ASCII), a.toByteArray(Charsets.US_ASCII))
     }
 
-    /** Returns true if candidate versionCode is not a downgrade compared to installedVersionCode. */
+    /** Returns true if candidate versionCode is strictly newer than installedVersionCode. */
     fun isVersionCodeAllowed(candidateCode: Long, installedCode: Long): Boolean =
-        candidateCode >= installedCode && candidateCode > 0L
+        candidateCode > installedCode && candidateCode > 0L
 
     private fun openTrustedHttps(startUrl: String, connectTimeoutMs: Int, readTimeoutMs: Int): HttpsURLConnection {
         var current = startUrl.trim()
@@ -237,6 +237,7 @@ object AppUpdater {
         return runCatching {
             val parsed = URL(url)
             parsed.protocol.equals("https", ignoreCase = true) &&
+                parsed.userInfo == null && (parsed.port == -1 || parsed.port == 443) &&
                 parsed.host.lowercase() in ALLOWED_APK_HOSTS
         }.getOrDefault(false)
     }

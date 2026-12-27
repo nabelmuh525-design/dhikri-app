@@ -146,7 +146,7 @@ jobs:
           echo "$PACKAGE_INFO"
           echo "$PACKAGE_INFO" | grep -F "package: name='com.dhikri.islamic' " >/dev/null
           CODE=$(echo "$PACKAGE_INFO" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p")
-          test "$CODE" -gt 50 || { echo "::error::App version code must exceed v4.4.2"; exit 1; }
+          test "$CODE" -gt 52 || { echo "::error::App version code must exceed v5.0.0 (52)"; exit 1; }
           echo "Certificate SHA-256 digest matched official pinned fingerprint."
 
       - name: Clean Up Decoded Keystore
@@ -188,10 +188,10 @@ jobs:
           name: "ذِكري v${{ steps.meta.outputs.version }}"
           body: |
             ذِكري v${{ steps.meta.outputs.version }}
-            - واجهة رئيسية كحلية وذهبية بمشهد المسجد الليلي الثابت طوال اليوم.
-            - عدّ تنازلي للصلاة القادمة حسب المدينة المختارة.
-            - عودة مباشرة إلى آخر صفحة مقروءة مع عرض نسبة التقدّم في المصحف.
-            - اختصارات للمسبحة والتلاوات والبودكاست.
+            - إضافة الرقية الشرعية ومكتبة صحيحي البخاري ومسلم.
+            - توسيع فهرس البودكاست وتحسين روابط التلاوات.
+            - تصحيح عرض أذكار الصباح والمساء وعدّادات التكرار.
+            - تحسين فحص ملفات التنزيل والتحديث ودقة مؤشر القبلة عند ضعف الحساس.
           files: |
             DHIKRI-v${{ steps.meta.outputs.version }}.apk
             DHIKRI-v${{ steps.meta.outputs.version }}.apk.sha256

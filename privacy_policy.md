@@ -1,6 +1,6 @@
 # Privacy Policy — ذِكري | DHIKRI
 
-**Last Updated:** November 20, 2026  
+**Last Updated:** December 27, 2026
 **App Name:** ذِكري | DHIKRI  
 **Package Name:** `com.dhikri.islamic`  
 **Developer:** Dhikri Studio
@@ -16,8 +16,11 @@ We do **not** collect, store, sell, or share any personal information, contacts,
 - **Sensors:** The Qibla compass uses your device's built-in magnetometer/accelerometer sensors locally in real time without recording or transmitting sensor data.
 
 ## 3. Optional Network Features
-Certain optional features connect to public, read-only endpoints only when you actively use them:
-- **Quran Audio Recitations & Ayah Playback:** Streams or downloads Surah/Ayah MP3 audio files from official public Quran audio CDNs (`quranicaudio.com`, `mp3quran.net`, `verses.quran.foundation`).
+Audio streaming, downloads and automatic update checks contact external services. A service receiving a request can see the device IP address and requested file. Audio hosts may redirect requests to delivery networks and apply their own privacy policies.
+- **Hadith:** Opening either collection for the first time downloads that collection from GitHub (AhmedBaset/hadith-json). Searches are processed locally.
+- **Podcasts:** Selecting a show retrieves its RSS feed. Playback and downloads request media from the publisher or its hosting provider.
+- **Tafsir:** The bundled commentaries are available offline. Online commentary downloads use QuranEnc.
+- **Quran Audio Recitations & Ayah Playback:** Streams or downloads Surah/Ayah MP3 audio files from official public Quran audio CDNs (`quranicaudio.com`, `mp3quran.net`, `everyayah.com`, `cdn.islamic.network`).
 - **In-App Update Check:** Periodically checks the official GitHub Releases page (`github.com/nabelmuh525-design/dhikri-app`) for newer versions of the app.
 
 ## 4. Children's Privacy
@@ -25,4 +28,4 @@ The app is suitable for all ages (`Everyone`) and does not knowingly collect any
 
 ## 5. Contact
 If you have any questions about this Privacy Policy, you can open an issue on our official repository:  
-https://www.google.com/search?q=https://github.com/nabelmuh525-design/dhikri-app
+https://github.com/nabelmuh525-design/dhikri-app/issues

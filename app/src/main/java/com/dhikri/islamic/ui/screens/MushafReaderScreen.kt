@@ -183,8 +183,8 @@ fun MushafReaderScreen(
     fun playAyahPronunciation(surahId: Int, ayahNumber: Int, globalAyahId: Int) {
         stopAllAudio()
         remainingRepeats = repeatCountForMode(repeatMode)
-        val s3 = "%03d".format(surahId)
-        val a3 = "%03d".format(ayahNumber)
+        val s3 = "%03d".format(java.util.Locale.ROOT, surahId)
+        val a3 = "%03d".format(java.util.Locale.ROOT, ayahNumber)
         audioStatusText = "جاري تجهيز النطق المجوّد..."
 
         val reciter = ayahReciters.firstOrNull { it.id == selectedReciterId } ?: ayahReciters.first()
@@ -590,7 +590,7 @@ fun MushafReaderScreen(
                         }
                         if (ayah.surahId != 1 && ayah.surahId != 9) {
                             Text(
-                                text = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ",
+                                text = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ",
                                 fontFamily = HafsFontFamily,
                                 fontSize = (settings.mushafFontSizeSp - 2f).sp,
                                 color = palette.accentColor,

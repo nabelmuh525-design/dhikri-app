@@ -321,7 +321,7 @@ fun RuqyahScreen(onBack: () -> Unit) {
                         Text(item.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
                         Text(
                             item.text,
-                            fontFamily = if (item.text.startsWith("﴿")) HafsFontFamily else null,
+                            fontFamily = if (item.text.contains("﴿")) HafsFontFamily else null,
                             style = MaterialTheme.typography.bodyLarge
                         )
                         Text("المصدر: ${item.source}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -331,7 +331,11 @@ fun RuqyahScreen(onBack: () -> Unit) {
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Button(onClick = { if (count < item.repeatCount) progressMap[idx] = count + 1 }) {
-                                Text(if (done) "تمت القراءة (${item.repeatCount}/${item.repeatCount})" else "التكرار: $count / ${item.repeatCount}")
+                                Text(when {
+                                    done -> "تمت القراءة"
+                                    item.repeatCount == 1 -> "قرأت"
+                                    else -> "التكرار: $count من ${item.repeatCount}"
+                                })
                             }
                             IconButton(onClick = {
                                 val intent = Intent(Intent.ACTION_SEND).apply {
@@ -815,7 +819,7 @@ fun AudioRecitationsScreen(
 
     fun surahUrl(reciter: ReciterInfo, surahId: Int): String {
         val base = resolvedServers[reciter.key] ?: reciter.fallbackBaseUrl
-        return "${base}${"%03d".format(surahId)}.mp3"
+        return base + "%03d.mp3".format(java.util.Locale.ROOT, surahId)
     }
 
     fun playSurah(surahId: Int) {

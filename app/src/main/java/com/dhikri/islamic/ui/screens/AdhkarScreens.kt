@@ -1,5 +1,6 @@
 package com.dhikri.islamic.ui.screens
 
+import com.dhikri.islamic.domain.util.AdhkarReading
 import android.content.Context
 import android.content.Intent
 import android.os.Build
@@ -605,28 +606,18 @@ fun AdhkarDetailScreen(
 
     // Filter Morning/Evening & split combined Mu'awwidhat (Al-Ikhlas, Al-Falaq, An-Nas) into 3 separate cards
     val displayCards = remember(rawItems, categoryId, mode) {
-        val filtered = if (categoryId == 27 && mode == "morning") {
-            rawItems.filterNot { it.textArabic.contains("إذا أمسى)") || it.textArabic.contains("إذا أمسى).") }
-        } else if (categoryId == 27 && mode == "evening") {
-            rawItems.filterNot { it.textArabic.contains("إذا أصبحَ") || it.textArabic.contains("إذا أصبح)") }
-        } else {
-            rawItems
-        }
-
-        buildList {
+        val filtered = rawItems.filter { AdhkarReading.include(categoryId, it.id, mode) }
+        buildList<DisplayDhikrCard> {
             filtered.forEach { item ->
-                val cleaned = if (categoryId == 27 && mode == "morning") {
-                    item.textArabic.replace(Regex("""\[\s*و?إذا أمسى.*?\]"""), "").trim()
-                } else {
-                    item.textArabic
-                }
+                val cleaned = AdhkarReading.wording(categoryId, item.id, mode, item.textArabic)
+                val repetitions = AdhkarReading.count(item.id, item.repeatCount)
 
                 // Detect combined 3 Quls (Al-Ikhlas + Al-Falaq + An-Nas) and split into 3 individual cards
                 val hasIkhlas = cleaned.contains("قُلْ هُوَ") || cleaned.contains("قل هو")
                 val hasFalaq = cleaned.contains("بِرَبِّ الْفَلَقِ") || cleaned.contains("بِرَبِّ الْفَلَقِ") || cleaned.contains("الفلق")
                 val hasNas = cleaned.contains("بِرَبِّ النَّاسِ") || cleaned.contains("بِرَبِّ النَّاسِ") || cleaned.contains("الناس")
 
-                if (hasIkhlas && hasFalaq && hasNas) {
+                if (categoryId == 27 && hasIkhlas && hasFalaq && hasNas) {
                     val parts = cleaned.split(Regex("""(?=بسم الله الرحمن الرحيم)"""))
                         .map { it.trim().replace(Regex("""\(ثلاث\s+مر[ّٰ]?اتٍ?\)\.?"""), "").trim() }
                         .filter { it.isNotBlank() }
@@ -640,7 +631,7 @@ fun AdhkarDetailScreen(
                                     dbItemId = item.id,
                                     titleBadge = surahLabels[idx],
                                     textArabic = surahText,
-                                    repeatCount = item.repeatCount.coerceAtLeast(3),
+                                    repeatCount = repetitions,
                                     sourceReference = item.sourceReference,
                                     isFavorite = item.isFavorite
                                 )
@@ -652,7 +643,7 @@ fun AdhkarDetailScreen(
                                 uniqueKey = "${item.id}",
                                 dbItemId = item.id,
                                 textArabic = cleaned,
-                                repeatCount = item.repeatCount,
+                                repeatCount = repetitions,
                                 sourceReference = item.sourceReference,
                                 isFavorite = item.isFavorite
                             )
@@ -664,33 +655,12 @@ fun AdhkarDetailScreen(
                             uniqueKey = "${item.id}",
                             dbItemId = item.id,
                             textArabic = cleaned,
-                            repeatCount = item.repeatCount,
+                            repeatCount = repetitions,
                             sourceReference = item.sourceReference,
                             isFavorite = item.isFavorite
                         )
                     )
                 }
-            }
-        }.let { cards ->
-            if (categoryId == 27 && mode == "morning") {
-                val subhanIdx = cards.indexOfFirst { c ->
-                    val plain = c.textArabic.replace(Regex("[\u064B-\u065F\u0670]"), "")
-                    plain.contains("سبحان الله وبحمده") && plain.length < 120
-                }
-                if (subhanIdx != -1) {
-                    cards.take(subhanIdx + 1)
-                } else {
-                    cards + DisplayDhikrCard(
-                        uniqueKey = "morning_subhanallah_end",
-                        dbItemId = 999100,
-                        textArabic = "سُبْحَانَ اللَّهِ وَبِحَمْدِهِ.",
-                        repeatCount = 100,
-                        sourceReference = "من قالها حين يصبح وحين يمسي مائة مرة لم يأتِ أحدٌ يوم القيامة بأفضل مما جاء به — رواه مسلم",
-                        isFavorite = 0
-                    )
-                }
-            } else {
-                cards
             }
         }
     }
@@ -701,8 +671,8 @@ fun AdhkarDetailScreen(
         else -> categories.firstOrNull { it.id == categoryId }?.titleArabic ?: "الأذكار"
     }
 
-    val progressMap = remember { mutableStateMapOf<String, Int>() }
-    val hiddenMap = remember { mutableStateMapOf<String, Boolean>() }
+    val progressMap = remember(categoryId, mode) { mutableStateMapOf<String, Int>() }
+    val hiddenMap = remember(categoryId, mode) { mutableStateMapOf<String, Boolean>() }
     var adhkarFontSizeSp by remember { mutableFloatStateOf(20f) }
     var isFullScreen by remember { mutableStateOf(false) }
 
@@ -746,7 +716,7 @@ fun AdhkarDetailScreen(
         if (isDone) {
             scope.launch {
                 delay(130)
-                hiddenMap[card.uniqueKey] = true
+                if (progressMap[card.uniqueKey] == card.repeatCount) hiddenMap[card.uniqueKey] = true
             }
         }
     }

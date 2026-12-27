@@ -28,6 +28,7 @@ object PodcastStorage {
     private const val PREFS_OFFLINE_META = "dhikri_podcast_offline_meta"
     private const val PODCAST_DIR = "podcasts"
     private const val PREFS_LAST_PLAYED = "dhikri_last_played_track"
+    private const val MAX_AUDIO_BYTES = 512L * 1024 * 1024
     private const val MAX_REDIRECTS = 6
     private const val MIN_VALID_AUDIO_BYTES = 16_384L
 
@@ -280,6 +281,10 @@ object PodcastStorage {
                 else -> -1L
             }
 
+            if (expectedTotalBytes > MAX_AUDIO_BYTES) {
+                deleteTempOnFailure = true
+                error("حجم الملف الصوتي يتجاوز ٥١٢ ميغابايت")
+            }
             var copied = if (actualResuming) existingOffset else 0L
             var lastPct = -1
 
@@ -289,6 +294,10 @@ object PodcastStorage {
                     while (true) {
                         val read = input.read(buf)
                         if (read == -1) break
+                        if (copied + read > MAX_AUDIO_BYTES) {
+                            deleteTempOnFailure = true
+                            error("حجم الملف الصوتي يتجاوز ٥١٢ ميغابايت")
+                        }
                         output.write(buf, 0, read)
                         copied += read
                         if (expectedTotalBytes > 0L) {
