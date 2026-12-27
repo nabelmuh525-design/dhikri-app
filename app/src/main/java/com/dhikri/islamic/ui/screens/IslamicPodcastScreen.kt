@@ -78,7 +78,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
         selectedShow = show
         episodeQuery = ""
         offlineOnlyFilter = false
-        newestFirst = false
+        newestFirst = show.id == "omam"
         loadError = null
         isLoadingEpisodes = true
         scope.launch {
@@ -111,7 +111,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
 
     LaunchedEffect(episodes, playback.episodeId) {
         if (selectedShow != null && playback.episodeId.isNotBlank() && episodes.isNotEmpty()) {
-            val idx = episodes.indexOfFirst { it.id == playback.episodeId }
+            val idx = (if (newestFirst) episodes.asReversed() else episodes).indexOfFirst { it.id == playback.episodeId }
             if (idx >= 0) {
                 runCatching { episodeListState.scrollToItem(idx) }
             }
