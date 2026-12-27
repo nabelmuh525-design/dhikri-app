@@ -13,6 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 
 enum class PodcastCategory(val labelArabic: String) {
     ALL("الكل"),
+    TAFSIR("تفسير القرآن"),
     SEERAH("السيرة النبوية"),
     FAITH("وعي وتزكية"),
     HISTORY("التاريخ والأنبياء"),
@@ -55,7 +56,87 @@ object IslamicPodcastRepository {
             hostArabic = "الطبعة السابعة الصوتية",
             descriptionArabic = "تلاوة وتفسير مبسّط لمعاني الآيات، مع حلقة مستقلة لكل سورة.",
             rssUrl = "https://anchor.fm/s/fbad4c00/podcast/rss",
+            category = PodcastCategory.TAFSIR
+        ),
+        PodcastShow(
+            id = "waey",
+            titleArabic = "وعي",
+            hostArabic = "حازم الصديق وأحمد عامر وشريف علي",
+            descriptionArabic = "حوارات شبابية عن الإيمان والعادات والعلاقات في حياة المسلم.",
+            rssUrl = "https://feeds.soundcloud.com/users/soundcloud%3Ausers%3A1073536591/sounds.rss",
             category = PodcastCategory.FAITH
+        ),
+        PodcastShow(
+            id = "eh_elmoshkela",
+            titleArabic = "إيه المشكلة",
+            hostArabic = "أمير منير ومحمد الغليظ وياسر ممدوح",
+            descriptionArabic = "نقاشات حول أسئلة الشباب اليومية من منظور إسلامي.",
+            rssUrl = "https://anchor.fm/s/db806fac/podcast/rss",
+            category = PodcastCategory.FAITH
+        ),
+        PodcastShow(
+            id = "sakinah",
+            titleArabic = "سكينة",
+            hostArabic = "د. خالد الجابر وعزام الشثري",
+            descriptionArabic = "حوار في علم النفس الإسلامي وفهم المشاعر والصحة النفسية.",
+            rssUrl = "https://anchor.fm/s/e190ed90/podcast/rss",
+            category = PodcastCategory.FAITH
+        ),
+        PodcastShow(
+            id = "insan_radio",
+            titleArabic = "إذاعة إنسان",
+            hostArabic = "جمعية إنسان الخيرية",
+            descriptionArabic = "لقاءات عن التربية والأسرة والقيم وأثرها في المجتمع.",
+            rssUrl = "https://anchor.fm/s/b67a914c/podcast/rss",
+            category = PodcastCategory.FAITH
+        ),
+        PodcastShow(
+            id = "suwaidan_seerah",
+            titleArabic = "السيرة النبوية وقصص الأنبياء",
+            hostArabic = "د. طارق السويدان",
+            descriptionArabic = "سرد لأحداث السيرة النبوية وقصص الأنبياء عليهم السلام.",
+            rssUrl = "https://anchor.fm/s/3568c164/podcast/rss",
+            category = PodcastCategory.SEERAH
+        ),
+        PodcastShow(
+            id = "amer_seerah",
+            titleArabic = "السيرة النبوية مع أحمد عامر",
+            hostArabic = "أحمد عامر",
+            descriptionArabic = "مواقف من حياة النبي ﷺ وصحابته ودروسها في حياتنا اليومية.",
+            rssUrl = "https://anchor.fm/s/b9963fd4/podcast/rss",
+            category = PodcastCategory.SEERAH
+        ),
+        PodcastShow(
+            id = "islamic_history_stories",
+            titleArabic = "قصص من التاريخ الإسلامي",
+            hostArabic = "Abdelmoula Lekhlif",
+            descriptionArabic = "شخصيات وأحداث من عصور مختلفة في التاريخ الإسلامي.",
+            rssUrl = "https://anchor.fm/s/7b23618c/podcast/rss",
+            category = PodcastCategory.HISTORY
+        ),
+        PodcastShow(
+            id = "shaarawi",
+            titleArabic = "خواطر الشعراوي",
+            hostArabic = "الشيخ محمد متولي الشعراوي",
+            descriptionArabic = "خواطر في معاني الآيات ودلالات الألفاظ القرآنية.",
+            rssUrl = "https://anchor.fm/s/d9330c78/podcast/rss",
+            category = PodcastCategory.TAFSIR
+        ),
+        PodcastShow(
+            id = "nabulsi_shuara",
+            titleArabic = "تفسير سورة الشعراء",
+            hostArabic = "د. محمد راتب النابلسي",
+            descriptionArabic = "دروس في آيات سورة الشعراء وقصص الأنبياء الواردة فيها.",
+            rssUrl = "https://anchor.fm/s/f37cf51c/podcast/rss",
+            category = PodcastCategory.TAFSIR
+        ),
+        PodcastShow(
+            id = "shanqiti_waqiah",
+            titleArabic = "تفسير سورة الواقعة",
+            hostArabic = "الشيخ عبد الله بن محمد الأمين الشنقيطي",
+            descriptionArabic = "مجالس في تفسير سورة الواقعة من دروس المسجد النبوي.",
+            rssUrl = "https://islamhouse.com/pc/2828752",
+            category = PodcastCategory.TAFSIR
         ),
         PodcastShow(
             id = "fahem",
