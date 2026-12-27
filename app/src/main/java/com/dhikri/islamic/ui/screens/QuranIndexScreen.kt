@@ -1,6 +1,9 @@
 package com.dhikri.islamic.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.filled.Headphones
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,6 +37,8 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuranIndexScreen(
+    onListen: () -> Unit,
+    onSaved: () -> Unit,
     viewModel: DhikriViewModel,
     onOpenPage: (Int, Int, Int) -> Unit,
     onOpenSearch: () -> Unit,
@@ -50,9 +55,9 @@ fun QuranIndexScreen(
     var jumpInput by remember { mutableStateOf("") }
     var surahFilter by remember { mutableStateOf("") }
 
-    val tabTitles = listOf("السور (114)", "الأجزاء (30)", "الأحزاب", "السجدات")
+    val tabTitles = listOf("السور", "الأجزاء", "الأحزاب", "السجدات")
     val filteredSurahs = remember(surahs, surahFilter) {
-        val q = surahFilter.trim()
+        val q = surahFilter.trim().map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("")
         if (q.isBlank()) surahs
         else surahs.filter {
             it.nameArabic.contains(q, ignoreCase = true) ||
@@ -63,77 +68,51 @@ fun QuranIndexScreen(
 
     BackHandler(enabled = showJumpDialog) { showJumpDialog = false }
 
-    Scaffold(
-        topBar = {
-            DhikriCompactTopBar(
-                title = "القرآن الكريم",
-                subtitle = "114 سورة • 30 جزءاً • يعمل دون إنترنت",
-                onBack = onBack,
-                actions = {
-                    TextButton(onClick = { showJumpDialog = true }) {
-                        Text("انتقال لصفحة", color = SoftGold, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-                    }
-                    IconButton(onClick = onOpenSearch) {
-                        Icon(Icons.Default.Search, contentDescription = "بحث في آيات القرآن", tint = SoftGold)
-                    }
-                }
-            )
+    val ink=Color(0xFF06172B)
+    val lr=lastRead
+    val page=lr?.pageNumber ?: 1
+    val sid=lr?.surahId ?: 1
+    val title=surahs.firstOrNull { it.id==sid }?.nameArabic ?: "الفاتحة"
+    val resume = { onOpenPage(page,sid,lr?.ayahNumber ?: 1) }
+    Scaffold(containerColor=ink,contentColor=Color.White,topBar={
+        Row(Modifier.fillMaxWidth().statusBarsPadding(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+            IconButton(onClick=resume) { Icon(Icons.Default.Bookmark,"متابعة القراءة",tint=SoftGold) }
+            Text("القرآن الكريم",fontSize=20.sp)
+            IconButton(onClick=onListen) { Icon(Icons.Default.Headphones,"التلاوات",tint=SoftGold) }
         }
-    ) { padding ->
+    },bottomBar={
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+            TextButton(onClick={showJumpDialog=true}) {Text("رقم الصفحة",color=SoftGold)}
+            TextButton(onClick=onListen) {Text("التلاوات",color=SoftGold)}
+            TextButton(onClick=onSaved) {Text("المحفوظ",color=SoftGold)}
+        }
+    }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            // Hero Last Read Banner
-            lastRead?.let { lr ->
-                val surahName = surahs.firstOrNull { it.id == lr.surahId }?.nameArabic ?: "الفاتحة"
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                        .clickable { onOpenPage(lr.pageNumber, lr.surahId, lr.ayahNumber) },
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.2.dp, SoftGold.copy(alpha = 0.85f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF14385D), Color(0xFF020E21)))).illumination()
-                            .padding(horizontal = 14.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(42.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(SoftGold.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Bookmark, contentDescription = null, tint = SoftGold, modifier = Modifier.size(22.dp))
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text("آخر قراءة: سورة $surahName", color = SoftGold, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("الآية ${lr.ayahNumber} • صفحة ${lr.pageNumber} من 604", color = Color.White.copy(alpha = 0.85f), fontSize = 12.sp)
-                        }
-                        Surface(shape = RoundedCornerShape(10.dp), color = SoftGold) {
-                            Text(
-                                text = "تابع",
-                                color = EmeraldDark,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                            )
-                        }
+            if(surahFilter.isBlank() && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp>=610) {
+                Box(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp)
+                    .clip(RoundedCornerShape(22.dp)).border(1.dp,SoftGold.copy(.65f),RoundedCornerShape(22.dp))
+                    .clickable(onClick=resume)) {
+                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(com.dhikri.islamic.R.drawable.home_night),
+                        null,Modifier.matchParentSize().graphicsLayer { scaleX = -1f },
+                        contentScale=androidx.compose.ui.layout.ContentScale.Crop,alignment=Alignment.BottomCenter)
+                    Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color.Transparent,ink))).padding(16.dp)) {
+                        Text("متابعة القراءة",color=SoftGold,fontSize=12.sp)
+                        Text("سورة $title",fontSize=28.sp,fontFamily=com.dhikri.islamic.ui.theme.HafsFontFamily)
+                        Text("صفحة $page  •  آية ${lr?.ayahNumber ?: 1}",fontSize=12.sp)
+                        Spacer(Modifier.height(6.dp))
+                        Text("افتح المصحف",Modifier.background(SoftGold,RoundedCornerShape(30.dp)).padding(horizontal=16.dp,vertical=5.dp),color=ink)
                     }
                 }
             }
-
             // Quick Surah Filter (shown on Surahs tab)
             if (selectedTab == 0) {
                 OutlinedTextField(
                     value = surahFilter,
                     onValueChange = { surahFilter = it },
                     placeholder = { Text("ابحث باسم السورة أو رقم الصفحة...") },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = SoftGold) },
+                    colors = OutlinedTextFieldDefaults.colors(focusedTextColor=Color.White,unfocusedTextColor=Color.White,
+                        focusedBorderColor=SoftGold,unfocusedBorderColor=Color(0xFF40536B),unfocusedPlaceholderColor=Color.LightGray,focusedPlaceholderColor=Color.LightGray),
+                    leadingIcon = { IconButton(onClick=onOpenSearch) { Icon(Icons.Default.Search,"بحث في الآيات",tint=SoftGold) } },
                     trailingIcon = {
                         if (surahFilter.isNotBlank()) {
                             IconButton(onClick = { surahFilter = "" }) {
@@ -160,14 +139,14 @@ fun QuranIndexScreen(
                 items(tabTitles.indices.toList()) { idx ->
                     val active = selectedTab == idx
                     Surface(
-                        modifier = Modifier.clickable { selectedTab = idx },
+                        modifier = Modifier.clickable { selectedTab = idx; surahFilter = "" },
                         shape = RoundedCornerShape(999.dp),
-                        color = if (active) SoftGold else MaterialTheme.colorScheme.surface,
+                        color = if (active) SoftGold else ink,
                         border = BorderStroke(1.dp, if (active) SoftGold else SoftGold.copy(alpha = 0.4f))
                     ) {
                         Text(
                             text = tabTitles[idx],
-                            color = if (active) EmeraldDark else MaterialTheme.colorScheme.onSurface,
+                            color = if (active) EmeraldDark else Color.White,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.5.sp,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
@@ -187,109 +166,29 @@ fun QuranIndexScreen(
                         item {
                             Text(
                                 text = "لا توجد سورة مطابقة لبحثك.",
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = Color.LightGray,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp)
                             )
                         }
                     } else {
                         items(filteredSurahs, key = { it.id }) { surah ->
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { onOpenPage(surah.startPage, surah.id, 1) },
-                                shape = RoundedCornerShape(16.dp),
-                                color = MaterialTheme.colorScheme.surface,
-                                border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.35f))
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                                ) {
-                                    // Rotated Diamond Number Badge
-                                    Box(
-                                        modifier = Modifier.size(40.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(32.dp)
-                                                .rotate(45f)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(EmeraldDark)
-                                                .padding(1.dp)
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .size(32.dp)
-                                                .rotate(45f)
-                                        ) {
-                                            Surface(
-                                                modifier = Modifier.fillMaxSize(),
-                                                shape = RoundedCornerShape(8.dp),
-                                                color = EmeraldDark,
-                                                border = BorderStroke(1.2.dp, SoftGold)
-                                            ) {}
-                                        }
-                                        Text(
-                                            text = "${surah.id}",
-                                            color = SoftGold,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 12.sp
-                                        )
-                                    }
-
-                                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                        Text(
-                                            text = "سورة ${surah.nameArabic}",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 16.sp
-                                        )
-                                        Row(
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                        ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(999.dp),
-                                                color = SoftGold.copy(alpha = 0.16f)
-                                            ) {
-                                                Text(
-                                                    text = surah.revelationType,
-                                                    color = SoftGold,
-                                                    fontSize = 10.5.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                                                )
-                                            }
-                                            Text(
-                                                text = "${surah.ayahCount} آية",
-                                                style = MaterialTheme.typography.labelMedium,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                    }
-
-                                    Column(horizontalAlignment = Alignment.End) {
-                                        Text(
-                                            text = "ص ${surah.startPage}",
-                                            color = SoftGold,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            fontSize = 13.5.sp
-                                        )
-                                        Text(
-                                            text = "فتح",
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            fontSize = 10.5.sp
-                                        )
-                                    }
+                            Row(Modifier.fillMaxWidth().clickable { onOpenPage(surah.startPage,surah.id,1) }.padding(vertical=7.dp),
+                                verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
+                                Box(Modifier.size(42.dp),contentAlignment=Alignment.Center) {
+                                    for (angle in listOf(0f,45f)) Box(Modifier.size(32.dp).rotate(angle).border(1.dp,SoftGold.copy(.7f),RoundedCornerShape(6.dp)))
+                                    Text("${surah.id}",color=SoftGold,fontSize=12.sp)
                                 }
+                                Column(Modifier.weight(1f)) {
+                                    Text(surah.nameArabic,fontFamily=com.dhikri.islamic.ui.theme.HafsFontFamily,fontSize=23.sp)
+                                    Text("${surah.revelationType}  •  ${surah.ayahCount} آية",color=Color.LightGray,fontSize=12.sp)
+                                }
+                                Text("ص ${surah.startPage}",color=SoftGold)
                             }
+                            HorizontalDivider(color=Color.White.copy(.12f))
                         }
                     }
                 }
-
                 1 -> LazyColumn(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -300,7 +199,7 @@ fun QuranIndexScreen(
                                 .fillMaxWidth()
                                 .clickable { onOpenPage(juz.startPage, juz.startSurahId, juz.startAyahNumber) },
                             shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surface,
+                            color = ink, contentColor = Color.White,
                             border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.35f))
                         ) {
                             Row(
@@ -325,7 +224,7 @@ fun QuranIndexScreen(
                                 .fillMaxWidth()
                                 .clickable { onOpenPage(q.startPage, q.startSurahId, q.startAyahNumber) },
                             shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surface,
+                            color = ink, contentColor = Color.White,
                             border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.3f))
                         ) {
                             Row(
@@ -351,7 +250,7 @@ fun QuranIndexScreen(
                                 .fillMaxWidth()
                                 .clickable { onOpenPage(ayah.pageNumber, ayah.surahId, ayah.ayahNumber) },
                             shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surface,
+                            color = ink, contentColor = Color.White,
                             border = BorderStroke(0.8.dp, SoftGold.copy(alpha = 0.35f))
                         ) {
                             Row(

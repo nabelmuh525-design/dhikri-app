@@ -14,6 +14,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.*
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -64,12 +67,12 @@ import kotlin.math.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
+fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> Unit)? = null) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
 
     val cities = remember { PrayerTimesCalculator.cities }
-    var selectedCity by remember { mutableStateOf(cities.first()) }
+    var selectedCity by remember(cityName) { mutableStateOf(cities.firstOrNull { it.nameArabic==cityName } ?: cities.first()) }
     val activeLat = selectedCity.latitude
     val activeLon = selectedCity.longitude
 
@@ -310,47 +313,26 @@ fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
+                    .padding(padding).verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                verticalArrangement = Arrangement.spacedBy(15.dp)
             ) {
-                // Unified City Selector Strip
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(cities, key = { it.nameArabic }) { city: PrayerCity ->
-                        val isSelected = city.nameArabic == selectedCity.nameArabic
-                        Surface(
-                            modifier = Modifier.clickable {
-                                selectedCity = city
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            color = if (isSelected) SoftGold else cardBg,
-                            border = BorderStroke(
-                                1.dp,
-                                if (isSelected) Color(0xFFFFE599) else SoftGold.copy(alpha = 0.45f)
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                if (isSelected) {
-                                    Icon(Icons.Default.LocationOn, contentDescription = null, tint = Color(0xFF1F1604), modifier = Modifier.size(14.dp))
-                                }
-                                Text(
-                                    text = city.nameArabic,
-                                    color = if (isSelected) Color(0xFF1F1604) else primaryText,
-                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 13.sp
-                                )
-                            }
-                        }
+                var menu by remember { mutableStateOf(false) }
+                var guidance by remember { mutableStateOf(false) }
+                Box {
+                    OutlinedButton(onClick={menu=true},modifier=Modifier.fillMaxWidth(.78f),
+                        border=BorderStroke(1.dp,goldAccent)) {
+                        Icon(Icons.Default.LocationOn,null)
+                        Text("  $activeLocationLabel  ⌄",fontSize=18.sp)
+                    }
+                    DropdownMenu(menu,{menu=false}) {
+                        cities.forEach { c-> DropdownMenuItem(text={Text(c.nameArabic)},onClick={selectedCity=c;onCity(c.nameArabic);menu=false}) }
                     }
                 }
+                if(guidance) AlertDialog(onDismissRequest={guidance=false}, title={Text("معايرة البوصلة")},
+                    text={Text("ابتعد عن المعادن والمغناطيس. حرّك الهاتف على شكل الرقم 8 عدة مرات، ثم ضعه أفقيًا وانتظر ثبات القراءة. يُحسب الاتجاه من المدينة المختارة.")},
+                    confirmButton={TextButton(onClick={guidance=false}) {Text("حسنًا")}})
 
                 // Alignment Status Pill
                 val statusText = when {
@@ -410,6 +392,17 @@ fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
                                 radius = outerR,
                                 style = Stroke(width = 3.dp.toPx())
                             )
+                            repeat(8) { n ->
+                                val a=Math.PI*n/4
+                                val len=outerR*(if(n%2==0).65f else .44f)
+                                fun spoke(d:Double,l:Float)=Offset(cx+cos(d).toFloat()*l,cy+sin(d).toFloat()*l)
+                                val tip=spoke(a,len)
+                                for(sign in listOf(-1,1)) {
+                                    val edge=spoke(a+.38*sign,outerR*.19f)
+                                    drawPath(Path().apply{moveTo(cx,cy);lineTo(tip.x,tip.y);lineTo(edge.x,edge.y);close()},
+                                        if(sign>0) Color(0xFFB97D22) else Color(0xFFFFDD8D))
+                                }
+                            }
                             repeat(16) { index ->
                                 val a = Math.PI * index / 8.0
                                 val tip = if (index % 2 == 0) .72f else .51f
@@ -482,8 +475,8 @@ fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
                                 val tipY = 30.dp.toPx()
                                 val path = Path().apply {
                                     moveTo(cx, tipY)
-                                    lineTo(cx - 10.dp.toPx(), cy)
-                                    lineTo(cx + 10.dp.toPx(), cy)
+                                    lineTo(cx - 13.dp.toPx(), cy)
+                                    lineTo(cx + 13.dp.toPx(), cy)
                                     close()
                                 }
                                 drawPath(
@@ -525,7 +518,10 @@ fun QiblaCompassScreen(onBack: (() -> Unit)? = null) {
                     }
                 }
 
-                // Bottom Telemetry Card (True North corrected)
+                Rosette()
+                OutlinedButton(onClick={guidance=true},border=BorderStroke(1.dp,goldAccent),modifier=Modifier.fillMaxWidth(.82f)) {
+                    Text("معايرة البوصلة")
+                }
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),

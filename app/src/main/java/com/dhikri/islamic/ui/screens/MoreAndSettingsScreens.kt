@@ -71,7 +71,7 @@ fun MoreScreen(
                     ModernSectionHeader("العبادات")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ModernFeatureTile("ختمة القرآن", "متابعة الورد اليومي", Icons.Default.MenuBook, listOf(Color(0xFF1A437A), EmeraldDark), Modifier.weight(1f), onOpenKhatmah)
-                        ModernFeatureTile("الاستماع للقرآن", "10 قراء وتلاوات أوفلاين", Icons.Default.Headphones, listOf(Color(0xFF1F6A8A), Color(0xFF0E3E56)), Modifier.weight(1f), onOpenRecitations)
+                        ModernFeatureTile("الاستماع للقرآن", "١١ قارئًا والاستماع دون اتصال", Icons.Default.Headphones, listOf(Color(0xFF1F6A8A), Color(0xFF0E3E56)), Modifier.weight(1f), onOpenRecitations)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ModernFeatureTile("الرُّقية الشرعية", "آيات وأدعية موثقة", Icons.Default.HealthAndSafety, listOf(Color(0xFF2E6B4F), Color(0xFF163D2B)), Modifier.weight(1f), onOpenRuqyah)
@@ -162,7 +162,7 @@ private fun ModernFeatureTile(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Brush.verticalGradient(colors))
+                .background(Brush.verticalGradient(listOf(Color(0xFF112E4D),Midnight)))
                 .padding(12.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
@@ -181,7 +181,7 @@ private fun ModernGroupedCard(content: @Composable ColumnScope.() -> Unit) {
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.35f)),
+        border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.68f)),
         shadowElevation = 3.dp
     ) {
         Column(content = content)
@@ -438,6 +438,7 @@ fun FavoritesScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            item {Rosette()}
             item { ModernSectionHeader("العلامات المرجعية (${bookmarks.size})") }
             if (bookmarks.isEmpty()) {
                 item {
@@ -504,15 +505,44 @@ fun SettingsScreen(
     var kahfEnabled by remember { mutableStateOf(DailyQuranReminders.isKahfEnabled(context)) }
     var mulkEnabled by remember { mutableStateOf(DailyQuranReminders.isMulkEnabled(context)) }
 
-    Scaffold(
-        topBar = { DhikriCompactTopBar(title = "الإعدادات", onBack = onBack) }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            // 1. Modern App Update Hero Card
+    var group by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
+    val back:()->Unit={ if(group.isEmpty())onBack() else group="" }
+    androidx.activity.compose.BackHandler(enabled=group.isNotEmpty()){group=""}
+    val list=androidx.compose.foundation.lazy.rememberLazyListState()
+    androidx.compose.runtime.LaunchedEffect(group){list.scrollToItem(0)}
+    Scaffold(topBar={DhikriCompactTopBar(title=group.ifEmpty{"الإعدادات"},onBack=back)}) { padding ->
+        LazyColumn(state=list,modifier=Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+            if(group.isEmpty()) {
+                item {Rosette()}
+                item {ModernSectionHeader("عام")}
+                item {
+                    ModernGroupedCard {
+                        ModernMenuRow("المظهر","ليلي، نهاري أو تلقائي",Icons.Default.DarkMode){group="المظهر"}
+                        ModernDivider()
+                        ModernMenuRow("الخط","حجم خط المصحف وألوان القراءة",Icons.Default.TextFields){group="الخط"}
+                        ModernDivider()
+                        ModernMenuRow("المدينة",settings.prayerCityName,Icons.Default.LocationOn){group="المدينة"}
+                    }
+                }
+                item {ModernSectionHeader("التنبيهات")}
+                item {
+                    ModernGroupedCard {
+                        ModernMenuRow("الصلاة","تذكير قبل الصلاة",Icons.Default.Mosque){group="الصلاة"}
+                        ModernDivider()
+                        ModernMenuRow("الأذكار والورد","تذكيرات الصباح والمساء والسور",Icons.Default.NotificationsActive){group="الأذكار والورد"}
+                        ModernDivider()
+                        ModernMenuRow("الصوت والاهتزاز","المسبحة والأذكار",Icons.Default.VolumeUp){group="الصوت والاهتزاز"}
+                    }
+                }
+                item {
+                    ModernGroupedCard {
+                        ModernMenuRow("تحديث التطبيق",availableUpdate?.let{"متاح v${it.latestVersion}"} ?: BuildConfig.VERSION_NAME,Icons.Default.SystemUpdate){group="تحديث التطبيق"}
+                        ModernDivider()
+                        ModernMenuRow("التخزين والمعلومات","التنزيلات والمصادر والخصوصية",Icons.Default.Storage){group="التخزين والمعلومات"}
+                    }
+                }
+                item {Artwork(com.dhikri.islamic.R.drawable.filigree,Modifier.fillMaxWidth().height(55.dp))}
+            } else if(group=="تحديث التطبيق") {
             item {
                 Surface(
                     modifier = Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(22.dp)),
@@ -600,13 +630,27 @@ fun SettingsScreen(
                     }
                 }
             }
-
-            // 2. Appearance & Reading Section
-            item { ModernSectionHeader("المظهر والقراءة") }
+            } else if(group=="التخزين والمعلومات") {
+            item { ModernSectionHeader("التخزين والمعلومات") }
 
             item {
                 ModernGroupedCard {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    ModernMenuRow("إدارة التنزيلات والتخزين", "حذف أو تنزيل حزم التفسير دون المساس ببياناتك", Icons.Default.Storage, onOpenDownloads)
+                    ModernDivider()
+                    ModernMenuRow("المصادر والتراخيص والخصوصية", "حول تطبيق ذِكري v${BuildConfig.VERSION_NAME}", Icons.Default.Info, onOpenSources)
+                }
+            }
+            } else if(group=="المدينة") {
+                items(com.dhikri.islamic.domain.util.PrayerTimesCalculator.cities) { city ->
+                    OutlinedButton(onClick={viewModel.setPrayerCityName(context,city.nameArabic);group=""},modifier=Modifier.fillMaxWidth()) {
+                        Text(city.nameArabic+if(settings.prayerCityName==city.nameArabic)"  ✓" else "")
+                    }
+                }
+            } else item {
+                ModernGroupedCard {
+                    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+                        when(group) {
+                            "المظهر" -> {
                         Text("مظهر التطبيق (الوضع الليلي)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val options = listOf(
@@ -647,9 +691,8 @@ fun SettingsScreen(
                                 }
                             }
                         }
-
-                        HorizontalDivider(color = SoftGold.copy(alpha = 0.18f))
-
+                            }
+                            "الخط" -> {
                         Text("لون القراءة في المصحف (لراحة العين)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(ReadingThemes, key = { it.key }) { theme ->
@@ -695,15 +738,8 @@ fun SettingsScreen(
                             valueRange = 18f..42f,
                             colors = SliderDefaults.colors(thumbColor = SoftGold, activeTrackColor = SoftGold)
                         )
-                    }
-                }
-            }
-
-            // 3. Feedback & Notifications Section
-            item { ModernSectionHeader("التفاعل والتنبيهات") }
-
-            item {
-                ModernGroupedCard {
+                            }
+                            "الصوت والاهتزاز" -> {
                     ModernSettingToggleRow(
                         title = "الاهتزاز في السبحة والأذكار",
                         subtitle = "اهتزاز خفيف عند كل نقرة تسبيح أو ذكر",
@@ -719,7 +755,8 @@ fun SettingsScreen(
                         checked = settings.soundEnabled,
                         onCheckedChange = { viewModel.setSoundEnabled(it) }
                     )
-                    ModernDivider()
+                            }
+                            "الأذكار والورد" -> {
                     ModernSettingToggleRow(
                         title = "تنبيهات الأذكار اليومية",
                         subtitle = "تذكير لطيف بأذكار الصباح والمساء",
@@ -760,17 +797,11 @@ fun SettingsScreen(
                             DailyQuranReminders.setMulkEnabled(context, it)
                         }
                     )
-                }
-            }
-
-            // 4. Storage & About Section
-            item { ModernSectionHeader("التخزين والمعلومات") }
-
-            item {
-                ModernGroupedCard {
-                    ModernMenuRow("إدارة التنزيلات والتخزين", "حذف أو تنزيل حزم التفسير دون المساس ببياناتك", Icons.Default.Storage, onOpenDownloads)
-                    ModernDivider()
-                    ModernMenuRow("المصادر والتراخيص والخصوصية", "حول تطبيق ذِكري v${BuildConfig.VERSION_NAME}", Icons.Default.Info, onOpenSources)
+                            }
+                            "الصلاة" -> ModernSettingToggleRow("تذكير قبل الصلاة","حسب المدينة المختارة",Icons.Default.Mosque,
+                                settings.preAdhanReminderEnabled){viewModel.setPreAdhanReminderEnabled(context,it)}
+                        }
+                    }
                 }
             }
         }

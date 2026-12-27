@@ -139,16 +139,7 @@ fun AdhkarListScreen(
     var activeGroup by remember { mutableStateOf("all") }
 
     val currentHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
-    val suggestionTitle = when {
-        currentHour in 4..11 -> "اقتراح الآن: أذكار الصباح"
-        currentHour >= 22 || currentHour < 4 -> "اقتراح الآن: أذكار النوم"
-        else -> "اقتراح الآن: أذكار المساء"
-    }
-    val suggestionSubtitle = when {
-        currentHour in 4..11 -> "ابدأ يومك بحفظ الله وطمأنينة القلب"
-        currentHour >= 22 || currentHour < 4 -> "نم على ذكر الله وسكينته"
-        else -> "الوقت مناسب لتحصين نفسك بذكر الله"
-    }
+
 
     val filteredCategories = remember(categories, searchQuery, activeGroup) {
         val q = searchQuery.trim()
@@ -173,7 +164,7 @@ fun AdhkarListScreen(
     Scaffold(
         topBar = {
             DhikriCompactTopBar(
-                title = "الأذكار وحصن المسلم",
+                title = "الأذكار",
                 subtitle = "مرتّبة حسب أبواب حصن المسلم — دون إنترنت",
                 onBack = onBack
             )
@@ -186,73 +177,31 @@ fun AdhkarListScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            if (searchQuery.isBlank() && activeGroup == "all") {
+            if (activeGroup=="all" && (searchQuery.isBlank() || "أذكار الصباح المساء النوم".contains(searchQuery.trim()))) {
                 item {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.weight(1f).clickable { onOpenCategory(27, "morning") }) { NightPanel("الصباح", "ابدأ القراءة") }
-                        Box(Modifier.weight(1f).clickable { onOpenCategory(27, "evening") }) { NightPanel("المساء", "ابدأ القراءة") }
-                    }
-                }
-            }
-            // 1. Time-Smart Suggestion Banner
-            if (searchQuery.isBlank() && activeGroup == "all") {
-                item {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                when {
-                                    currentHour in 4..11 -> onOpenCategory(27, "morning")
-                                    currentHour >= 22 || currentHour < 4 -> onOpenCategory(28, "all")
-                                    else -> onOpenCategory(27, "evening")
-                                }
-                            },
-                        shape = RoundedCornerShape(18.dp),
-                        color = EmeraldDark,
-                        border = BorderStroke(1.2.dp, SoftGold)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(10.dp)
-                                    .clip(CircleShape)
-                                    .background(SoftGold)
-                            )
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    text = suggestionTitle,
-                                    color = SoftGold,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 13.5.sp
-                                )
-                                Text(
-                                    text = suggestionSubtitle,
-                                    color = Color.White.copy(alpha = 0.8f),
-                                    fontSize = 11.5.sp
-                                )
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = SoftGold
-                            ) {
-                                Text(
-                                    text = "ابدأ",
-                                    color = EmeraldDark,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp)
-                                )
+                    val times=listOf("الصباح","المساء","النوم")
+                    val pager=androidx.compose.foundation.pager.rememberPagerState(
+                        initialPage=when {searchQuery.contains("مساء")->1;searchQuery.contains("صباح")->0;currentHour in 4..11->0;currentHour in 12..21->1;else->2},
+                        pageCount={3})
+                    val scope=rememberCoroutineScope()
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
+                        times.forEachIndexed { n,label ->
+                            TextButton(onClick={scope.launch { pager.animateScrollToPage(n) }}) {
+                                Text(label,color=if(n==pager.currentPage)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                                    fontWeight=if(n==pager.currentPage) FontWeight.Bold else FontWeight.Normal)
                             }
                         }
                     }
+                    androidx.compose.foundation.pager.HorizontalPager(state=pager,contentPadding=PaddingValues(horizontal=22.dp),pageSpacing=12.dp) { n ->
+                        val art=listOf(com.dhikri.islamic.R.drawable.dawn,com.dhikri.islamic.R.drawable.prayer_lake,com.dhikri.islamic.R.drawable.home_night)[n]
+                        ArchScene(art,"أذكار ${times[n]}","ابدأ القراءة") {
+                            when(n){ 0->onOpenCategory(27,"morning");1->onOpenCategory(27,"evening");else->onOpenCategory(28,"all") }
+                        }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.Center) {
+                        repeat(3) { i -> Box(Modifier.padding(4.dp).size(if(i==pager.currentPage)10.dp else 7.dp).background(if(i==pager.currentPage)SoftGold else Color.Gray,CircleShape)) }
+                    }
                 }
-
             }
 
             // 3. Search Bar
@@ -794,8 +743,7 @@ fun AdhkarDetailScreen(
                                                 horizontalAlignment = Alignment.CenterHorizontally,
                                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
-                                                ReadingDial(tapped.toFloat() / card.repeatCount.coerceAtLeast(1),
-                                                    "$tapped / ${card.repeatCount}", "عدد التكرارات")
+                                                Rosette()
                                                 card.titleBadge?.let { badge ->
                                                     Surface(
                                                         shape = RoundedCornerShape(10.dp),
@@ -827,6 +775,7 @@ fun AdhkarDetailScreen(
                                                         textAlign = TextAlign.Center
                                                     )
                                                 }
+                                                Gilded("تسبيح   •   $tapped / ${card.repeatCount}",Modifier.fillMaxWidth(.87f)) {handleCardTap(card)}
                                             }
 
                                             Row(
@@ -849,7 +798,7 @@ fun AdhkarDetailScreen(
                                                         .clickable { handleCardTap(card) }
                                                 ) {
                                                     Text(
-                                                        text = "التكرار",
+                                                        text = "المتبقي",
                                                         color = Color.White,
                                                         fontWeight = FontWeight.Bold,
                                                         fontSize = 15.sp

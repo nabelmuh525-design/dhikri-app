@@ -134,8 +134,13 @@ object WhatsNewTracker {
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(
-            title = "واجهة رئيسية جديدة",
-            description = "مشهد المسجد الليلي ثابت طوال اليوم، مع عدّ تنازلي للصلاة القادمة وبطاقة لمتابعة القراءة ونسبة التقدّم في المصحف.",
+            title = "تصميم ذِكْرِي",
+            description = "افتح المصحف والأذكار من بطاقات الرئيسية، والأحاديث والمواقيت من الشريط السفلي.",
+            icon = Icons.Default.AutoAwesome
+        ),
+        WhatsNewEntry(
+            title = "المصحف والتلاوات",
+            description = "تابع القراءة من داخل المصحف. اضغط على آية ثم اختر استماع بصوت الحصري لسماعها مباشرة دون فتح المشغّل.",
             icon = Icons.Default.AutoAwesome
         )
     )

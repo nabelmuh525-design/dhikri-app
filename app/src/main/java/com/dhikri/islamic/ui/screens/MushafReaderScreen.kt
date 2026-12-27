@@ -1,6 +1,12 @@
 package com.dhikri.islamic.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.draw.drawWithContent
@@ -95,6 +101,8 @@ private fun ayahAudioCandidates(reciterId: String, s3: String, a3: String, globa
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MushafReaderScreen(
+    onIndex: () -> Unit,
+    onListen: (Int) -> Unit,
     initialPage: Int,
     initialSurahId: Int = 0,
     initialAyahNumber: Int = 0,
@@ -102,14 +110,29 @@ fun MushafReaderScreen(
     onBack: () -> Unit,
     onOpenDownloads: () -> Unit
 ) {
-    var currentPage by remember { mutableIntStateOf(initialPage.coerceIn(1, 604)) }
-    var pendingSurahId by remember { mutableIntStateOf(initialSurahId) }
+    var currentPage by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(initialPage.coerceIn(1, 604)) }
+    var pendingSurahId by remember { mutableIntStateOf(if(currentPage==initialPage) initialSurahId else 0) }
     var pendingAyahNumber by remember { mutableIntStateOf(initialAyahNumber) }
-    var selectedSurahOverride by remember { mutableIntStateOf(initialSurahId) }
+    var selectedSurahOverride by remember { mutableIntStateOf(if(currentPage==initialPage) initialSurahId else 0) }
     var hasScrolledToTarget by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val cachedInitial = remember(currentPage) { viewModel.getCachedPageAyahs(currentPage) }
-    val ayahs by viewModel.observePageAyahs(currentPage).collectAsState(initial = cachedInitial)
+    val pageFlow = remember(currentPage) { viewModel.observePageAyahs(currentPage) }
+    val loaded by pageFlow.collectAsState(initial = cachedInitial)
+    val ayahs = loaded.takeIf { it.firstOrNull()?.pageNumber == currentPage } ?: cachedInitial
+    val bookmarks by viewModel.bookmarks.collectAsState()
+    val bookmark = bookmarks.firstOrNull { it.pageNumber == currentPage && it.label == "صفحة $currentPage" }
+    val paragraphs = remember(ayahs,currentPage) {
+        val groups=mutableListOf<MutableList<AyahEntity>>()
+        for(a in ayahs) {
+            if(groups.lastOrNull()?.firstOrNull()?.surahId!=a.surahId ||
+                (currentPage==initialPage && a.surahId==initialSurahId && a.ayahNumber==initialAyahNumber)) {
+                groups.add(mutableListOf())
+            }
+            groups.last().add(a)
+        }
+        groups
+    }
     val surahs by viewModel.surahs.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val favoriteAyahs by viewModel.favoriteAyahs.collectAsState()
@@ -127,6 +150,7 @@ fun MushafReaderScreen(
     var pendingPlayerEdge by remember { mutableIntStateOf(0) } // 1=first on next page, -1=last on prev page
     var audioStatusText by remember { mutableStateOf<String?>(null) }
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
+    var loadingAyah by remember { mutableStateOf(false) }
     var audioJob by remember { mutableStateOf<Job?>(null) }
     var tts by remember { mutableStateOf<TextToSpeech?>(null) }
 
@@ -174,6 +198,7 @@ fun MushafReaderScreen(
         isPlayingAyahAudio = false
         isPausedAyahAudio = false
         remainingRepeats = 0
+        loadingAyah = false
         if (clearStatus) audioStatusText = null
         runCatching { tts?.stop() }
     }
@@ -190,7 +215,8 @@ fun MushafReaderScreen(
         remainingRepeats = repeatCountForMode(repeatMode)
         val s3 = "%03d".format(java.util.Locale.ROOT, surahId)
         val a3 = "%03d".format(java.util.Locale.ROOT, ayahNumber)
-        audioStatusText = "جاري تجهيز النطق المجوّد..."
+        loadingAyah = true
+        audioStatusText = "جارٍ تحميل التلاوة…"
 
         val reciter = ayahReciters.firstOrNull { it.id == selectedReciterId } ?: ayahReciters.first()
         audioJob = scope.launch {
@@ -212,7 +238,7 @@ fun MushafReaderScreen(
                                 setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
                             }
                             if (conn.responseCode == 200) {
-                                val tmpFile = File(cacheDir, "${s3}_${a3}.mp3.tmp")
+                                val tmpFile = File.createTempFile("${s3}_${a3}_", ".tmp", cacheDir)
                                 val expectedLen = conn.contentLengthLong
                                 conn.inputStream.use { inp ->
                                     tmpFile.outputStream().use { out -> inp.copyTo(out) }
@@ -240,6 +266,7 @@ fun MushafReaderScreen(
                 }
             }
 
+            loadingAyah = false
             if (!ready) {
                 isPlayingAyahAudio = false
                 audioStatusText = "تحتاج اتصال إنترنت سريع لسماع نطق الآية"
@@ -364,7 +391,7 @@ fun MushafReaderScreen(
                 ayah.surahId == pendingSurahId && (pendingAyahNumber <= 0 || ayah.ayahNumber == pendingAyahNumber)
             }.takeIf { it >= 0 } ?: ayahs.indexOfFirst { it.surahId == pendingSurahId }
             if (targetIdx >= 0) {
-                listState.scrollToItem(targetIdx)
+                listState.scrollToItem(paragraphs.indexOfFirst { ayahs[targetIdx] in it }.coerceAtLeast(0))
             }
             hasScrolledToTarget = true
             pendingSurahId = 0
@@ -422,7 +449,7 @@ fun MushafReaderScreen(
     val visibleAyah by remember(ayahs) {
         derivedStateOf {
             if (ayahs.isEmpty()) null
-            else ayahs.getOrNull(listState.firstVisibleItemIndex.coerceIn(0, ayahs.lastIndex))
+            else paragraphs.getOrNull(listState.firstVisibleItemIndex)?.firstOrNull()
         }
     }
     val activeAyah = visibleAyah ?: ayahs.firstOrNull()
@@ -461,9 +488,16 @@ fun MushafReaderScreen(
             if (!isFullScreen) {
                 DhikriCompactTopBar(
                     title = headerSurah?.let { "سورة ${it.nameArabic}" } ?: "المصحف الشريف",
-                    subtitle = "صفحة $currentPage / 604 • الجزء ${activeAyah?.juzNumber ?: 1} • الحزب ${activeAyah?.hizbNumber ?: 1}",
+                    subtitle = null,
                     onBack = onBack,
                     actions = {
+                        IconButton(onClick = {
+                            if (bookmark != null) viewModel.deleteBookmark(bookmark)
+                            else activeAyah?.let { viewModel.addBookmark(it.surahId,it.ayahNumber,currentPage,"صفحة $currentPage") }
+                        }) {
+                            Icon(if (bookmark == null) Icons.Default.BookmarkBorder else Icons.Default.Bookmark,
+                                if (bookmark == null) "حفظ الصفحة" else "إزالة حفظ الصفحة")
+                        }
                         IconButton(onClick = { showThemePicker = true }) {
                             Icon(Icons.Default.Palette, contentDescription = "ألوان القراءة لراحة العين")
                         }
@@ -476,26 +510,24 @@ fun MushafReaderScreen(
         },
         bottomBar = {
             if (!isFullScreen) {
-                Surface(color = palette.surface, tonalElevation = 3.dp) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .navigationBarsPadding()
-                            .padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        OutlinedButton(
-                            onClick = { turnPage(-1) },
-                            enabled = currentPage > 1
-                        ) { Text("الصفحة السابقة") }
-
-                        Text("$currentPage / 604", fontWeight = FontWeight.Bold, color = palette.textColor)
-
-                        Button(
-                            onClick = { turnPage(1) },
-                            enabled = currentPage < 604
-                        ) { Text("الصفحة التالية") }
+                Column(Modifier.fillMaxWidth().background(palette.background).navigationBarsPadding()) {
+                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+                        TextButton(onClick={ turnPage(1) },enabled=currentPage<604) { Text("التالية ‹",color=palette.accentColor) }
+                        Text("صفحة $currentPage",color=palette.textColor)
+                        TextButton(onClick={ turnPage(-1) },enabled=currentPage>1) { Text("› السابقة",color=palette.accentColor) }
+                    }
+                    HorizontalDivider(color=palette.dividerColor)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+                        TextButton(onClick={ viewModel.setReadingTheme(if (palette.isDark) "parchment" else "amoled_dark") }) {
+                            Text(if (palette.isDark) "نهاري" else "ليلي",color=palette.accentColor)
+                        }
+                        Button(onClick={ onListen(displaySurahId) },enabled=activeAyah!=null,
+                            colors=ButtonDefaults.buttonColors(containerColor=SoftGold,contentColor=EmeraldDark),
+                            contentPadding=PaddingValues(horizontal=12.dp)) {
+                            Icon(Icons.Default.PlayArrow,null)
+                            Text("استمع للسورة")
+                        }
+                        TextButton(onClick=onIndex) { Text("الفهرس",color=palette.accentColor) }
                     }
                 }
             }
@@ -503,62 +535,10 @@ fun MushafReaderScreen(
     ) { padding ->
         Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             if (!isFullScreen) {
-                Surface(
-                    color = palette.surface.copy(alpha = 0.92f),
-                    border = BorderStroke(0.6.dp, palette.accentColor.copy(alpha = 0.25f))
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 7.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
-                        ) {
-                            Text("لون الصفحة:", fontSize = 11.sp, color = palette.textColor.copy(alpha = 0.72f))
-                            ReadingThemes.forEach { theme ->
-                                val isSel = theme.key == palette.key
-                                Box(
-                                    modifier = Modifier
-                                        .size(if (isSel) 24.dp else 20.dp)
-                                        .clip(CircleShape)
-                                        .background(theme.background)
-                                        .clickable { viewModel.setReadingTheme(theme.key) }
-                                ) {
-                                    Surface(
-                                        modifier = Modifier.fillMaxSize(),
-                                        shape = CircleShape,
-                                        color = theme.background,
-                                        border = BorderStroke(
-                                            if (isSel) 2.2.dp else 1.dp,
-                                            if (isSel) SoftGold else theme.dividerColor
-                                        )
-                                    ) {}
-                                }
-                            }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Surface(
-                                modifier = Modifier.clickable { viewModel.setMushafFontSize(settings.mushafFontSizeSp - 2f) },
-                                shape = RoundedCornerShape(8.dp),
-                                color = palette.accentColor.copy(alpha = 0.14f),
-                                border = BorderStroke(0.8.dp, palette.accentColor.copy(alpha = 0.45f))
-                            ) {
-                                Text("أ-", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.accentColor, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
-                            }
-                            Surface(
-                                modifier = Modifier.clickable { viewModel.setMushafFontSize(settings.mushafFontSizeSp + 2f) },
-                                shape = RoundedCornerShape(8.dp),
-                                color = palette.accentColor.copy(alpha = 0.14f),
-                                border = BorderStroke(0.8.dp, palette.accentColor.copy(alpha = 0.45f))
-                            ) {
-                                Text("أ+", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = palette.accentColor, modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp))
-                            }
-                        }
-                    }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+                    TextButton(onClick={ viewModel.setMushafFontSize(settings.mushafFontSizeSp-2f) }) { Text("أ−",color=palette.accentColor,fontSize=18.sp) }
+                    Text("الجزء ${activeAyah?.juzNumber ?: 1}  •  الحزب ${activeAyah?.hizbNumber ?: 1}",color=palette.textColor)
+                    TextButton(onClick={ viewModel.setMushafFontSize(settings.mushafFontSizeSp+2f) }) { Text("أ+",color=palette.accentColor,fontSize=18.sp) }
                 }
             }
 
@@ -594,86 +574,52 @@ fun MushafReaderScreen(
                                 drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(if (fold > 0f) stops else stops.reversed()))
                             }
                         }.illumination(palette.accentColor),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(28.dp,6.dp,28.dp,6.dp),
                     color = palette.background,
-                    border = BorderStroke(1.5.dp, SoftGold.copy(alpha = 0.65f))
+                    border = BorderStroke(1.dp, palette.accentColor)
                 ) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = 16.dp),
-                        contentPadding = PaddingValues(vertical = 16.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                items(ayahs, key = { it.id }) { ayah ->
-                    val surah = surahs.firstOrNull { it.id == ayah.surahId }
-                    if (ayah.ayahNumber == 1 && surah != null) {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = CardDefaults.cardColors(containerColor = palette.surface),
-                            border = BorderStroke(1.dp, palette.accentColor.copy(alpha = 0.45f)),
-                            shape = RoundedCornerShape(14.dp)
-                        ) {
-                            Column(
-                                Modifier.fillMaxWidth().padding(12.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally
-                            ) {
-                                Text("سورة ${surah.nameArabic}", style = MaterialTheme.typography.titleLarge, color = palette.accentColor)
-                                Text(
-                                    "${surah.revelationType} • ${surah.ayahCount} آية",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = palette.textColor.copy(alpha = 0.75f)
-                                )
-                            }
-                        }
-                        if (ayah.surahId != 1 && ayah.surahId != 9) {
-                            Text(
-                                text = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ",
-                                fontFamily = HafsFontFamily,
-                                fontSize = (settings.mushafFontSizeSp - 2f).sp,
-                                color = palette.accentColor,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    val isFav = favoriteAyahs.any { it.ayahId == ayah.id }
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedAyah = ayah }
-                            .padding(vertical = 4.dp)
-                    ) {
-                        Text(
-                            text = "${ayah.textHafsV20} ﴿${ayah.ayahNumber}﴾" + if (ayah.isSajdah == 1) " ۩" else "",
-                            fontFamily = HafsFontFamily,
-                            fontSize = settings.mushafFontSizeSp.sp,
-                            lineHeight = (settings.mushafFontSizeSp * 1.9f).sp,
-                            color = palette.textColor,
-                            textAlign = TextAlign.Justify,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (isFav || ayah.isSajdah == 1) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                if (ayah.isSajdah == 1) {
-                                    Text("۩ موضع سجدة", style = MaterialTheme.typography.labelMedium, color = palette.accentColor)
-                                }
-                                if (isFav) {
-                                    Text("★ في المفضلة", style = MaterialTheme.typography.labelMedium, color = palette.accentColor)
+                    LazyColumn(state=listState,modifier=Modifier.fillMaxSize().padding(6.dp)
+                            .border(1.dp,palette.accentColor.copy(.55f),RoundedCornerShape(22.dp,4.dp,22.dp,4.dp)),
+                        contentPadding=PaddingValues(horizontal=15.dp,vertical=18.dp),verticalArrangement=Arrangement.Center) {
+                        items(paragraphs,key={it.first().id}) { verses ->
+                            val first=verses.first()
+                            if(first.ayahNumber==1) {
+                                val name=surahs.firstOrNull { it.id==first.surahId }?.nameArabic.orEmpty()
+                                HorizontalDivider(color=palette.dividerColor)
+                                Text("✧   سورة $name   ✧",Modifier.fillMaxWidth().background(palette.surface).padding(vertical=8.dp),
+                                    color=palette.accentColor,textAlign=TextAlign.Center,fontSize=22.sp)
+                                HorizontalDivider(color=palette.dividerColor)
+                                if(first.surahId!=1 && first.surahId!=9) {
+                                    Text("بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ",Modifier.fillMaxWidth().padding(top=8.dp),
+                                        fontFamily=HafsFontFamily,fontSize=(settings.mushafFontSizeSp-2f).sp,
+                                        color=palette.textColor,textAlign=TextAlign.Center)
                                 }
                             }
+                            val text=remember(verses,favoriteAyahs,palette) {
+                                buildAnnotatedString {
+                                    verses.forEachIndexed { index,verse ->
+                                        if(index>0) append(" ")
+                                        withLink(LinkAnnotation.Clickable("ayah-${verse.id}") {
+                                            selectedSurahOverride=verse.surahId
+                                            selectedAyah=verse
+                                        }) {
+                                            append(verse.textHafsV20)
+                                            val number=verse.ayahNumber.toString().map { '٠' + it.digitToInt() }.joinToString("")
+                                            withStyle(SpanStyle(color=palette.accentColor)) {
+                                                append(" ﴿$number﴾")
+                                                if(verse.isSajdah==1) append(" ۩")
+                                                if(favoriteAyahs.any { it.ayahId==verse.id }) append(" ★")
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            Text(text,Modifier.fillMaxWidth().padding(vertical=10.dp),fontFamily=HafsFontFamily,
+                                fontSize=settings.mushafFontSizeSp.sp,lineHeight=(settings.mushafFontSizeSp*1.92f).sp,
+                                color=palette.textColor,textAlign=TextAlign.Justify)
                         }
                     }
-                    HorizontalDivider(color = palette.dividerColor.copy(alpha = 0.55f))
                 }
-            }
-
-                    }
 
                 if (isFullScreen) {
                     Surface(
@@ -756,19 +702,25 @@ fun MushafReaderScreen(
                 Text("سورة $surahName — آية ${ayah.ayahNumber}", style = MaterialTheme.typography.titleLarge, color = SoftGold)
                 Text(ayah.textHafsV20, fontFamily = HafsFontFamily, fontSize = 22.sp, lineHeight = 38.sp)
 
-                // Open Dedicated Ayah Player Button
                 Button(
                     onClick = {
-                        showAyahPlayer = true
-                        playAyahPronunciation(ayah.surahId, ayah.ayahNumber, ayah.id)
+                        if (selectedReciterId != "husary") stopAllAudio()
+                        selectedReciterId = "husary"
+                        repeatMode = 0
+                        togglePlayPause(ayah)
                     },
+                    enabled = !loadingAyah,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark, contentColor = SoftGold)
                 ) {
-                    Icon(Icons.Default.PlayCircleFilled, contentDescription = null)
+                    Icon(if (isPlayingAyahAudio) Icons.Default.Pause else Icons.Default.PlayCircleFilled, contentDescription = null)
                     Spacer(Modifier.width(8.dp))
-                    Text("فتح مشغل الآية والاستماع", fontWeight = FontWeight.Bold)
+                    Text(when {
+                        isPlayingAyahAudio -> "إيقاف مؤقت"
+                        isPausedAyahAudio -> "متابعة الاستماع"
+                        else -> "استماع بصوت الحصري"
+                    }, fontWeight = FontWeight.Bold)
                 }
 
                 audioStatusText?.let { msg ->

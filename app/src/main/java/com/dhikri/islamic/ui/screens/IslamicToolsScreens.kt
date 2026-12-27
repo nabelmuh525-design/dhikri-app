@@ -125,42 +125,44 @@ fun KhatmahScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(
-                            if (settings.khatmahActive) "خطتك الحالية: ختمة خلال ${settings.khatmahDays} يوماً"
-                            else "اختر مدة الختمة للبدء",
-                            style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                        Text("الورد اليومي المقترح: $dailyPages صفحة يومياً (حوالي ${max(1, dailyPages / 5)} صفحات بعد كل صلاة)")
-                        ReadingDial(progress, "$percent%", "من الختمة")
-                        Text(
-                            "التقدم: صفحة ${settings.khatmahCurrentPage} من 604 ($percent%)",
-                            fontWeight = FontWeight.Bold
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Button(
-                                onClick = { onOpenPage(settings.khatmahCurrentPage) },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("اقرأ ورد اليوم") }
-                            OutlinedButton(
-                                onClick = {
-                                    val next = (settings.khatmahCurrentPage + dailyPages).coerceAtMost(604)
-                                    val todayKey = dayFmt.format(Date())
-                                    val added = (next - settings.khatmahCurrentPage).coerceAtLeast(dailyPages)
-                                    statsPrefs.edit().putInt(todayKey, statsPrefs.getInt(todayKey, 0) + added).apply()
-                                    statsTick++
-                                    viewModel.updateKhatmahPage(next)
-                                },
-                                modifier = Modifier.weight(1f)
-                            ) { Text("أتممت ورد اليوم") }
+                val parts by viewModel.juzs.collectAsState()
+                val part=parts.lastOrNull { it.startPage <= currentPageSafe }?.juzNumber ?: 1
+                var expanded by remember { mutableStateOf(false) }
+                Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                    Medallion(progress,"$percent%","صفحة $currentPageSafe من 604")
+                    Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),color=Midnight,border=BorderStroke(1.dp,SoftGold)) {
+                        Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("ورد اليوم",color=SoftGold,fontSize=16.sp)
+                                Text("الجزء $part",color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
+                                Text("$dailyPages صفحة يومياً",color=Color.White)
+                            }
+                            Artwork(R.drawable.quran_stand,Modifier.size(116.dp,82.dp))
                         }
                     }
+                    Gilded("متابعة القراءة",Modifier.fillMaxWidth()) { onOpenPage(currentPageSafe) }
+                    TextButton(onClick={expanded=!expanded}) { Text(if(expanded)"إخفاء الأجزاء" else "عرض الأجزاء") }
+                    if(expanded) parts.chunked(5).forEach { group ->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                            group.forEach { j ->
+                                Surface(onClick={onOpenPage(j.startPage)},modifier=Modifier.weight(1f),shape=RoundedCornerShape(10.dp),
+                                    color=if(j.juzNumber<=part)SoftGold else Midnight,border=BorderStroke(1.dp,SoftGold)) {
+                                    Text("${j.juzNumber}",Modifier.padding(vertical=10.dp),color=if(j.juzNumber<=part) Midnight else Color.White,
+                                        textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+                                }
+                            }
+                        }
+                    }
+                    Text(if(settings.khatmahActive)"الخطة • ${settings.khatmahDays} يوماً" else "اختر مدة الختمة للبدء")
+                    Text("المقترح بعد كل صلاة حوالي ${max(1,dailyPages/5)} صفحات")
+                    OutlinedButton(onClick={
+                        val next=(currentPageSafe+dailyPages).coerceAtMost(604)
+                        val todayKey=dayFmt.format(Date())
+                        val added=next-currentPageSafe
+                        statsPrefs.edit().putInt(todayKey,statsPrefs.getInt(todayKey,0)+added).apply()
+                        statsTick++
+                        viewModel.updateKhatmahPage(next)
+                    },enabled=currentPageSafe<604) {Text("أتممت ورد اليوم")}
                 }
             }
 
@@ -282,12 +284,17 @@ fun KhatmahScreen(
 fun RuqyahScreen(onBack: () -> Unit) {
     val progressMap = remember { mutableStateMapOf<Int, Int>() }
     val context = LocalContext.current
-
+    val entries=IslamicToolsData.ruqyahItems
+    var pos by remember { mutableIntStateOf(-1) }
+    val leave:()->Unit={ if(pos>=0)pos=-1 else onBack() }
+    androidx.activity.compose.BackHandler(enabled=pos>=0) {pos=-1}
+    val listState=androidx.compose.foundation.lazy.rememberLazyListState()
+    LaunchedEffect(pos) {listState.scrollToItem(0)}
     Scaffold(
         topBar = {
             DhikriCompactTopBar(
                 title = "الرُّقية الشرعية الموثقة",
-                onBack = onBack,
+                onBack = leave,
                 actions = {
                     IconButton(onClick = { progressMap.clear() }) {
                         Icon(Icons.Default.Refresh, contentDescription = "تصفير")
@@ -296,31 +303,46 @@ fun RuqyahScreen(onBack: () -> Unit) {
             )
         }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item { NightPanel("الرُّقية الشرعية", "آيات من القرآن وأدعية مأثورة") }
-            items(IslamicToolsData.ruqyahItems.indices.toList()) { idx ->
+        LazyColumn(state=listState,modifier=Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(16.dp),
+            verticalArrangement=Arrangement.spacedBy(12.dp)) {
+            if(pos<0) {
+                item {
+                    val next=entries.indices.firstOrNull { (progressMap[it] ?: 0)<entries[it].repeatCount }
+                    Artwork(R.drawable.ruqyah_arch,Modifier.fillMaxWidth().aspectRatio(1.25f).clip(RoundedCornerShape(20.dp)))
+                    Rosette()
+                    Text("الرُّقية الكاملة",Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontSize=24.sp)
+                    val done=entries.indices.count { (progressMap[it] ?: 0)>=entries[it].repeatCount }
+                    LinearProgressIndicator(progress={done.toFloat()/entries.size},modifier=Modifier.fillMaxWidth().padding(vertical=14.dp))
+                    Gilded(when{next==null->"إعادة القراءة";done>0->"متابعة القراءة";else->"ابدأ بالترتيب"},Modifier.fillMaxWidth()) {
+                        if(next==null)progressMap.clear()
+                        pos=next ?: 0
+                    }
+                }
+                items(entries.indices.toList()) { i ->
+                    if(i==0 || i==3)Text(if(i==0)"آيات الرقية" else "أدعية الرقية",Modifier.padding(vertical=10.dp),color=MaterialTheme.colorScheme.primary,fontSize=19.sp)
+                    Surface(onClick={pos=i},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,SoftGold)) {
+                        Row(Modifier.padding(14.dp)) {Text(entries[i].title,Modifier.weight(1f));Text(if((progressMap[i] ?: 0)>=entries[i].repeatCount)"✓" else "‹")}
+                    }
+                }
+            } else item {
+                val idx=pos
                 val item = IslamicToolsData.ruqyahItems[idx]
                 val count = progressMap[idx] ?: 0
                 val done = count >= item.repeatCount
                 Card(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        if (count < item.repeatCount) progressMap[idx] = count + 1
-                    },
+                    modifier=Modifier.fillMaxWidth().illumination(),border=BorderStroke(1.dp,SoftGold),
                     shape = RoundedCornerShape(16.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (done) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
                     )
                 ) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(item.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                        Text(item.title,Modifier.fillMaxWidth(),fontSize=22.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center,color=MaterialTheme.colorScheme.primary)
+                        Rosette()
                         Text(
                             item.text,
                             fontFamily = if (item.text.contains("﴿")) HafsFontFamily else null,
-                            style = MaterialTheme.typography.bodyLarge
+                            fontSize=23.sp,lineHeight=43.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.fillMaxWidth()
                         )
                         Text("المصدر: ${item.source}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         Row(
@@ -328,12 +350,11 @@ fun RuqyahScreen(onBack: () -> Unit) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Button(onClick = { if (count < item.repeatCount) progressMap[idx] = count + 1 }) {
-                                Text(when {
-                                    done -> "تمت القراءة"
-                                    item.repeatCount == 1 -> "قرأت"
-                                    else -> "التكرار: $count من ${item.repeatCount}"
-                                })
+                            Gilded(if(done)"تمت القراءة ✓" else "قرأت   $count / ${item.repeatCount}",Modifier.weight(1f)) {
+                                if(count<item.repeatCount) {
+                                    progressMap[idx]=count+1
+                                    if(count+1==item.repeatCount)pos=if(idx<entries.lastIndex)idx+1 else -1
+                                }
                             }
                             IconButton(onClick = {
                                 val intent = Intent(Intent.ACTION_SEND).apply {
@@ -346,6 +367,11 @@ fun RuqyahScreen(onBack: () -> Unit) {
                             }
                         }
                     }
+                }
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    TextButton(onClick={pos--},enabled=idx>0){Text("السابق")}
+                    TextButton(onClick={pos=-1}){Text("الفهرس")}
+                    TextButton(onClick={pos++},enabled=idx<entries.lastIndex){Text("التالي")}
                 }
             }
         }
@@ -378,7 +404,7 @@ fun AsmaUlHusnaScreen(onBack: () -> Unit) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(filtered, key = { it.number }) { item ->
-                    Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),border=BorderStroke(1.dp,SoftGold.copy(.55f))) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("${item.number}. ${item.name}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
                             Text(item.meaning, style = MaterialTheme.typography.bodyMedium)
@@ -935,7 +961,7 @@ fun AudioRecitationsScreen(
                     val file = localFile(selectedReciter.key, surah.id)
                     val isDownloaded = file.exists() && file.length() > 1000
                     val isPlaying = playingSurahId == surah.id
-                    Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth()) {
+                    Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),border=BorderStroke(1.dp,SoftGold.copy(.55f))) {
                         Row(
                             Modifier.fillMaxWidth().padding(12.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,

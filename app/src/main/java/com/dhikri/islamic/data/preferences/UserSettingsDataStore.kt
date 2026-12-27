@@ -86,13 +86,13 @@ class UserSettingsRepository(private val context: Context) {
     }
 
     val settings: Flow<UserSettings> = context.dataStore.data.map { prefs ->
-        val nightLegacy = prefs[Keys.NIGHT_READING] ?: false
+        val nightLegacy = prefs[Keys.NIGHT_READING] ?: !prefs.contains(Keys.READING_THEME_KEY)
         val savedTheme = prefs[Keys.READING_THEME_KEY] ?: if (nightLegacy) "amoled_dark" else "parchment"
         val legacyDark = prefs[Keys.DARK_MODE] ?: false
         val savedThemeMode = prefs[Keys.THEME_MODE] ?: if (prefs.contains(Keys.DARK_MODE)) {
             if (legacyDark) "dark" else "light"
         } else {
-            "system"
+            "dark"
         }
         val unifiedNotif = prefs[Keys.PRE_ADHAN_REMINDER] ?: prefs[Keys.NOTIFICATIONS_ENABLED] ?: true
         UserSettings(

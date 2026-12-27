@@ -69,7 +69,7 @@ fun DhikriCompactTopBar(
                 modifier = Modifier
                     .weight(1f)
                     .padding(horizontal = 4.dp),
-                verticalArrangement = Arrangement.Center
+                horizontalAlignment=Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
             ) {
                 Text(
                     text = title,
@@ -98,11 +98,6 @@ fun DhikriCompactTopBar(
                 )
             }
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(SoftGold.copy(alpha = 0.28f))
-        )
+        com.dhikri.islamic.ui.screens.Rosette()
     }
 }

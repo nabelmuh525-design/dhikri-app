@@ -72,18 +72,18 @@ fun QuranSearchScreen(
                         val sName = surahs.firstOrNull { it.id == ayah.surahId }?.nameArabic ?: "${ayah.surahId}"
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable { onOpenPage(ayah.pageNumber, ayah.surahId, ayah.ayahNumber) },
-                            shape = RoundedCornerShape(14.dp)
+                            border=androidx.compose.foundation.BorderStroke(1.dp,com.dhikri.islamic.ui.theme.SoftGold),shape = RoundedCornerShape(17.dp)
                         ) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("سورة $sName — آية ${ayah.ayahNumber} (ص ${ayah.pageNumber})", color = MaterialTheme.colorScheme.primary)
-                                Text(ayah.textHafsV20, style = MaterialTheme.typography.bodyLarge)
+                                Text(ayah.textHafsV20,fontFamily=com.dhikri.islamic.ui.theme.HafsFontFamily,style=MaterialTheme.typography.headlineSmall)
                             }
                         }
                     }
                 } else {
                     items(tafsirResults, key = { it.id }) { entry ->
                         val sName = surahs.firstOrNull { it.id == entry.surahId }?.nameArabic ?: "${entry.surahId}"
-                        Card(modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) {
+                        Card(modifier = Modifier.fillMaxWidth(), border=androidx.compose.foundation.BorderStroke(1.dp,com.dhikri.islamic.ui.theme.SoftGold),shape = RoundedCornerShape(17.dp)) {
                             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("سورة $sName — آية ${entry.ayahNumber} (${entry.bookKey})", color = MaterialTheme.colorScheme.primary)
                                 Text(entry.textContent, style = MaterialTheme.typography.bodyMedium)

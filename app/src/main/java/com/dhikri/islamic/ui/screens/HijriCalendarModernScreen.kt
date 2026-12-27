@@ -172,6 +172,7 @@ fun HijriCalendarModernScreen(onBack: () -> Unit) {
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
+            item { Artwork(com.dhikri.islamic.R.drawable.sanctuary,Modifier.fillMaxWidth().height(118.dp)) }
             // 1. Modern Royal Navy & Gold Today + Nearest Occasion Countdown Hero Card
             item {
                 Surface(

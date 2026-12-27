@@ -333,69 +333,41 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
-                    item { NightPanel("البودكاست", selectedCategory.labelArabic) }
-                    items(filteredShows, key = { it.id }) { show ->
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { loadShowEpisodes(show) },
-                            shape = RoundedCornerShape(18.dp),
-                            color = cardBg,
-                            border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.38f)),
-                            shadowElevation = 2.dp
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(48.dp)
-                                        .clip(RoundedCornerShape(14.dp))
-                                        .background(Brush.linearGradient(listOf(Color(0xFF28588A), EmeraldDark))),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.Default.Podcasts,
-                                        contentDescription = null,
-                                        tint = SoftGold,
-                                        modifier = Modifier.size(26.dp)
-                                    )
+                    item {
+                        val last=IslamicPodcastRepository.shows.firstOrNull { it.id==playback.showId }
+                        val feature=last ?: filteredShows.firstOrNull()
+                        if(feature!=null) {
+                            Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                                Text(if(last!=null)"تابع الاستماع" else "استكشف البرامج",fontSize=21.sp,fontWeight=FontWeight.Bold)
+                                Rosette()
+                                Artwork(com.dhikri.islamic.R.drawable.podcast_arch,Modifier.fillMaxWidth().aspectRatio(1.4f).clip(RoundedCornerShape(20.dp)))
+                                Text(feature.titleArabic,fontWeight=FontWeight.Bold,fontSize=20.sp)
+                                Text(if(last!=null) playback.episodeTitle else feature.hostArabic,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                Spacer(Modifier.height(10.dp))
+                                Gilded(if(last==null)"عرض الحلقات" else if(playback.isPlaying)"إيقاف مؤقت" else "متابعة الاستماع", Modifier.fillMaxWidth()) {
+                                    if(last==null)loadShowEpisodes(feature)
+                                    else PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_TOGGLE)
                                 }
-                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                    Text(
-                                        text = show.titleArabic,
-                                        color = primaryText,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 15.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = show.hostArabic,
-                                        color = if (isDark) SoftGold else Color(0xFF8C691B),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = show.descriptionArabic,
-                                        color = secondaryText,
-                                        fontSize = 11.5.sp,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                                Icon(
-                                    imageVector = Icons.Default.ChevronLeft,
-                                    contentDescription = "عرض الحلقات",
-                                    tint = SoftGold
-                                )
+                                Rosette()
                             }
+                        }
+                    }
+                    items(filteredShows.chunked(2)) { pair ->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                            pair.forEach { show ->
+                                val covers=listOf(com.dhikri.islamic.R.drawable.lantern,com.dhikri.islamic.R.drawable.sanctuary,
+                                    com.dhikri.islamic.R.drawable.valley,com.dhikri.islamic.R.drawable.holy_book)
+                                val slot=IslamicPodcastRepository.shows.indexOf(show).coerceAtLeast(0)%covers.size
+                                Surface(Modifier.weight(1f).clickable{loadShowEpisodes(show)},color=cardBg,
+                                    shape=RoundedCornerShape(17.dp),border=BorderStroke(1.dp,SoftGold.copy(.7f))) {
+                                    Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                                        Artwork(covers[slot],Modifier.fillMaxWidth().height(114.dp))
+                                        Text(show.titleArabic,Modifier.padding(6.dp),color=primaryText,fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                        Text(show.hostArabic,Modifier.padding(5.dp),fontSize=12.sp,color=secondaryText,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                    }
+                                }
+                            }
+                            if(pair.size==1)Spacer(Modifier.weight(1f))
                         }
                     }
                 }

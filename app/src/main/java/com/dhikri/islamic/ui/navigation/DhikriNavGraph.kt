@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
@@ -55,6 +56,8 @@ sealed class BottomTab(val route: String, val label: String, val icon: ImageVect
     data object Quran : BottomTab("quran", "القرآن", Icons.Default.MenuBook)
     data object Khatmah : BottomTab("khatmah_tab", "الختمة", Icons.Default.AutoStories)
     data object Adhkar : BottomTab("adhkar", "الأذكار", Icons.Default.VolunteerActivism)
+    data object Hadith : BottomTab(Routes.HADITH, "الأحاديث", Icons.Default.MenuBook)
+    data object Prayer : BottomTab("prayer_times", "المواقيت", Icons.Default.Schedule)
     data object Qibla : BottomTab("qibla_tab", "القبلة", Icons.Default.Explore)
 }
 
@@ -69,7 +72,7 @@ object Routes {
     const val SOURCES = "sources"
     const val FAVORITES = "favorites"
     const val KHATMAH = "khatmah"
-    const val RECITATIONS = "recitations?openPlayer={openPlayer}"
+    const val RECITATIONS = "recitations?openPlayer={openPlayer}&listen={listen}"
     const val HADITH = "hadith"
     const val RUQYAH = "ruqyah"
     const val ASMA_UL_HUSNA = "asma_ul_husna"
@@ -79,7 +82,7 @@ object Routes {
 
     fun mushafPage(page: Int, surahId: Int = 0, ayahNumber: Int = 0) =
         "mushaf/${page.coerceIn(1, 604)}?surahId=$surahId&ayahNumber=$ayahNumber"
-    fun recitations(openPlayer: Boolean = false) = "recitations?openPlayer=$openPlayer"
+    fun recitations(openPlayer: Boolean = false, listen: Int = 0) = "recitations?openPlayer=$openPlayer&listen=$listen"
     fun adhkarDetail(categoryId: Int, mode: String = "all") = "adhkar_detail/$categoryId/$mode"
 }
 
@@ -92,9 +95,10 @@ fun DhikriAppShell(
     val navController = rememberNavController()
     val context = LocalContext.current
     var showWhatsNew by remember { mutableStateOf(WhatsNewTracker.shouldShowForCurrentVersion(context)) }
-    val tabs = listOf(BottomTab.Home, BottomTab.Quran, BottomTab.Khatmah, BottomTab.Adhkar, BottomTab.Qibla)
+    val tabs = listOf(BottomTab.Home, BottomTab.Hadith, BottomTab.Khatmah, BottomTab.Prayer, BottomTab.Qibla)
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    val citySettings by viewModel.settings.collectAsState()
     val updateProgress by viewModel.updateProgress.collectAsState()
     val availableUpdate by viewModel.availableUpdate.collectAsState()
 
@@ -103,6 +107,8 @@ fun DhikriAppShell(
     }
 
     val isOnSecondaryTab = currentDestination?.route in listOf(
+        BottomTab.Hadith.route,
+        BottomTab.Prayer.route,
         BottomTab.Quran.route,
         BottomTab.Khatmah.route,
         BottomTab.Adhkar.route,
@@ -173,14 +179,13 @@ fun DhikriAppShell(
                 composable(BottomTab.Home.route) {
                     HomeScreen(
                         viewModel = viewModel,
-                        onContinueReading = { page -> navController.navigate(Routes.mushafPage(page)) },
                         onOpenQuran = { navigateToTab(BottomTab.Quran) },
                         onOpenAdhkarTab = { navigateToTab(BottomTab.Adhkar) },
                         onOpenRecitations = { navController.navigate(Routes.recitations(false)) },
                         onOpenRecitationPlayer = { navController.navigate(Routes.recitations(true)) },
                         onOpenTasbih = { navController.navigate(Routes.TASBIH) },
                         onOpenRuqyah = { navController.navigate(Routes.RUQYAH) },
-                        onOpenHadith = { navController.navigate(Routes.HADITH) },
+                        onOpenPrayerTimes = { navigateToTab(BottomTab.Prayer) },
                         onOpenPodcasts = { navController.navigate(Routes.PODCASTS) },
                         onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },
@@ -190,6 +195,8 @@ fun DhikriAppShell(
                 }
                 composable(BottomTab.Quran.route) {
                     QuranIndexScreen(
+                        onListen = { navController.navigate(Routes.recitations(false)) },
+                        onSaved = { navController.navigate(Routes.FAVORITES) },
                         viewModel = viewModel,
                         onOpenPage = { page, surahId, ayahNumber ->
                             navController.navigate(Routes.mushafPage(page, surahId, ayahNumber))
@@ -210,6 +217,8 @@ fun DhikriAppShell(
                     val surahId = entry.arguments?.getInt("surahId") ?: 0
                     val ayahNumber = entry.arguments?.getInt("ayahNumber") ?: 0
                     MushafReaderScreen(
+                        onListen = { navController.navigate(Routes.recitations(listen = it)) },
+                        onIndex = { navigateToTab(BottomTab.Quran) },
                         initialPage = page,
                         initialSurahId = surahId,
                         initialAyahNumber = ayahNumber,
@@ -258,7 +267,7 @@ fun DhikriAppShell(
                     )
                 }
                 composable(BottomTab.Qibla.route) {
-                    QiblaCompassScreen(onBack = { navigateToTab(BottomTab.Home) })
+                    QiblaCompassScreen(cityName=citySettings.prayerCityName,onCity={viewModel.setPrayerCityName(context,it)},onBack = { navigateToTab(BottomTab.Home) })
                 }
                 composable(Routes.MORE) {
                     MoreScreen(
@@ -286,6 +295,7 @@ fun DhikriAppShell(
                 composable(
                     route = Routes.RECITATIONS,
                     arguments = listOf(
+                        navArgument("listen") { type = NavType.IntType; defaultValue = 0 },
                         navArgument("openPlayer") { type = NavType.BoolType; defaultValue = false }
                     )
                 ) { entry ->
@@ -293,8 +303,13 @@ fun DhikriAppShell(
                     RecitationsHubScreen(
                         viewModel = viewModel,
                         openActivePlayer = openPlayer,
+                        initialSurah = entry.arguments?.getInt("listen") ?: 0,
+                        onRead = { page, sid -> navController.navigate(Routes.mushafPage(page,sid,1)) },
                         onBack = { navController.popBackStack() }
                     )
+                }
+                composable(BottomTab.Prayer.route) {
+                    PrayerTimesScreen(viewModel) { navigateToTab(BottomTab.Home) }
                 }
                 composable(Routes.HADITH) {
                     HadithLibraryScreen(onBack = { navController.popBackStack() })
@@ -306,7 +321,7 @@ fun DhikriAppShell(
                     AsmaUlHusnaScreen(onBack = { navController.popBackStack() })
                 }
                 composable(Routes.QIBLA) {
-                    QiblaCompassScreen(onBack = { navController.popBackStack() })
+                    QiblaCompassScreen(cityName=citySettings.prayerCityName,onCity={viewModel.setPrayerCityName(context,it)},onBack = { navController.popBackStack() })
                 }
                 composable(Routes.HIJRI) {
                     HijriCalendarModernScreen(onBack = { navController.popBackStack() })

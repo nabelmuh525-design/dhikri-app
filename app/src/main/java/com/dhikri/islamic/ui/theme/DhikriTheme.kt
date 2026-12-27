@@ -84,12 +84,12 @@ val ReadingThemes: List<ReadingThemePalette> = listOf(
     ),
     ReadingThemePalette(
         key = "amoled_dark",
-        labelArabic = "ليلي داكن (AMOLED)",
-        background = Color(0xFF0B100E),
-        surface = Color(0xFF141E1B),
-        textColor = Color(0xFFE3E8E5),
-        accentColor = Color(0xFF5CC4A1),
-        dividerColor = Color(0xFF253530),
+        labelArabic = "ليلي كحلي",
+        background = Color(0xFF06192F),
+        surface = Color(0xFF0C2340),
+        textColor = Color(0xFFFFF8E6),
+        accentColor = Color(0xFFF7CF78),
+        dividerColor = Color(0xFF967944),
         isDark = true
     )
 )

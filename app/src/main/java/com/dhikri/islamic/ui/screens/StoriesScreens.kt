@@ -43,7 +43,7 @@ fun StoriesListScreen(
             (search.isBlank() || s.titleArabic.contains(search.trim()) || s.summaryArabic.contains(search.trim()))
     }
 
-    Scaffold(topBar = { TopAppBar(title = { Text("الحكايات الإسلامية الموثقة") }) }) { padding ->
+    Scaffold(topBar = { com.dhikri.islamic.ui.components.DhikriCompactTopBar(title="الحكايات الإسلامية") }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             OutlinedTextField(
                 value = search,
@@ -64,10 +64,11 @@ fun StoriesListScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                item { Artwork(com.dhikri.islamic.R.drawable.valley,Modifier.fillMaxWidth().height(140.dp)) }
                 items(filtered, key = { it.id }) { story ->
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable { onOpenStory(story.id) },
-                        shape = RoundedCornerShape(16.dp)
+                        border=androidx.compose.foundation.BorderStroke(1.dp,com.dhikri.islamic.ui.theme.SoftGold.copy(.6f)),shape = RoundedCornerShape(18.dp)
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(story.categoryArabic, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
@@ -124,7 +125,7 @@ fun StoryDetailScreen(
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
-                        shape = RoundedCornerShape(16.dp)
+                        border=androidx.compose.foundation.BorderStroke(1.dp,com.dhikri.islamic.ui.theme.SoftGold.copy(.6f)),shape = RoundedCornerShape(18.dp)
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("النص القرآني المستند إليه", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
@@ -133,7 +134,7 @@ fun StoryDetailScreen(
                     }
                 }
                 item {
-                    Card(shape = RoundedCornerShape(16.dp)) {
+                    Card(border=androidx.compose.foundation.BorderStroke(1.dp,com.dhikri.islamic.ui.theme.SoftGold.copy(.6f)),shape = RoundedCornerShape(18.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("السرد التوضيحي", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             Text(story.narrationArabic, style = MaterialTheme.typography.bodyLarge)
@@ -143,7 +144,7 @@ fun StoryDetailScreen(
                 item {
                     Card(
                         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                        shape = RoundedCornerShape(16.dp)
+                        border=androidx.compose.foundation.BorderStroke(1.dp,com.dhikri.islamic.ui.theme.SoftGold.copy(.6f)),shape = RoundedCornerShape(18.dp)
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("الأحاديث النبوية المستند إليها", fontWeight = FontWeight.Bold)
@@ -152,7 +153,7 @@ fun StoryDetailScreen(
                     }
                 }
                 item {
-                    Card(shape = RoundedCornerShape(16.dp)) {
+                    Card(border=androidx.compose.foundation.BorderStroke(1.dp,com.dhikri.islamic.ui.theme.SoftGold.copy(.6f)),shape = RoundedCornerShape(18.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("الدروس والعبر", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                             Text(story.lessonsArabic, style = MaterialTheme.typography.bodyLarge)

@@ -13,7 +13,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.*
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -169,7 +173,7 @@ fun TasbihScreen(
 
     val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val bgGradient = if (isDarkTheme) {
-        listOf(Color(0xFF071428), EmeraldDark, Color(0xFF132D54))
+        listOf(Midnight,Color(0xFF05182F),Midnight)
     } else {
         listOf(Color(0xFFF8F4EC), Color(0xFFF0EADF), Color(0xFFE7DFD0))
     }
@@ -251,7 +255,7 @@ fun TasbihScreen(
     val activeTarget = if (isIstighfarMode) istighfarTarget else normalTarget
 
     val cycleProgress = if (isIstighfarMode && activeTarget == 0) {
-        if (activeCount > 0) 0.85f else 0f
+        (activeCount % 33) / 33f
     } else {
         val safeTarget = activeTarget.coerceAtLeast(1)
         ((activeCount % safeTarget).let { if (it == 0 && activeCount > 0) safeTarget else it }).toFloat() / safeTarget.toFloat()
@@ -313,7 +317,7 @@ fun TasbihScreen(
             containerColor = Color.Transparent,
             topBar = {
                 DhikriCompactTopBar(
-                    title = "المسبحة الإلكترونية",
+                    title = "المسبحة",
                     onBack = onBack,
                     actions = {
                         IconButton(onClick = { viewModel.setVibrationEnabled(!settings.vibrationEnabled) }) {
@@ -342,196 +346,43 @@ fun TasbihScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(padding)
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceBetween
+                    .padding(padding).verticalScroll(rememberScrollState())
+                    .padding(horizontal=16.dp,vertical=10.dp),
+                horizontalAlignment=Alignment.CenterHorizontally,
+                verticalArrangement=Arrangement.spacedBy(15.dp)
             ) {
-                // Dedicated High-Count Istighfar Toggle Button
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { isIstighfarMode = !isIstighfarMode },
-                    shape = RoundedCornerShape(16.dp),
-                    color = if (isIstighfarMode) SoftGold else cardBg,
-                    border = BorderStroke(
-                        1.4.dp,
-                        if (isIstighfarMode) Color(0xFFFFE599) else SoftGold.copy(alpha = 0.72f)
-                    )
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 14.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.AutoAwesome,
-                                contentDescription = null,
-                                tint = if (isIstighfarMode) Color(0xFF1F1604) else SoftGold,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Text(
-                                text = "الاستغفار (أعداد كبيرة)",
-                                color = if (isIstighfarMode) Color(0xFF1F1604) else primaryText,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 14.sp
-                            )
+                var options by remember { mutableStateOf(false) }
+                Box {
+                    OutlinedButton(onClick={options=true},modifier=Modifier.fillMaxWidth(.92f),border=BorderStroke(1.dp,goldAccent)) {
+                        Text(if(isIstighfarMode)"أستغفر الله العظيم وأتوب إليه" else activePreset?.phraseArabic ?: "سبحان الله",
+                            color=primaryText,fontSize=17.sp,textAlign=TextAlign.Center)
+                        Icon(Icons.Default.ArrowDropDown,"اختيار الذكر",tint=goldAccent)
+                    }
+                    DropdownMenu(options,{options=false}) {
+                        presets.forEach { preset ->
+                            DropdownMenuItem(text={Text("${preset.phraseArabic}  •  ${preset.targetCount}")},onClick={
+                                selectedPresetId=preset.id
+                                viewModel.setLastTasbihPresetId(preset.id)
+                                isIstighfarMode=false
+                                options=false
+                            })
                         }
-                        Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = if (isIstighfarMode) Color(0xFF1F1604).copy(alpha = 0.16f) else SoftGold.copy(alpha = 0.2f)
-                        ) {
-                            Text(
-                                text = if (isIstighfarMode) "مُفعّل • عودة للتسبيح" else "فتح الاستغفار",
-                                color = if (isIstighfarMode) Color(0xFF1F1604) else goldAccent,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
-                            )
+                        DropdownMenuItem(text={Text("الاستغفار • عدّاد مستقل")},onClick={isIstighfarMode=true;options=false})
+                    }
+                }
+                if(isIstighfarMode) {
+                    LazyRow(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                        items(ISTIGHFAR_TARGETS) { target ->
+                            FilterChip(selected=target==istighfarTarget,onClick={istighfarTarget=target;saveIstighfar(target=target)},
+                                label={Text(if(target==0)"مفتوح" else formatLargeCount(target))})
                         }
                     }
                 }
-
-                // Presets Row (Large Targets in Istighfar mode OR normal Tasbih presets)
-                if (isIstighfarMode) {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(ISTIGHFAR_TARGETS, key = { it }) { targetOption ->
-                            val selected = targetOption == istighfarTarget
-                            val label = if (targetOption == 0) "مفتوح ∞" else formatLargeCount(targetOption)
-                            Surface(
-                                modifier = Modifier.clickable {
-                                    istighfarTarget = targetOption
-                                    saveIstighfar(target = targetOption)
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) SoftGold else cardBg,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) Color(0xFFFFE599) else SoftGold.copy(alpha = 0.45f)
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = "الهدف",
-                                        color = if (selected) Color(0xFF1F1604) else primaryText,
-                                        fontSize = 12.sp,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                                    )
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (selected) Color(0xFF1F1604).copy(alpha = 0.16f) else SoftGold.copy(alpha = 0.22f)
-                                    ) {
-                                        Text(
-                                            text = label,
-                                            color = if (selected) Color(0xFF1F1604) else goldAccent,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(presets, key = { it.id }) { preset ->
-                            val selected = preset.id == activePreset?.id
-                            Surface(
-                                modifier = Modifier.clickable {
-                                    selectedPresetId = preset.id
-                                    viewModel.setLastTasbihPresetId(preset.id)
-                                },
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) SoftGold else cardBg,
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) Color(0xFFFFE599) else SoftGold.copy(alpha = 0.45f)
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = preset.phraseArabic,
-                                        color = if (selected) Color(0xFF1F1604) else primaryText,
-                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                        fontSize = 13.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Surface(
-                                        shape = CircleShape,
-                                        color = if (selected) Color(0xFF1F1604).copy(alpha = 0.16f) else SoftGold.copy(alpha = 0.22f)
-                                    ) {
-                                        Text(
-                                            text = "${preset.targetCount}",
-                                            color = if (selected) Color(0xFF1F1604) else goldAccent,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Active Phrase Card
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = cardBg,
-                    border = BorderStroke(1.dp, SoftGold.copy(alpha = 0.5f))
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                    ) {
-                        Text(
-                            text = if (isIstighfarMode) "أستغفر الله العظيم وأتوب إليه" else (activePreset?.phraseArabic ?: "سبحان الله"),
-                            color = primaryText,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.Bold,
-                            textAlign = TextAlign.Center
-                        )
-                        Text(
-                            text = when {
-                                isIstighfarMode && activeTarget == 0 -> "عداد مفتوح بلا حد"
-                                isIstighfarMode -> "الهدف: ${formatLargeCount(activeTarget)}  •  الدورات المكتملة: $completedRounds"
-                                else -> "الهدف: $normalTarget  •  الدورات المكتملة: $completedRounds"
-                            },
-                            color = goldAccent,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                }
-
+                Text("الدورات المكتملة  •  $completedRounds",color=goldAccent)
                 // Central Circular Progress + Tap Orb
                 Box(
                     modifier = Modifier
-                        .size(236.dp)
+                        .size(278.dp)
                         .scale(buttonScale)
                         .clip(CircleShape)
                         .clickable(
@@ -546,16 +397,16 @@ fun TasbihScreen(
                             val r = size.minDimension / 2f - 3.dp.toPx()
                             val point = androidx.compose.ui.geometry.Offset(center.x + kotlin.math.cos(angle).toFloat() * r,
                                 center.y + kotlin.math.sin(angle).toFloat() * r)
-                            val bead = if (i == 0 || i < animatedProgress * 33f) SoftGold else Color(0xFF235088)
+                            val bead = if (i < animatedProgress * 33f) SoftGold else Color(0xFF235088)
                             drawCircle(Brush.radialGradient(listOf(Color.White,bead,Color(0xFF061327)),
                                 point - androidx.compose.ui.geometry.Offset(2.dp.toPx(),3.dp.toPx()),12.dp.toPx()),
-                                9.2.dp.toPx(),point)
+                                11.dp.toPx(),point)
                         }
                     }
 
                     Box(
                         modifier = Modifier
-                            .size(176.dp)
+                            .size(202.dp)
                             .shadow(14.dp, CircleShape)
                             .clip(CircleShape)
                             .background(
@@ -577,7 +428,7 @@ fun TasbihScreen(
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text(
-                                text = if (isIstighfarMode) "اضغط للاستغفار" else "اضغط للتسبيح",
+                                text = if (activeTarget>0) "الهدف  $activeTarget" else "عداد مفتوح",
                                 color = SoftGold,
                                 fontSize = 12.5.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -585,8 +436,7 @@ fun TasbihScreen(
                         }
                     }
                 }
-
-
+                Gilded(if(isIstighfarMode)"استغفار" else "تسبيح",Modifier.fillMaxWidth(.85f)) { performIncrement() }
                 // Glass Action Buttons
                 Row(
                     modifier = Modifier.fillMaxWidth(),
