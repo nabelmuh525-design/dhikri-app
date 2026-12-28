@@ -702,7 +702,7 @@ fun AdhkarDetailScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 16.dp)
                     ) {
-                        items(displayCards.filterNot { hiddenMap[it.uniqueKey] == true }.take(1), key = { it.uniqueKey }) { card ->
+                        items(displayCards.filterNot { hiddenMap[it.uniqueKey] == true }, key = { it.uniqueKey }) { card ->
                             val tapped = progressMap[card.uniqueKey] ?: 0
                             val remaining = (card.repeatCount - tapped).coerceAtLeast(0)
                             val isVisible = hiddenMap[card.uniqueKey] != true
