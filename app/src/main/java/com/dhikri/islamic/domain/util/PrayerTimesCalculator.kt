@@ -206,7 +206,8 @@ object PrayerTimesCalculator {
     fun computeForDate(
         city: PrayerCity,
         dateCal: Calendar,
-        config: PrayerCalculationConfig = PrayerCalculationConfig(method = city.defaultMethod)
+        config: PrayerCalculationConfig = PrayerCalculationConfig(method = city.defaultMethod),
+        includeSunrise: Boolean = false
     ): List<PrayerTimeItem> {
         val tz = TimeZone.getTimeZone(city.timeZoneId)
         val localCal = Calendar.getInstance(tz).apply {
@@ -287,13 +288,14 @@ object PrayerTimesCalculator {
         val safeMaghrib = maghribAdj.coerceAtLeast(safeAsr + 0.25)
         val safeIsha = isha.coerceAtLeast(safeMaghrib + 0.25)
 
-        return listOf(
+        val prayers = listOf(
             buildItem("الفجر", safeFajr, localCal),
             buildItem("الظهر", safeDhuhr, localCal),
             buildItem("العصر", safeAsr, localCal),
             buildItem("المغرب", safeMaghrib, localCal),
             buildItem("العشاء", safeIsha, localCal)
         )
+        return if (includeSunrise) prayers + buildItem("الشروق", sunrise, localCal) else prayers
     }
 
     private fun nightPortion(angle: Double, rule: HighLatitudeRule): Double = when (rule) {

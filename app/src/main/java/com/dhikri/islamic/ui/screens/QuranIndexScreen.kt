@@ -37,6 +37,7 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuranIndexScreen(
+    onStudy: () -> Unit,
     onListen: () -> Unit,
     onSaved: () -> Unit,
     viewModel: DhikriViewModel,
@@ -84,7 +85,7 @@ fun QuranIndexScreen(
     },bottomBar={
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
             TextButton(onClick={showJumpDialog=true}) {Text("رقم الصفحة",color=tones.accent)}
-            TextButton(onClick=onListen) {Text("التلاوات",color=tones.accent)}
+            TextButton(onClick=onStudy) {Text("الحفظ والتكرار",color=tones.accent)}
             TextButton(onClick=onSaved) {Text("المحفوظ",color=tones.accent)}
         }
     }) { padding ->

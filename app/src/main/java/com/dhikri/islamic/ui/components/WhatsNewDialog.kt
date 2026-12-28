@@ -133,16 +133,10 @@ object WhatsNewTracker {
     }
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
-        WhatsNewEntry(
-            title = "القبلة والتقويم الهجري",
-            description = "اتبع السهم الذهبي نحو الكعبة، وتصفّح أيام الأسبوع والمناسبات القادمة من التقويم.",
-            icon = Icons.Default.AutoAwesome
-        ),
-        WhatsNewEntry(
-            title = "المظهر النهاري والليلي",
-            description = "بدّل المظهر من الرئيسية أو الإعدادات. تتغيّر خلفية الرئيسية والقبلة وألوان الشاشات مع اختيارك.",
-            icon = Icons.Default.AutoAwesome
-        )
+        WhatsNewEntry(title = "قصص الأنبياء", description = "اقرأ 36 قصة وموقفاً مع مراجعها واستمع للآيات من آخر موضع وصلت إليه.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "الحفظ والتكرار والرقية", description = "اختر الآيات وعدد التكرارات وأخفِ النص للتسميع، واستمع لآيات الرقية بصوت أحد أربعة قرّاء.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "أسماء الله الحسنى", description = "تصفّح الأسماء ومعانيها واحفظ ما تختاره في المفضلة.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "التنبيهات والمظهر", description = "تحكّم بتنبيهات الأذكار والصلاة والاستغفار بشكل مستقل، وجرّب الإشعارات أو فعّل تغيّر الخلفية حسب الوقت من الإعدادات.", icon = Icons.Default.AutoAwesome)
     )
 
     fun previousEntries(): List<WhatsNewEntry> = release443() + olderEntries()

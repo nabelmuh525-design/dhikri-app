@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore by preferencesDataStore(name = "dhikri_user_settings")
 
 data class UserSettings(
+    val timedScene: Boolean = false,
     val darkMode: Boolean = false,
     val themeMode: String = "system", // "system", "light", "dark"
     val nightReadingMode: Boolean = false,
@@ -51,6 +52,7 @@ data class UserSettings(
 class UserSettingsRepository(private val context: Context) {
 
     private object Keys {
+        val TIMED_SCENE = booleanPreferencesKey("timed_scene")
         val DARK_MODE = booleanPreferencesKey("dark_mode")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val NIGHT_READING = booleanPreferencesKey("night_reading")
@@ -96,6 +98,7 @@ class UserSettingsRepository(private val context: Context) {
         }
         val unifiedNotif = prefs[Keys.PRE_ADHAN_REMINDER] ?: prefs[Keys.NOTIFICATIONS_ENABLED] ?: true
         UserSettings(
+            timedScene = prefs[Keys.TIMED_SCENE] ?: false,
             darkMode = legacyDark,
             themeMode = savedThemeMode,
             nightReadingMode = nightLegacy,
@@ -126,8 +129,8 @@ class UserSettingsRepository(private val context: Context) {
             notifyAsr = prefs[Keys.NOTIFY_ASR] ?: true,
             notifyMaghrib = prefs[Keys.NOTIFY_MAGHRIB] ?: true,
             notifyIsha = prefs[Keys.NOTIFY_ISHA] ?: true,
-            postPrayerIstighfarEnabled = prefs[Keys.POST_PRAYER_ISTIGHFAR] ?: true,
-            morningEveningAdhkarReminderEnabled = prefs[Keys.MORNING_EVENING_ADHKAR] ?: true
+            postPrayerIstighfarEnabled = prefs[Keys.POST_PRAYER_ISTIGHFAR] ?: unifiedNotif,
+            morningEveningAdhkarReminderEnabled = prefs[Keys.MORNING_EVENING_ADHKAR] ?: unifiedNotif
         )
     }
 
@@ -137,6 +140,8 @@ class UserSettingsRepository(private val context: Context) {
             it[Keys.THEME_MODE] = if (enabled) "dark" else "light"
         }
     }
+
+    suspend fun setTimedScene(value: Boolean) { context.dataStore.edit { it[Keys.TIMED_SCENE] = value } }
 
     suspend fun setThemeMode(mode: String) {
         context.dataStore.edit {
@@ -152,6 +157,9 @@ class UserSettingsRepository(private val context: Context) {
 
     suspend fun setPreAdhanReminderEnabled(enabled: Boolean) {
         context.dataStore.edit {
+            val old = it[Keys.PRE_ADHAN_REMINDER] ?: it[Keys.NOTIFICATIONS_ENABLED] ?: true
+            if (it[Keys.MORNING_EVENING_ADHKAR] == null) it[Keys.MORNING_EVENING_ADHKAR] = old
+            if (it[Keys.POST_PRAYER_ISTIGHFAR] == null) it[Keys.POST_PRAYER_ISTIGHFAR] = old
             it[Keys.PRE_ADHAN_REMINDER] = enabled
             it[Keys.NOTIFICATIONS_ENABLED] = enabled
         }
@@ -220,8 +228,10 @@ class UserSettingsRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.SOUND_ENABLED] = enabled }
     }
 
-    suspend fun setNotificationsEnabled(enabled: Boolean) {
-        setPreAdhanReminderEnabled(enabled)
+    suspend fun setDhikrReminder(istighfar: Boolean, enabled: Boolean) {
+        context.dataStore.edit {
+            it[if (istighfar) Keys.POST_PRAYER_ISTIGHFAR else Keys.MORNING_EVENING_ADHKAR] = enabled
+        }
     }
 
     suspend fun setLastTasbihPresetId(id: Int) {

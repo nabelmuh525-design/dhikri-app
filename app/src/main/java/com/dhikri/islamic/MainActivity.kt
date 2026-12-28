@@ -44,7 +44,9 @@ class MainActivity : ComponentActivity() {
 
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { _ -> }
+    ) { granted ->
+        if (!granted) android.widget.Toast.makeText(this, "الإشعارات متوقفة. يمكنك تفعيلها من إعدادات ذِكري ضمن التنبيهات.", android.widget.Toast.LENGTH_LONG).show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -59,7 +61,8 @@ class MainActivity : ComponentActivity() {
                 this,
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) {
+            if (!granted && !getPreferences(MODE_PRIVATE).getBoolean("asked_notifications", false)) {
+                getPreferences(MODE_PRIVATE).edit().putBoolean("asked_notifications", true).apply()
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }

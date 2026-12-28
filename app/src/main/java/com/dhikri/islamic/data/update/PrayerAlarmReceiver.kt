@@ -14,7 +14,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
                 val cityName = intent.getStringExtra(PreAdhanReminderWorker.EXTRA_CITY_NAME) ?: "عمّان"
                 val scheduledAt = intent.getLongExtra(PreAdhanReminderWorker.EXTRA_SCHEDULED_AT, System.currentTimeMillis())
                 PreAdhanReminderWorker.showPreAdhanNotification(context, prayerName, prayerTime, scheduledAt)
-                PreAdhanReminderWorker.schedulePreAdhanOnly(context, cityName, System.currentTimeMillis() + 12 * 60_000L)
+                PreAdhanReminderWorker.schedulePreAdhanOnly(context, cityName, System.currentTimeMillis())
             }
             PreAdhanReminderWorker.ACTION_POST_PRAYER_DHIKR -> {
                 val prayerName = intent.getStringExtra(PreAdhanReminderWorker.EXTRA_PRAYER_NAME) ?: "الصلاة"
@@ -28,6 +28,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             DailyQuranReminders.ACTION_NIGHTLY_MULK -> {
                 DailyQuranReminders.handleAction(context, action)
             }
+            "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED",
             Intent.ACTION_BOOT_COMPLETED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
             Intent.ACTION_TIME_CHANGED,

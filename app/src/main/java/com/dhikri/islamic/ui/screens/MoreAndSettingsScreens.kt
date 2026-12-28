@@ -46,6 +46,8 @@ fun MoreScreen(
     onOpenKhatmah: () -> Unit,
     onOpenRecitations: () -> Unit,
     onOpenRuqyah: () -> Unit,
+    onStories: () -> Unit,
+    onStudy: () -> Unit,
     onOpenAsmaUlHusna: () -> Unit,
     onOpenTasbih: () -> Unit,
     onOpenHisnAlMuslim: () -> Unit,
@@ -69,6 +71,10 @@ fun MoreScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ModernSectionHeader("العبادات")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ModernFeatureTile("قصص الأنبياء", "قراءة وتلاوة", Icons.Default.MenuBook, listOf(Color(0xFF234D70), Color(0xFF102440)), Modifier.weight(1f), onStories)
+                        ModernFeatureTile("الحفظ والتكرار", "تدريب بالآيات", Icons.Default.Headphones, listOf(Color(0xFF336658), EmeraldDark), Modifier.weight(1f), onStudy)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ModernFeatureTile("ختمة القرآن", "متابعة الورد اليومي", Icons.Default.MenuBook, listOf(Color(0xFF1A437A), EmeraldDark), Modifier.weight(1f), onOpenKhatmah)
                         ModernFeatureTile("الاستماع للقرآن", "١١ قارئًا والاستماع دون اتصال", Icons.Default.Headphones, listOf(Color(0xFF1F6A8A), Color(0xFF0E3E56)), Modifier.weight(1f), onOpenRecitations)
@@ -535,6 +541,20 @@ fun SettingsScreen(
                 item {ModernSectionHeader("التنبيهات")}
                 item {
                     ModernGroupedCard {
+                        ModernMenuRow("تجربة الإشعارات الآن","اختبار فوري على هذا الهاتف", Icons.Default.NotificationsActive) {
+                            com.dhikri.islamic.data.update.PreAdhanReminderWorker.testNotification(context)
+                        }
+                        ModernDivider()
+                        ModernMenuRow("إعدادات إشعارات الهاتف","السماح بالإشعارات والتحكم بالصوت",Icons.Default.Settings) {
+                            openReminderSettings(context, false)
+                        }
+                        if (android.os.Build.VERSION.SDK_INT >= 31 && context.getSystemService(android.app.AlarmManager::class.java)?.canScheduleExactAlarms() == false) {
+                            ModernDivider()
+                            ModernMenuRow("السماح بالمنبهات الدقيقة","قد تتأخر التنبيهات بدون هذا الإذن",Icons.Default.Settings) {
+                                openReminderSettings(context, true)
+                            }
+                        }
+                        ModernDivider()
                         ModernMenuRow("الصلاة","تذكير قبل الصلاة",Icons.Default.Mosque){group="الصلاة"}
                         ModernDivider()
                         ModernMenuRow("الأذكار والورد","تذكيرات الصباح والمساء والسور",Icons.Default.NotificationsActive){group="الأذكار والورد"}
@@ -659,6 +679,8 @@ fun SettingsScreen(
                     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                         when(group) {
                             "المظهر" -> {
+                        ModernSettingToggleRow("تغيير الخلفية حسب الوقت", "الفجر والنهار والغروب والليل حسب مدينتك", Icons.Default.WbSunny, settings.timedScene) { viewModel.setTimedScene(it) }
+                        ModernDivider()
                         Text("مظهر التطبيق (الوضع الليلي)", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val options = listOf(
@@ -768,10 +790,18 @@ fun SettingsScreen(
                             "الأذكار والورد" -> {
                     ModernSettingToggleRow(
                         title = "تنبيهات الأذكار اليومية",
-                        subtitle = "تذكير لطيف بأذكار الصباح والمساء",
+                        subtitle = "بعد الفجر والعشاء بربع ساعة",
                         icon = Icons.Default.NotificationsActive,
-                        checked = settings.notificationsEnabled,
-                        onCheckedChange = { viewModel.setNotificationsEnabled(it) }
+                        checked = settings.morningEveningAdhkarReminderEnabled,
+                        onCheckedChange = { viewModel.setDhikrReminder(context, false, it) }
+                    )
+                    ModernDivider()
+                    ModernSettingToggleRow(
+                        title = "الاستغفار بعد الصلاة",
+                        subtitle = "بعد كل صلاة بربع ساعة",
+                        icon = Icons.Default.NotificationsActive,
+                        checked = settings.postPrayerIstighfarEnabled,
+                        onCheckedChange = { viewModel.setDhikrReminder(context, true, it) }
                     )
                     ModernDivider()
                     ModernSettingToggleRow(
@@ -807,7 +837,7 @@ fun SettingsScreen(
                         }
                     )
                             }
-                            "الصلاة" -> ModernSettingToggleRow("تذكير قبل الصلاة","حسب المدينة المختارة",Icons.Default.Mosque,
+                            "الصلاة" -> ModernSettingToggleRow("تذكير قبل الصلاة","قبل الأذان بعشر دقائق",Icons.Default.Mosque,
                                 settings.preAdhanReminderEnabled){viewModel.setPreAdhanReminderEnabled(context,it)}
                         }
                     }
@@ -908,4 +938,19 @@ private fun SourceCard(title: String, body: String) {
             Text(body, fontSize = 13.5.sp, lineHeight = 22.sp, color = MaterialTheme.colorScheme.onSurface)
         }
     }
+}
+
+private fun openReminderSettings(context: android.content.Context, exact: Boolean) {
+    val details = Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+        android.net.Uri.parse("package:" + context.packageName))
+    val target = when {
+        exact && android.os.Build.VERSION.SDK_INT >= 31 ->
+            Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, details.data)
+        android.os.Build.VERSION.SDK_INT >= 26 ->
+            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+        else -> details
+    }
+    runCatching { context.startActivity(target) }.recoverCatching { context.startActivity(details) }
+        .onFailure { android.widget.Toast.makeText(context, "افتح إعدادات الهاتف ثم تطبيق ذِكري", android.widget.Toast.LENGTH_LONG).show() }
 }

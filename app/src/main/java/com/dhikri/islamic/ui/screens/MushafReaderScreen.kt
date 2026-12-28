@@ -64,20 +64,20 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-private data class AyahReciter(
+internal data class AyahReciter(
     val id: String,
     val nameArabic: String,
     val shortLabel: String
 )
 
-private val ayahReciters = listOf(
+internal val ayahReciters = listOf(
     AyahReciter("husary", "الشيخ محمود خليل الحصري", "الحصري"),
     AyahReciter("minshawy", "الشيخ محمد صديق المنشاوي", "المنشاوي"),
     AyahReciter("alafasy", "الشيخ مشاري راشد العفاسي", "العفاسي"),
     AyahReciter("abdulbasit", "الشيخ عبد الباسط عبد الصمد", "عبد الباسط")
 )
 
-private fun ayahAudioCandidates(reciterId: String, s3: String, a3: String, globalAyahId: Int): List<String> = when (reciterId) {
+internal fun ayahAudioCandidates(reciterId: String, s3: String, a3: String, globalAyahId: Int): List<String> = when (reciterId) {
     "minshawy" -> listOf(
         "https://everyayah.com/data/Minshawy_Murattal_128kbps/$s3$a3.mp3",
         "https://cdn.islamic.network/quran/audio/128/ar.minshawi/$globalAyahId.mp3"

@@ -282,7 +282,7 @@ fun KhatmahScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RuqyahScreen(onBack: () -> Unit) {
+fun RuqyahScreen(vm: com.dhikri.islamic.ui.viewmodel.DhikriViewModel, onBack: () -> Unit) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val progressMap = remember { mutableStateMapOf<Int, Int>() }
     val context = LocalContext.current
@@ -308,6 +308,7 @@ fun RuqyahScreen(onBack: () -> Unit) {
         LazyColumn(state=listState,modifier=Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(16.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
             if(pos<0) {
+                item { RuqyahAudio(vm) }
                 item {
                     val next=entries.indices.firstOrNull { (progressMap[it] ?: 0)<entries[it].repeatCount }
                     Artwork(R.drawable.ruqyah_arch,Modifier.fillMaxWidth().aspectRatio(1.25f).clip(RoundedCornerShape(20.dp)))
@@ -382,42 +383,7 @@ fun RuqyahScreen(onBack: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AsmaUlHusnaScreen(onBack: () -> Unit) {
-    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    var query by remember { mutableStateOf("") }
-    val filtered = IslamicToolsData.asmaUlHusna.filter {
-        query.isBlank() || it.name.contains(query.trim()) || it.meaning.contains(query.trim())
-    }
-
-    Scaffold(
-        topBar = {
-            DhikriCompactTopBar(title = "أسماء الله الحسنى (99)", onBack = onBack)
-        }
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                label = { Text("ابحث عن اسم أو معنى...") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
-            )
-            LazyColumn(
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(filtered, key = { it.number }) { item ->
-                    Card(shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth(),border=BorderStroke(1.dp,tones.accent.copy(.55f))) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text("${item.number}. ${item.name}", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
-                            Text(item.meaning, style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
+fun AsmaUlHusnaScreen(onBack: () -> Unit) = BeautifulNames(onBack)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

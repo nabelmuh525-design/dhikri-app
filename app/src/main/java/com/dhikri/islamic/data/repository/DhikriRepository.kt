@@ -22,6 +22,7 @@ class DhikriRepository(
 ) {
     // Quran
     fun observeAllSurahs(): Flow<List<SurahEntity>> = db.quranDao().observeAllSurahs()
+    fun versesOf(id: Int) = db.quranDao().observeAyahsBySurah(id)
     fun observeAyahsByPage(page: Int): Flow<List<AyahEntity>> = db.quranDao().observeAyahsByPage(page)
     fun observeAllJuzs(): Flow<List<JuzMetadataEntity>> = db.quranDao().observeAllJuzs()
     fun observeAllHizbQuarters(): Flow<List<HizbQuarterEntity>> = db.quranDao().observeAllHizbQuarters()

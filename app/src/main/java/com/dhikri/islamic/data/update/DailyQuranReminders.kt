@@ -138,11 +138,7 @@ object DailyQuranReminders {
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        runCatching {
-            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi)
-        }.onFailure {
-            runCatching { alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pi) }
-        }
+        PreAdhanReminderWorker.setReminderAlarm(alarmManager, triggerAtMillis, pi)
     }
 
     private fun cancel(context: Context, reqCode: Int, action: String) {
@@ -200,6 +196,7 @@ object DailyQuranReminders {
     fun handleAction(context: Context, action: String) {
         when (action) {
             ACTION_DAILY_WIRD -> {
+                if (!isWirdEnabled(context)) return
                 showReminderNotification(
                     context = context,
                     notifId = NOTIF_WIRD,
@@ -212,6 +209,7 @@ object DailyQuranReminders {
                 if (isWirdEnabled(context)) scheduleWird(context)
             }
             ACTION_FRIDAY_KAHF -> {
+                if (!isKahfEnabled(context)) return
                 showReminderNotification(
                     context = context,
                     notifId = NOTIF_KAHF,
@@ -224,6 +222,7 @@ object DailyQuranReminders {
                 if (isKahfEnabled(context)) scheduleFridayKahf(context)
             }
             ACTION_NIGHTLY_MULK -> {
+                if (!isMulkEnabled(context)) return
                 showReminderNotification(
                     context = context,
                     notifId = NOTIF_MULK,

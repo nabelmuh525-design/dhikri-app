@@ -196,6 +196,7 @@ fun DhikriAppShell(
                 }
                 composable(BottomTab.Quran.route) {
                     QuranIndexScreen(
+                        onStudy = { navController.navigate("study") },
                         onListen = { navController.navigate(Routes.recitations(false)) },
                         onSaved = { navController.navigate(Routes.FAVORITES) },
                         viewModel = viewModel,
@@ -272,6 +273,8 @@ fun DhikriAppShell(
                 }
                 composable(Routes.MORE) {
                     MoreScreen(
+                        onStudy = { navController.navigate("study") },
+                        onStories = { navController.navigate("prophets") },
                         onOpenKhatmah = { navController.navigate(Routes.KHATMAH) },
                         onOpenRecitations = { navController.navigate(Routes.recitations(false)) },
                         onOpenRuqyah = { navController.navigate(Routes.RUQYAH) },
@@ -315,8 +318,10 @@ fun DhikriAppShell(
                 composable(Routes.HADITH) {
                     HadithLibraryScreen(onBack = { navController.popBackStack() })
                 }
+                composable("study") { StudyScreen(viewModel) { navController.popBackStack() } }
+                composable("prophets") { ProphetsScreen(viewModel) { navController.popBackStack() } }
                 composable(Routes.RUQYAH) {
-                    RuqyahScreen(onBack = { navController.popBackStack() })
+                    RuqyahScreen(viewModel, onBack = { navController.popBackStack() })
                 }
                 composable(Routes.ASMA_UL_HUSNA) {
                     AsmaUlHusnaScreen(onBack = { navController.popBackStack() })

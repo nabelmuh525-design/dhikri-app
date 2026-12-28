@@ -147,12 +147,20 @@ fun HomeScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Box(Modifier.fillMaxWidth().background(tones.panel)) {
+                val phase = remember(settings.timedScene, prayerSchedule.city, nowMillis / 60000L) {
+                    if (settings.timedScene) scenePhase(prayerSchedule.city, nowMillis) else null
+                }
                 Image(
-                    painterResource(tones.scene), null, Modifier.matchParentSize(),
-                    alignment = Alignment.TopEnd, contentScale = ContentScale.Crop
+                    painterResource(when (phase) {
+                        "night" -> com.dhikri.islamic.R.drawable.home_night
+                        null -> tones.scene
+                        else -> com.dhikri.islamic.R.drawable.home_day
+                    }), null, Modifier.matchParentSize(),
+                    alignment = Alignment.TopEnd, contentScale = ContentScale.Crop,
+                    colorFilter = sceneTint(phase)
                 )
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                    0f to navy.copy(alpha = if (effectiveDark) .22f else .63f), .50f to navy.copy(alpha = if (effectiveDark) .08f else .42f),
+                    0f to navy.copy(alpha = if (effectiveDark && phase != null && phase != "night") .77f else if (effectiveDark) .22f else .63f), .50f to navy.copy(alpha = if (effectiveDark && phase != null && phase != "night") .47f else if (effectiveDark) .08f else .42f),
                     .82f to Color.Transparent, 1f to navy
                 )))
                 Column(Modifier.fillMaxWidth().heightIn(min = heroHeight).padding(horizontal = 14.dp),

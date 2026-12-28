@@ -247,6 +247,8 @@ class DhikriViewModel(
 
     // Settings
     fun setDarkMode(enabled: Boolean) = viewModelScope.launch { settingsRepository.setDarkMode(enabled) }
+    fun versesOf(id: Int) = repository.versesOf(id)
+    fun setTimedScene(value: Boolean) = viewModelScope.launch { settingsRepository.setTimedScene(value) }
     fun setThemeMode(mode: String) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
     fun setPrayerCityName(context: Context, cityName: String) = viewModelScope.launch {
         settingsRepository.setPrayerCityName(cityName)
@@ -254,7 +256,7 @@ class DhikriViewModel(
     }
     fun setPreAdhanReminderEnabled(context: Context, enabled: Boolean) = viewModelScope.launch {
         settingsRepository.setPreAdhanReminderEnabled(enabled)
-        PreAdhanReminderWorker.syncWithSettings(context, settings.value.copy(preAdhanReminderEnabled = enabled))
+        PreAdhanReminderWorker.syncWithSettings(context, settingsRepository.settings.first())
     }
     fun setCalculationMethod(context: Context, methodKey: String) = viewModelScope.launch {
         settingsRepository.setCalculationMethod(methodKey)
@@ -299,7 +301,10 @@ class DhikriViewModel(
     fun setMushafFontSize(sizeSp: Float) = viewModelScope.launch { settingsRepository.setMushafFontSize(sizeSp) }
     fun setVibrationEnabled(enabled: Boolean) = viewModelScope.launch { settingsRepository.setVibrationEnabled(enabled) }
     fun setSoundEnabled(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSoundEnabled(enabled) }
-    fun setNotificationsEnabled(enabled: Boolean) = viewModelScope.launch { settingsRepository.setNotificationsEnabled(enabled) }
+    fun setDhikrReminder(context: Context, istighfar: Boolean, enabled: Boolean) = viewModelScope.launch {
+        settingsRepository.setDhikrReminder(istighfar, enabled)
+        PreAdhanReminderWorker.syncWithSettings(context, settingsRepository.settings.first())
+    }
     fun setLastTasbihPresetId(id: Int) = viewModelScope.launch { settingsRepository.setLastTasbihPresetId(id) }
     fun startKhatmah(days: Int) = viewModelScope.launch { settingsRepository.startKhatmah(days, 1) }
     fun updateKhatmahPage(page: Int) = viewModelScope.launch { settingsRepository.updateKhatmahPage(page) }

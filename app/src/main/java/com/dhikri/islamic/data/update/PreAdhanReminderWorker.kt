@@ -60,6 +60,28 @@ class PreAdhanReminderWorker(
         private const val KEY_LAST_PRE_KEY = "last_pre_sent_key"
         private const val KEY_LAST_POST_KEY = "last_post_sent_key"
 
+        fun testNotification(context: Context) {
+            ensureChannels(context)
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val message = when {
+                !hasNotificationPermission(context) || !manager.areNotificationsEnabled() ->
+                    "فعّل الإشعارات من إعدادات إشعارات الهاتف"
+                Build.VERSION.SDK_INT >= 26 && manager.getNotificationChannel(CHANNEL_PRAYER_ID)?.importance == NotificationManager.IMPORTANCE_NONE ->
+                    "فعّل قناة تنبيهات الصلاة والاستغفار من إعدادات الهاتف"
+                else -> runCatching {
+                    manager.notify(3499, NotificationCompat.Builder(context, CHANNEL_PRAYER_ID)
+                        .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
+                        .setContentTitle("ذِكري • إشعار تجريبي")
+                        .setContentText("هذا اختبار لتنبيهات الصلاة والاستغفار")
+                        .setPriority(NotificationCompat.PRIORITY_HIGH)
+                        .setContentIntent(mainPendingIntent(context, 3499))
+                        .setAutoCancel(true).build())
+                    "تحقق من لوحة الإشعارات"
+                }.getOrDefault("تعذّر إرسال الإشعار التجريبي")
+            }
+            android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
+        }
+
         fun ensureChannels(context: Context) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -88,6 +110,7 @@ class PreAdhanReminderWorker(
             ensureChannels(context)
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             prefs.edit()
+                .putBoolean("independent_v1", true)
                 .putBoolean(KEY_ENABLED, settings.preAdhanReminderEnabled)
                 .putString(KEY_CITY, settings.prayerCityName)
                 .putString(KEY_METHOD, settings.calculationMethodKey)
@@ -107,11 +130,7 @@ class PreAdhanReminderWorker(
                 .putBoolean("post_adhkar", settings.morningEveningAdhkarReminderEnabled)
                 .apply()
 
-            if (settings.preAdhanReminderEnabled) {
-                scheduleNext(context, settings.prayerCityName)
-            } else {
-                cancel(context)
-            }
+            ensureScheduledOnStartup(context)
         }
 
         fun ensureScheduledOnStartup(context: Context) {
@@ -119,11 +138,14 @@ class PreAdhanReminderWorker(
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val enabled = prefs.getBoolean(KEY_ENABLED, true)
             val city = prefs.getString(KEY_CITY, "عمّان") ?: "عمّان"
-            if (enabled) {
-                scheduleNext(context, city)
-            } else {
-                cancel(context)
+            if (!prefs.contains("independent_v1")) {
+                prefs.edit().putBoolean("independent_v1", true)
+                    .putBoolean("post_istighfar", enabled && prefs.getBoolean("post_istighfar", true))
+                    .putBoolean("post_adhkar", enabled && prefs.getBoolean("post_adhkar", true)).apply()
             }
+            if (enabled) schedulePreAdhanOnly(context, city)
+            else cancelAlarm(context, REQ_CODE_PRE_ADHAN, ACTION_PRAYER_ALARM)
+            scheduleNextPostPrayerDhikr(context, city)
         }
 
         private fun readConfig(context: Context): PrayerCalculationConfig {
@@ -147,34 +169,15 @@ class PreAdhanReminderWorker(
             return prefs.getBoolean("n_$prayerName", true)
         }
 
-        fun scheduleNext(context: Context, cityName: String, fromMillis: Long = System.currentTimeMillis()) {
-            ensureChannels(context)
-            runCatching { WorkManager.getInstance(context).cancelUniqueWork(LEGACY_WORK_NAME) }
-
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(KEY_ENABLED, true)
-                .putString(KEY_CITY, cityName)
-                .apply()
-
-            schedulePreAdhanOnly(context, cityName, fromMillis)
-            scheduleNextPostPrayerDhikr(context, cityName, fromMillis)
-        }
-
         fun schedulePreAdhanOnly(context: Context, cityName: String, fromMillis: Long = System.currentTimeMillis()) {
             val config = readConfig(context)
-            val schedule = PrayerTimesCalculator.computeSchedule(cityName, fromMillis, config)
-            val preTrigger = schedule.nextPrayer.timeMillis - 10 * 60_000L
-            val triggerAt = if (preTrigger > System.currentTimeMillis() + 5_000L) {
-                preTrigger
-            } else {
-                schedule.nextPrayer.timeMillis.coerceAtLeast(System.currentTimeMillis() + 10_000L)
-            }
-
+            if (!context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getBoolean(KEY_ENABLED, true)) return
+            val prayer = ReminderTiming.next(cityName, maxOf(fromMillis, System.currentTimeMillis()), config)
+            val triggerAt = prayer.timeMillis - ReminderTiming.LEAD
             val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
                 action = ACTION_PRAYER_ALARM
-                putExtra(EXTRA_PRAYER_NAME, schedule.nextPrayer.nameArabic)
-                putExtra(EXTRA_PRAYER_TIME, schedule.nextPrayer.formatted12h())
+                putExtra(EXTRA_PRAYER_NAME, prayer.nameArabic)
+                putExtra(EXTRA_PRAYER_TIME, prayer.formatted12h())
                 putExtra(EXTRA_CITY_NAME, cityName)
                 putExtra(EXTRA_SCHEDULED_AT, triggerAt)
             }
@@ -183,6 +186,11 @@ class PreAdhanReminderWorker(
 
         fun scheduleNextPostPrayerDhikr(context: Context, cityName: String, fromMillis: Long = System.currentTimeMillis()) {
             val config = readConfig(context)
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (!prefs.getBoolean("post_istighfar", true) && !prefs.getBoolean("post_adhkar", true)) {
+                cancelAlarm(context, REQ_CODE_POST_DHIKR, ACTION_POST_PRAYER_DHIKR)
+                return
+            }
             val offsetAfterPrayerMs = 15 * 60_000L
             val probeTime = fromMillis - offsetAfterPrayerMs + 5_000L
             val schedule = PrayerTimesCalculator.computeSchedule(cityName, probeTime, config)
@@ -208,45 +216,23 @@ class PreAdhanReminderWorker(
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val showIntent = PendingIntent.getActivity(
-                context,
-                requestCode + 1,
-                Intent(context, MainActivity::class.java),
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-
-            runCatching {
-                val info = AlarmManager.AlarmClockInfo(triggerAt, showIntent)
-                alarmManager.setAlarmClock(info, pendingIntent)
-            }.onFailure {
-                runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-                    } else {
-                        alarmManager.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-                    }
-                }.onFailure {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                        alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-                    } else {
-                        alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAt, pendingIntent)
-                    }
-                }
-            }
+            setReminderAlarm(alarmManager, triggerAt, pendingIntent)
         }
 
-        fun cancel(context: Context) {
-            runCatching { WorkManager.getInstance(context).cancelUniqueWork(LEGACY_WORK_NAME) }
-            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(KEY_ENABLED, false)
-                .apply()
+        fun setReminderAlarm(manager: AlarmManager, time: Long, pi: PendingIntent) {
+            if (Build.VERSION.SDK_INT < 31 || manager.canScheduleExactAlarms()) {
+                try {
+                    manager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+                    return
+                } catch (_: SecurityException) {
+                    // Permission changed while scheduling.
+                }
+            }
+            manager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, time, pi)
+        }
 
-            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            listOf(
-                REQ_CODE_PRE_ADHAN to ACTION_PRAYER_ALARM,
-                REQ_CODE_POST_DHIKR to ACTION_POST_PRAYER_DHIKR
-            ).forEach { (reqCode, act) ->
+        private fun cancelAlarm(context: Context, reqCode: Int, act: String) {
+                val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
                 val intent = Intent(context, PrayerAlarmReceiver::class.java).apply { action = act }
                 val pi = PendingIntent.getBroadcast(
                     context,
@@ -255,7 +241,6 @@ class PreAdhanReminderWorker(
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 )
                 alarmManager.cancel(pi)
-            }
         }
 
         fun rescheduleIfEnabled(context: Context) {
@@ -282,8 +267,7 @@ class PreAdhanReminderWorker(
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             if (!prefs.getBoolean(KEY_ENABLED, true)) return
             if (!isPrayerEnabled(context, prayerName)) return
-            // Never fire stale alarm after prayer window passed
-            if (System.currentTimeMillis() - scheduledAtMs > MAX_STALE_ALARM_MS) return
+            if (!ReminderTiming.isBeforePrayer(scheduledAtMs, System.currentTimeMillis())) return
             // Deduplicate per prayer slot
             val dedupKey = "${prayerName}_${scheduledAtMs / 60_000L}"
             if (prefs.getString(KEY_LAST_PRE_KEY, null) == dedupKey) return
@@ -317,7 +301,6 @@ class PreAdhanReminderWorker(
             scheduledAtMs: Long = System.currentTimeMillis()
         ) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            if (!prefs.getBoolean(KEY_ENABLED, true)) return
             if (System.currentTimeMillis() - scheduledAtMs > MAX_STALE_ALARM_MS) return
             val dedupKey = "${prayerName}_${scheduledAtMs / 60_000L}"
             if (prefs.getString(KEY_LAST_POST_KEY, null) == dedupKey) return
