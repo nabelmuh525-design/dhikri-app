@@ -1,6 +1,7 @@
 package com.dhikri.islamic.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -38,7 +39,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -191,14 +191,14 @@ fun HomeScreen(
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeTile("المسبحة", Icons.Default.TouchApp, onOpenTasbih)
-                    HomeTile("التلاوات", Icons.Default.Headphones, onOpenRecitations)
-                    HomeTile("البودكاست", Icons.Default.Podcasts, onOpenPodcasts)
+                    HomeTile("المسبحة", R.drawable.glass_tasbih, onOpenTasbih)
+                    HomeTile("التلاوات", R.drawable.glass_headphones, onOpenRecitations)
+                    HomeTile("البودكاست", R.drawable.glass_podcast, onOpenPodcasts)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeTile("الرقية الشرعية", Icons.Default.VolunteerActivism, onOpenRuqyah)
-                    HomeTile("المصحف", Icons.Default.MenuBook, onOpenQuran)
-                    HomeTile("الأذكار", Icons.Default.VolunteerActivism, onOpenAdhkarTab)
+                    HomeTile("الرقية الشرعية", R.drawable.glass_ruqyah, onOpenRuqyah)
+                    HomeTile("المصحف", R.drawable.glass_quran, onOpenQuran)
+                    HomeTile("الأذكار", R.drawable.glass_adhkar, onOpenAdhkarTab)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -480,8 +480,8 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeTile("المفضلة", Icons.Default.Star, onOpenFavorites)
-                    HomeTile("القائمة والأدوات", Icons.Default.Menu, onOpenMore)
+                    HomeTile("المفضلة", R.drawable.glass_star, onOpenFavorites)
+                    HomeTile("القائمة والأدوات", R.drawable.glass_tools, onOpenMore)
                 }
                 if (todayTasbih > 0) Text("اليوم: $todayTasbih تسبيحة", Modifier.clickable { onOpenTasbih() }, color = tones.ink)
             }
@@ -532,14 +532,36 @@ fun HomeScreen(
 }
 
 @Composable
-private fun RowScope.HomeTile(label: String, icon: ImageVector, action: () -> Unit) {
+private fun RowScope.HomeTile(label: String, @androidx.annotation.DrawableRes icon: Int, action: () -> Unit) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    Surface(onClick = action, modifier = Modifier.weight(1f), shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, tones.accent.copy(alpha = .78f)), color = tones.surface(Color(0xFF081D37))) {
-        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(tones.surface(Color(0xFF123559)), tones.surface(Color(0xFF05152C))))).padding(vertical = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null, tint = tones.accent, modifier = Modifier.size(32.dp))
-            Spacer(Modifier.height(6.dp))
-            Text(label, color = tones.ink, fontSize = 14.sp, textAlign = TextAlign.Center)
+    val shape = RoundedCornerShape(22.dp)
+    val glass = Brush.linearGradient(
+        0f to Color.White.copy(if (tones.dark) .22f else .86f),
+        .38f to Color(0xFF87CCFF).copy(.10f),
+        .72f to Color(0xFF509BE1).copy(.06f),
+        1f to Color(0xFF92D4FF).copy(.22f)
+    )
+    val rim = Brush.linearGradient(
+        0f to Color.White.copy(.92f),
+        .32f to Color(0xFF84C8F9).copy(.55f),
+        .60f to Color(0xFF6298C7).copy(.24f),
+        1f to Color(0xFFACDDFF).copy(.89f)
+    )
+    BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+        val side = maxWidth.coerceAtMost(136.dp)
+        Column(
+            modifier = Modifier.width(side).heightIn(min = side).clip(shape)
+                .background(glass).border(1.dp, rim, shape)
+                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = action)
+                .padding(horizontal = 3.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Image(painterResource(icon), contentDescription = null,
+                modifier = Modifier.size((side * .57f).coerceAtMost(70.dp)))
+            Spacer(Modifier.height(4.dp))
+            Text(label, color = tones.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center)
         }
     }
 }

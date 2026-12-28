@@ -133,6 +133,10 @@ object WhatsNewTracker {
     }
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
+        WhatsNewEntry(title = "واجهة الرئيسية", description = "ثمانية اختصارات بأيقونات ذهبية داخل مربعات زجاجية شفافة في الوضعين الليلي والنهاري.", icon = Icons.Default.AutoAwesome)
+    )
+
+    private fun release540(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(title = "إذاعة القرآن الكريم", description = "اختر من ١٤ محطة، واحفظ المفضلة واستمع في الخلفية.", icon = Icons.Default.AutoAwesome),
         WhatsNewEntry(title = "إنجازاتي", description = "تابع صفحات المصحف التي تصفّحتها والأذكار المكتملة والتسبيح والاستغفار اليوم وخلال أسبوع.", icon = Icons.Default.AutoAwesome),
         WhatsNewEntry(title = "القائمة والأدوات", description = "افتحها من البطاقة بجانب المفضلة على الرئيسية للوصول إلى الإذاعة والإنجازات.", icon = Icons.Default.AutoAwesome),
@@ -147,7 +151,7 @@ object WhatsNewTracker {
         WhatsNewEntry(title = "التنبيهات والمظهر", description = "تحكّم بتنبيهات الأذكار والصلاة والاستغفار بشكل مستقل، وجرّب الإشعارات أو فعّل تغيّر الخلفية حسب الوقت من الإعدادات.", icon = Icons.Default.AutoAwesome)
     )
 
-    fun previousEntries(): List<WhatsNewEntry> = release535() + release443() + olderEntries()
+    fun previousEntries(): List<WhatsNewEntry> = release540() + release535() + release443() + olderEntries()
 
     private fun release443(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(
