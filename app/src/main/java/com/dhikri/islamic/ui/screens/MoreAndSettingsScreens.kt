@@ -43,6 +43,8 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreScreen(
+    onOpenRadio: () -> Unit,
+    onAchievements: () -> Unit,
     onOpenKhatmah: () -> Unit,
     onOpenRecitations: () -> Unit,
     onOpenRuqyah: () -> Unit,
@@ -71,6 +73,10 @@ fun MoreScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ModernSectionHeader("العبادات")
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        ModernFeatureTile("إذاعة القرآن", "بث مباشر", Icons.Default.Radio, listOf(Color(0xFF24577D), Color(0xFF102440)), Modifier.weight(1f), onOpenRadio)
+                        ModernFeatureTile("إنجازاتي", "نشاط اليوم والأسبوع", Icons.Default.Insights, listOf(Color(0xFF25675F), EmeraldDark), Modifier.weight(1f), onAchievements)
+                    }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ModernFeatureTile("قصص الأنبياء", "قراءة وتلاوة", Icons.Default.MenuBook, listOf(Color(0xFF234D70), Color(0xFF102440)), Modifier.weight(1f), onStories)
                         ModernFeatureTile("الحفظ والتكرار", "تدريب بالآيات", Icons.Default.Headphones, listOf(Color(0xFF336658), EmeraldDark), Modifier.weight(1f), onStudy)
@@ -905,19 +911,37 @@ fun SourcesAndLicensesScreen(onBack: () -> Unit) {
             item {
                 SourceCard(
                     title = "2. موسوعة القرآن الكريم (QuranEnc.com)",
-                    body = "حزمة خط حفص العثماني والنص المتوافق معه (Hafs_20.zip — مجمع الملك فهد لطباعة المصحف الشريف)، والتفسير الميسر (arabic_moyassar)، ومعاني الكلمات — السراج في بيان غريب القرآن (arabic_seraj) دون تعديل.\nالموقع الرسمي: https://quranenc.com"
+                    body = "حزمة خط حفص العثماني والنص المتوافق معه (Hafs_20.zip — مجمع الملك فهد لطباعة المصحف الشريف)، والمختصر (arabic_mokhtasar)، والتفسير الميسر (arabic_moyassar)، ومعاني الكلمات — السراج في بيان غريب القرآن (arabic_seraj) دون تعديل.\nالموقع الرسمي: https://quranenc.com"
                 )
             }
             item {
                 SourceCard(
                     title = "3. الأذكار والأدعية — كتاب حصن المسلم",
-                    body = "أذكار الكتاب والسنة — الشيخ سعيد بن علي بن وهف القحطاني رحمه الله، مع الأدعية القرآنية وأدعية الأنبياء الموثقة."
+                    body = "أذكار الكتاب والسنة — الشيخ سعيد بن علي بن وهف القحطاني رحمه الله، عن طريق نسخة رقمية من YousefAsalya/Islamic-Pro-azkar-API على GitHub. الأدعية القرآنية من نص المصحف."
                 )
             }
             item {
                 SourceCard(
-                    title = "4. سياسة الخصوصية",
-                    body = "تطبيق ذِكري يعمل أوفلاين بالكامل، ولا يجمع أي بيانات شخصية، ولا يحتوي على إعلانات أو أدوات تتبّع. جميع علاماتك وختماتك وإعداداتك محفوظة محلياً على جهازك فقط."
+                    title = "4. صحيح البخاري وصحيح مسلم",
+                    body = "نسخة رقمية من AhmedBaset/hadith-json على GitHub، إصدار v1.2.0. أرقام الأحاديث تتبع هذه النسخة وقد تختلف عن الطبعات الأخرى."
+                )
+            }
+            item {
+                SourceCard(
+                    title = "5. قصص الأنبياء والتلاوات",
+                    body = "ملخّصات القصص بالمعنى. تظهر السورة والآيات مع كل قصة للرجوع إلى النص القرآني. تلاوات الآيات والرقية من EveryAyah وQuran Foundation وIslamic Network. محطات الإذاعة من دليل MP3Quran وتُبث عبر backup.qurango.net."
+                )
+            }
+            item {
+                SourceCard(
+                    title = "6. المواقيت وشروح الأسماء",
+                    body = "مواقيت الصلاة محسوبة فلكياً وقد تختلف عن التقويم الرسمي لمدينتك. معاني الأسماء شروح مختصرة وليست اقتباسات حرفية."
+                )
+            }
+            item {
+                SourceCard(
+                    title = "7. الخصوصية والاتصال",
+                    body = "تُحفظ العلامات والختمات والإعدادات وسجل الإنجازات والمحطات المفضلة على جهازك. يحتاج تشغيل الصوت عبر الشبكة وتنزيل الكتب وفحص التحديثات التلقائي إلى الإنترنت. قد ترى خدمات الاستضافة عنوان الإنترنت والملف المطلوب."
                 )
             }
         }

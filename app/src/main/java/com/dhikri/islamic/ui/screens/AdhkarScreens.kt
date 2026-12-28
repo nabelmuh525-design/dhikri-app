@@ -589,6 +589,7 @@ fun AdhkarDetailScreen(
         vibrateDhikr(isDone)
         progressMap[card.uniqueKey] = nextTapped
         if (isDone) {
+            viewModel.cardCompleted()
             scope.launch {
                 delay(130)
                 if (progressMap[card.uniqueKey] == card.repeatCount) hiddenMap[card.uniqueKey] = true

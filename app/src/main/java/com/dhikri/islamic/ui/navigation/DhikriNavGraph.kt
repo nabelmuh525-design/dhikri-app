@@ -191,6 +191,7 @@ fun DhikriAppShell(
                         onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
                         onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                         onOpenMore = { navController.navigate(Routes.MORE) },
+                        onOpenRadio = { navController.navigate("radio") },
                         onOpenHijri = { navController.navigate(Routes.HIJRI) }
                     )
                 }
@@ -273,6 +274,8 @@ fun DhikriAppShell(
                 }
                 composable(Routes.MORE) {
                     MoreScreen(
+                        onOpenRadio = { navController.navigate("radio") },
+                        onAchievements = { navController.navigate("achievements") },
                         onStudy = { navController.navigate("study") },
                         onStories = { navController.navigate("prophets") },
                         onOpenKhatmah = { navController.navigate(Routes.KHATMAH) },
@@ -318,6 +321,8 @@ fun DhikriAppShell(
                 composable(Routes.HADITH) {
                     HadithLibraryScreen(onBack = { navController.popBackStack() })
                 }
+                composable("radio") { RadioScreen { navController.popBackStack() } }
+                composable("achievements") { AchievementsScreen(viewModel) { navController.popBackStack() } }
                 composable("study") { StudyScreen(viewModel) { navController.popBackStack() } }
                 composable("prophets") { ProphetsScreen(viewModel) { navController.popBackStack() } }
                 composable(Routes.RUQYAH) {

@@ -35,10 +35,10 @@ class MainActivity : ComponentActivity() {
 
     private fun consumeDeepLink(intent: Intent?) {
         val page = intent?.getIntExtra(DailyQuranReminders.EXTRA_OPEN_PAGE, -1) ?: -1
-        if (page > 0) {
+        if (page in 1..604) {
             val surahId = intent?.getIntExtra(DailyQuranReminders.EXTRA_OPEN_SURAH_ID, 0) ?: 0
             val ayah = intent?.getIntExtra(DailyQuranReminders.EXTRA_OPEN_AYAH, 1) ?: 1
-            deepLinkTarget.value = Triple(page, surahId, ayah)
+            if (surahId in 0..114 && ayah in 0..286) deepLinkTarget.value = Triple(page, surahId, ayah)
         }
     }
 
@@ -51,7 +51,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        if (intent?.getBooleanExtra(UpdateCheckWorker.EXTRA_AUTO_UPDATE, false) == true) {
+        if (UpdateCheckWorker.consumeUpdateRequest(this, intent)) {
             autoUpdateRequested.value = true
         }
         consumeDeepLink(intent)
@@ -124,7 +124,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(UpdateCheckWorker.EXTRA_AUTO_UPDATE, false)) {
+        if (UpdateCheckWorker.consumeUpdateRequest(this, intent)) {
             autoUpdateRequested.value = true
         }
         consumeDeepLink(intent)

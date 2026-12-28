@@ -29,7 +29,19 @@ class UpdateCheckWorker(
     }
 
     companion object {
-        const val EXTRA_AUTO_UPDATE = "com.dhikri.islamic.EXTRA_AUTO_UPDATE"
+        private const val UPDATE_TOKEN = "com.dhikri.islamic.UPDATE_TOKEN"
+
+        // The launcher is exported. Only accept a single use of the current notification.
+        @Synchronized
+        fun consumeUpdateRequest(context: Context, intent: Intent?): Boolean {
+            val token = intent?.getStringExtra(UPDATE_TOKEN) ?: return false
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (token != prefs.getString(UPDATE_TOKEN, null)) return false
+            prefs.edit().remove(UPDATE_TOKEN).apply()
+            intent.removeExtra(UPDATE_TOKEN)
+            return true
+        }
+
         private const val PERIODIC_WORK_NAME = "dhikri_periodic_update_check"
         private const val IMMEDIATE_WORK_NAME = "dhikri_immediate_update_check"
         private const val CHANNEL_ID = "dhikri_app_updates"
@@ -98,9 +110,12 @@ class UpdateCheckWorker(
                 manager.createNotificationChannel(channel)
             }
 
+            val token = java.util.UUID.randomUUID().toString()
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit().putString(UPDATE_TOKEN, token).apply()
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                putExtra(EXTRA_AUTO_UPDATE, true)
+                putExtra(UPDATE_TOKEN, token)
             }
 
             val pendingIntent = PendingIntent.getActivity(
@@ -121,7 +136,7 @@ class UpdateCheckWorker(
                 .setContentText("وصل تحديث جديد! اضغط هنا للدخول وتنزيل التحديث تلقائياً")
                 .setStyle(
                     NotificationCompat.BigTextStyle()
-                        .bigText("وصل الإصدار الجديد v$version من تطبيق ذِكري. اضغط على الإشعار للدخول وبدء تنزيل التحديث وتثبيته تلقائياً دون حذف بياناتك.")
+                        .bigText("وصل الإصدار الجديد v$version من تطبيق ذِكري. اضغط لتنزيل التحديث والتحقق منه ثم أكّد التثبيت في نافذة النظام.")
                 )
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)

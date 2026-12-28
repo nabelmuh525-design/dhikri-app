@@ -80,6 +80,7 @@ fun HomeScreen(
     onOpenSettings: () -> Unit,
     onOpenPrayerTimes: () -> Unit,
     onOpenMore: () -> Unit,
+    onOpenRadio: () -> Unit,
     onOpenHijri: () -> Unit
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
@@ -202,8 +203,8 @@ fun HomeScreen(
             }
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth()) {
-                // Translucent Floating Mini-Player (ONLY visible when Quran or Podcast is playing)
-                if (activePlayback.episodeId.isNotBlank()) {
+                // Shared mini-player for recitations, podcasts and live radio.
+                if (activePlayback.episodeId.isNotBlank() && !(activePlayback.isRadio && activePlayback.errorMessage != null)) {
                     val miniSwipeX = remember(activePlayback.episodeId) { Animatable(0f) }
                     val miniScope = rememberCoroutineScope()
                     val dismissThresholdPx = with(LocalDensity.current) { 100.dp.toPx() }
@@ -242,7 +243,9 @@ fun HomeScreen(
                                 )
                             }
                             .clickable {
-                                if (activePlayback.showId.startsWith("quran_")) {
+                                if (activePlayback.isRadio) {
+                                    onOpenRadio()
+                                } else if (activePlayback.showId.startsWith("quran_")) {
                                     onOpenRecitationPlayer()
                                 } else {
                                     onOpenPodcasts()
@@ -270,8 +273,8 @@ fun HomeScreen(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    imageVector = if (activePlayback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = if (activePlayback.isPlaying) "إيقاف مؤقت" else "تشغيل",
+                                    imageVector = if (activePlayback.isRadio) Icons.Default.Stop else if (activePlayback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                    contentDescription = if (activePlayback.isRadio) "إيقاف البث" else if (activePlayback.isPlaying) "إيقاف مؤقت" else "تشغيل",
                                     tint = EmeraldDark,
                                     modifier = Modifier.size(20.dp)
                                 )
@@ -286,14 +289,14 @@ fun HomeScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = activePlayback.showTitle,
+                                    text = if (activePlayback.isRadio && activePlayback.isBuffering) "جارٍ الاتصال بالمحطة…" else activePlayback.showTitle,
                                     color = tones.accent,
                                     fontSize = 10.5.sp,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            if (!activePlayback.isRadio) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -312,7 +315,7 @@ fun HomeScreen(
                                     )
                                 }
                             }
-                            IconButton(
+                            if (!activePlayback.isRadio) IconButton(
                                 onClick = {
                                     PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_STOP)
                                 },
@@ -333,7 +336,7 @@ fun HomeScreen(
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
                 .background(tones.surface(Color(0xFF0D2849)), RoundedCornerShape(14.dp)),
                 verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onOpenMore) { Icon(Icons.Default.Menu, "المزيد", tint = tones.ink) }
+                Spacer(Modifier.width(48.dp))
                 Text(datePillText, Modifier.weight(1f).clickable(onClick = onOpenHijri).padding(vertical = 12.dp),
                     textAlign = TextAlign.Center, color = tones.ink, fontSize = 14.sp)
                 IconButton(onClick = { viewModel.setDarkMode(!effectiveDark) }) {
@@ -469,7 +472,7 @@ fun HomeScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // 2. 2x3 Feature Grid (All Adhkar consolidated under one "الأذكار" button)
+            // Quick links
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -478,6 +481,7 @@ fun HomeScreen(
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     HomeTile("المفضلة", Icons.Default.Star, onOpenFavorites)
+                    HomeTile("القائمة والأدوات", Icons.Default.Menu, onOpenMore)
                 }
                 if (todayTasbih > 0) Text("اليوم: $todayTasbih تسبيحة", Modifier.clickable { onOpenTasbih() }, color = tones.ink)
             }
@@ -622,6 +626,7 @@ fun PrayerTimesScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                 IconButton(onClick=onBack) {Icon(Icons.Default.Close,"رجوع",tint=tones.accent)}
                 Text("مواقيت الصلاة",fontWeight=FontWeight.Bold,fontSize=21.sp)
+                Text("مواقيت محسوبة قد تختلف عن التقويم الرسمي لمدينتك",fontSize=13.sp,textAlign=TextAlign.Center)
                 TextButton(onClick={showCityPicker=true}) {Text(prayerSchedule.city.nameArabic,color=tones.accent)}
             }
             Rosette()

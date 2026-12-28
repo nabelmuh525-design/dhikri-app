@@ -143,6 +143,25 @@ def verify_quotations(cur: sqlite3.Cursor) -> list[str]:
         errors.append("Home quotation differs from 13:28")
     if verses.get((1,1), "") not in (screens / "MushafReaderScreen.kt").read_text("utf-8"):
         errors.append("Basmala differs from 1:1")
+    # Confirm the chapter, start and end of each displayed Quran passage.
+    # This checks the references, not the interpretation in the summaries.
+    catalog = (screens / "ProphetTales.kt").read_text("utf-8")
+    tales = re.findall(r'Tale\("([^"]+)","([^"]+)",(\d+),(\d+)\.\.(\d+),', catalog)
+    if len(tales) < 36 or len(tales) != catalog.count('Tale("'):
+        errors.append("Incomplete or unreadable Quran story catalog")
+    seen = set()
+    for title, name, chapter, first, last in tales:
+        sid, a, b = int(chapter), int(first), int(last)
+        key = (sid, a, b)
+        if key in seen or names.get(name) != sid or not 1 <= a <= b <= 286 or any(
+            not verses.get((sid, n)) for n in range(a, b+1)
+        ):
+            errors.append(f"Invalid or duplicate Quran passage for {title}: {key}")
+        seen.add(key)
+    study = (screens / "Study.kt").read_text("utf-8")
+    if verses.get((1,1), "") not in study or "line.textHafsV20" not in study:
+        errors.append("Review study text and basmala against Hafs")
+    print(f"[INFO] Checked {len(tales)} story references")
     return errors
 
 

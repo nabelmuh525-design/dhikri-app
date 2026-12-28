@@ -123,6 +123,8 @@ interface StoryDao {
     suspend fun setFavorite(storyId: Int, favorite: Int)
 }
 
+data class TasbihDayTotal(val iso: String, val total: Int)
+
 @Dao
 interface TasbihDao {
     @Query("SELECT * FROM tasbih_presets ORDER BY id ASC")
@@ -145,6 +147,21 @@ interface TasbihDao {
 
     @Query("SELECT COALESCE(SUM(count_added), 0) FROM tasbih_daily_logs WHERE date_iso = :dateIso")
     fun observeTodayTotal(dateIso: String): Flow<Int>
+
+    @Query("SELECT date_iso AS iso, SUM(count_added) AS total FROM tasbih_daily_logs WHERE date_iso IN (:days) GROUP BY date_iso")
+    fun observeTotals(days: List<String>): Flow<List<TasbihDayTotal>>
+
+    @Query("UPDATE tasbih_presets SET current_count = CASE WHEN current_count + 1 >= target_count THEN 0 ELSE current_count + 1 END, total_count = total_count + 1 WHERE id = :id")
+    suspend fun increment(id: Int): Int
+
+    @Query("UPDATE tasbih_presets SET current_count = current_count - 1, total_count = MAX(0, total_count - 1) WHERE id = :id AND current_count > 0")
+    suspend fun decrement(id: Int): Int
+
+    @Query("DELETE FROM tasbih_daily_logs WHERE id = (SELECT MAX(id) FROM tasbih_daily_logs WHERE preset_id = :id AND count_added = 1)")
+    suspend fun undoLatest(id: Int)
+
+    @Query("UPDATE tasbih_presets SET current_count = 0 WHERE id = :id")
+    suspend fun resetRound(id: Int)
 }
 
 @Dao

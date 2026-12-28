@@ -11,7 +11,10 @@ import com.dhikri.islamic.data.download.TafsirDownloadWorker
 import com.dhikri.islamic.data.local.DhikriDatabase
 import com.dhikri.islamic.data.local.entity.*
 import com.dhikri.islamic.domain.util.ArabicTextNormalizer
-import kotlinx.coroutines.flow.Flow
+import androidx.room.withTransaction
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.*
+import com.dhikri.islamic.data.preferences.ActivityJournal
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -103,40 +106,45 @@ class DhikriRepository(
     // Tasbih
     fun observeTasbihPresets(): Flow<List<TasbihPresetEntity>> = db.tasbihDao().observePresets()
     fun observeTasbihDailyLogs(): Flow<List<TasbihDailyLogEntity>> = db.tasbihDao().observeDailyLogs()
-    fun observeTodayTasbihTotal(): Flow<Int> = db.tasbihDao().observeTodayTotal(todayIso())
+    internal val activity = ActivityJournal(context.applicationContext)
 
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    fun observeTodayTasbihTotal(): Flow<Int> = flow {
+        while (true) {
+            emit(todayIso())
+            delay(30_000)
+        }
+    }.distinctUntilChanged().flatMapLatest { db.tasbihDao().observeTodayTotal(it) }
+
+    fun weeklyTasbih(days: List<String>) = db.tasbihDao().observeTotals(days)
+        .map { totals -> totals.associate { it.iso to it.total } }
+
+    // Use the stored count, not the last value rendered by Compose during rapid taps.
     suspend fun incrementTasbih(preset: TasbihPresetEntity) {
-        val nextCount = if (preset.currentCount + 1 >= preset.targetCount) 0 else preset.currentCount + 1
-        db.tasbihDao().updatePreset(
-            preset.copy(
-                currentCount = nextCount,
-                totalCount = preset.totalCount + 1
-            )
-        )
-        db.tasbihDao().insertDailyLog(
-            TasbihDailyLogEntity(
-                dateIso = todayIso(),
-                presetId = preset.id,
-                phraseArabic = preset.phraseArabic,
-                countAdded = 1,
-                updatedAt = System.currentTimeMillis()
-            )
-        )
+        val log = newLog(preset.id, preset.phraseArabic)
+        db.withTransaction {
+            val dao = db.tasbihDao()
+            if (dao.increment(preset.id) > 0) dao.insertDailyLog(log)
+        }
     }
 
+    private fun newLog(id: Int, phrase: String) = TasbihDailyLogEntity(
+        dateIso = todayIso(), presetId = id, phraseArabic = phrase,
+        countAdded = 1, updatedAt = System.currentTimeMillis()
+    )
+
+    // Presets use positive auto-generated ids. Zero denotes the separate istighfar counter.
+    suspend fun recordIstighfar() = db.tasbihDao().insertDailyLog(newLog(0, "أستغفر الله"))
+
     suspend fun decrementTasbih(preset: TasbihPresetEntity) {
-        if (preset.currentCount > 0) {
-            db.tasbihDao().updatePreset(
-                preset.copy(
-                    currentCount = preset.currentCount - 1,
-                    totalCount = (preset.totalCount - 1).coerceAtLeast(0)
-                )
-            )
+        db.withTransaction {
+            val dao = db.tasbihDao()
+            if (dao.decrement(preset.id) > 0) dao.undoLatest(preset.id)
         }
     }
 
     suspend fun resetTasbihCounter(preset: TasbihPresetEntity) {
-        db.tasbihDao().updatePreset(preset.copy(currentCount = 0))
+        db.tasbihDao().resetRound(preset.id)
     }
 
     suspend fun addCustomTasbih(phrase: String, target: Int) {

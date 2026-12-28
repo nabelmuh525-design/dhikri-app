@@ -297,6 +297,7 @@ fun TasbihScreen(
             val next = istighfarCount + 1
             istighfarCount = next
             saveIstighfar(count = next)
+            viewModel.recordIstighfar()
             val completedNow = istighfarTarget > 0 && (next / istighfarTarget) > prevRounds
             triggerFeedback(completedNow)
         } else {

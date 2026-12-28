@@ -102,7 +102,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
 
     // Auto-open playing podcast show and scroll directly to the active episode when tapped from Home mini-player
     LaunchedEffect(Unit) {
-        if (selectedShow == null && playback.episodeId.isNotBlank() && !playback.showId.startsWith("quran_")) {
+        if (selectedShow == null && playback.episodeId.isNotBlank() && !playback.isRadio && !playback.showId.startsWith("quran_")) {
             val activeShow = IslamicPodcastRepository.shows.firstOrNull { it.id == playback.showId }
             if (activeShow != null) {
                 loadShowEpisodes(activeShow)
@@ -160,7 +160,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
             )
         },
         bottomBar = {
-            if (playback.episodeId.isNotBlank()) {
+            if (!playback.isRadio && playback.episodeId.isNotBlank()) {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()

@@ -133,13 +133,21 @@ object WhatsNewTracker {
     }
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
+        WhatsNewEntry(title = "إذاعة القرآن الكريم", description = "اختر من ١٤ محطة، واحفظ المفضلة واستمع في الخلفية.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "إنجازاتي", description = "تابع صفحات المصحف التي تصفّحتها والأذكار المكتملة والتسبيح والاستغفار اليوم وخلال أسبوع.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "القائمة والأدوات", description = "افتحها من البطاقة بجانب المفضلة على الرئيسية للوصول إلى الإذاعة والإنجازات.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "الرقية والحفظ", description = "تصميم جديد للقراءة والاستماع والتكرار، مع عرض مصادر الرقية وتوضيح أعداد التكرار.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "التحديث والخصوصية", description = "تشديد التحقق من روابط التحديث وحفظ سجل الإنجازات على الجهاز.", icon = Icons.Default.AutoAwesome)
+    )
+
+    private fun release535(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(title = "قصص الأنبياء", description = "اقرأ 36 قصة وموقفاً مع مراجعها واستمع للآيات من آخر موضع وصلت إليه.", icon = Icons.Default.AutoAwesome),
         WhatsNewEntry(title = "الحفظ والتكرار والرقية", description = "اختر الآيات وعدد التكرارات وأخفِ النص للتسميع، واستمع لآيات الرقية بصوت أحد أربعة قرّاء.", icon = Icons.Default.AutoAwesome),
         WhatsNewEntry(title = "أسماء الله الحسنى", description = "تصفّح الأسماء ومعانيها واحفظ ما تختاره في المفضلة.", icon = Icons.Default.AutoAwesome),
         WhatsNewEntry(title = "التنبيهات والمظهر", description = "تحكّم بتنبيهات الأذكار والصلاة والاستغفار بشكل مستقل، وجرّب الإشعارات أو فعّل تغيّر الخلفية حسب الوقت من الإعدادات.", icon = Icons.Default.AutoAwesome)
     )
 
-    fun previousEntries(): List<WhatsNewEntry> = release443() + olderEntries()
+    fun previousEntries(): List<WhatsNewEntry> = release535() + release443() + olderEntries()
 
     private fun release443(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(

@@ -13,6 +13,7 @@ import android.icu.util.Calendar
 import android.icu.util.ULocale
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import com.dhikri.islamic.data.podcast.PodcastPlaybackService
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -274,107 +275,6 @@ fun KhatmahScreen(
                     TextButton(onClick = { viewModel.resetKhatmah() }) {
                         Text("تصفير التقدم والبدء من جديد")
                     }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun RuqyahScreen(vm: com.dhikri.islamic.ui.viewmodel.DhikriViewModel, onBack: () -> Unit) {
-    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val progressMap = remember { mutableStateMapOf<Int, Int>() }
-    val context = LocalContext.current
-    val entries=IslamicToolsData.ruqyahItems
-    var pos by remember { mutableIntStateOf(-1) }
-    val leave:()->Unit={ if(pos>=0)pos=-1 else onBack() }
-    androidx.activity.compose.BackHandler(enabled=pos>=0) {pos=-1}
-    val listState=androidx.compose.foundation.lazy.rememberLazyListState()
-    LaunchedEffect(pos) {listState.scrollToItem(0)}
-    Scaffold(
-        topBar = {
-            DhikriCompactTopBar(
-                title = "الرُّقية الشرعية الموثقة",
-                onBack = leave,
-                actions = {
-                    IconButton(onClick = { progressMap.clear() }) {
-                        Icon(Icons.Default.Refresh, contentDescription = "تصفير")
-                    }
-                }
-            )
-        }
-    ) { padding ->
-        LazyColumn(state=listState,modifier=Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(16.dp),
-            verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            if(pos<0) {
-                item { RuqyahAudio(vm) }
-                item {
-                    val next=entries.indices.firstOrNull { (progressMap[it] ?: 0)<entries[it].repeatCount }
-                    Artwork(R.drawable.ruqyah_arch,Modifier.fillMaxWidth().aspectRatio(1.25f).clip(RoundedCornerShape(20.dp)))
-                    Rosette()
-                    Text("الرُّقية الكاملة",Modifier.fillMaxWidth(),textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontSize=24.sp)
-                    val done=entries.indices.count { (progressMap[it] ?: 0)>=entries[it].repeatCount }
-                    LinearProgressIndicator(progress={done.toFloat()/entries.size},modifier=Modifier.fillMaxWidth().padding(vertical=14.dp))
-                    Gilded(when{next==null->"إعادة القراءة";done>0->"متابعة القراءة";else->"ابدأ بالترتيب"},Modifier.fillMaxWidth()) {
-                        if(next==null)progressMap.clear()
-                        pos=next ?: 0
-                    }
-                }
-                items(entries.indices.toList()) { i ->
-                    if(i==0 || i==3)Text(if(i==0)"آيات الرقية" else "أدعية الرقية",Modifier.padding(vertical=10.dp),color=MaterialTheme.colorScheme.primary,fontSize=19.sp)
-                    Surface(onClick={pos=i},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),border=BorderStroke(1.dp,tones.accent)) {
-                        Row(Modifier.padding(14.dp)) {Text(entries[i].title,Modifier.weight(1f));Text(if((progressMap[i] ?: 0)>=entries[i].repeatCount)"✓" else "‹")}
-                    }
-                }
-            } else item {
-                val idx=pos
-                val item = IslamicToolsData.ruqyahItems[idx]
-                val count = progressMap[idx] ?: 0
-                val done = count >= item.repeatCount
-                Card(
-                    modifier=Modifier.fillMaxWidth().illumination(),border=BorderStroke(1.dp,tones.accent),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (done) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-                    )
-                ) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(item.title,Modifier.fillMaxWidth(),fontSize=22.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center,color=MaterialTheme.colorScheme.primary)
-                        Rosette()
-                        Text(
-                            item.text,
-                            fontFamily = if (item.text.contains("﴿")) HafsFontFamily else null,
-                            fontSize=23.sp,lineHeight=43.sp,textAlign=androidx.compose.ui.text.style.TextAlign.Center,modifier=Modifier.fillMaxWidth()
-                        )
-                        Text("المصدر: ${item.source}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Gilded(if(done)"تمت القراءة ✓" else "قرأت   $count / ${item.repeatCount}",Modifier.weight(1f)) {
-                                if(count<item.repeatCount) {
-                                    progressMap[idx]=count+1
-                                    if(count+1==item.repeatCount)pos=if(idx<entries.lastIndex)idx+1 else -1
-                                }
-                            }
-                            IconButton(onClick = {
-                                val intent = Intent(Intent.ACTION_SEND).apply {
-                                    type = "text/plain"
-                                    putExtra(Intent.EXTRA_TEXT, "${item.title}\n${item.text}\nالمصدر: ${item.source}\nعبر تطبيق ذِكري")
-                                }
-                                context.startActivity(Intent.createChooser(intent, "مشاركة الرقية"))
-                            }) {
-                                Icon(Icons.Default.Share, contentDescription = "مشاركة")
-                            }
-                        }
-                    }
-                }
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                    TextButton(onClick={pos--},enabled=idx>0){Text("السابق")}
-                    TextButton(onClick={pos=-1}){Text("الفهرس")}
-                    TextButton(onClick={pos++},enabled=idx<entries.lastIndex){Text("التالي")}
                 }
             }
         }
@@ -848,6 +748,7 @@ fun AudioRecitationsScreen(
                 }
             }
 
+            PodcastPlaybackService.stopRadioBeforeAudio(context)
             val mp = MediaPlayer()
             runCatching {
                 mp.setAudioAttributes(

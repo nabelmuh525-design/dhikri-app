@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
+import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.MediaPlayer
 import android.media.session.MediaSession
@@ -52,7 +53,9 @@ data class PodcastPlaybackState(
     val autoPlayNext: Boolean = true,
     val repeatCurrent: Boolean = false,
     val errorMessage: String? = null
-)
+) {
+    val isRadio: Boolean get() = showId == QuranRadio.GROUP
+}
 
 class PodcastPlaybackService : Service() {
 
@@ -60,6 +63,30 @@ class PodcastPlaybackService : Service() {
     private var mediaSession: MediaSession? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastSaveTickMs = 0L
+
+    private val radioTimeout = Runnable {
+        if (_state.value.isRadio && _state.value.isBuffering) radioFailure()
+    }
+    private var radioFocus: AudioManager.OnAudioFocusChangeListener? = null
+
+    @Suppress("DEPRECATION") // Includes devices running Android 7.
+    private fun requestRadioFocus(): Boolean {
+        val manager = getSystemService(AudioManager::class.java)
+        val listener = object : AudioManager.OnAudioFocusChangeListener {
+            override fun onAudioFocusChange(change: Int) {
+                if (radioFocus === this && change < 0) stopAndClose()
+            }
+        }
+        if (manager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC,
+                AudioManager.AUDIOFOCUS_GAIN) != AudioManager.AUDIOFOCUS_REQUEST_GRANTED) return false
+        radioFocus = listener
+        return true
+    }
+
+    private fun radioFailure(message: String = "انقطع البث أو تعذر الاتصال بالمحطة. حاول مجددًا أو اختر محطة أخرى.") {
+        val failed = _state.value.copy(isBuffering = false, isPlaying = false, errorMessage = message)
+        stopAndClose(failed)
+    }
 
     private val progressRunnable = object : Runnable {
         override fun run() {
@@ -104,6 +131,15 @@ class PodcastPlaybackService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
+            ACTION_RADIO -> {
+                val station = QuranRadio.find(intent.getStringExtra(EXTRA_EPISODE_ID).orEmpty())
+                if (station == null) {
+                    stopAndClose()
+                } else {
+                    startTrack(QuranRadio.GROUP, "إذاعة القرآن الكريم", station.trackId, station.name,
+                        station.stream, "بث مباشر", null, false)
+                }
+            }
             ACTION_PLAY_EPISODE -> {
                 val showId = intent.getStringExtra(EXTRA_SHOW_ID).orEmpty()
                 val showTitle = intent.getStringExtra(EXTRA_SHOW_TITLE).orEmpty()
@@ -146,7 +182,7 @@ class PodcastPlaybackService : Service() {
             }
             ACTION_SKIP_NEXT -> playAdjacentInQueue(+1)
             ACTION_SKIP_PREV -> playAdjacentInQueue(-1)
-            ACTION_TOGGLE_REPEAT -> {
+            ACTION_TOGGLE_REPEAT -> if (!_state.value.isRadio) {
                 _state.value = _state.value.copy(repeatCurrent = !_state.value.repeatCurrent)
             }
             ACTION_SET_AUTO_PLAY -> {
@@ -180,20 +216,23 @@ class PodcastPlaybackService : Service() {
         releasePlayer()
 
         val localFile = if (directLocalPath != null) java.io.File(directLocalPath) else PodcastStorage.localAudioFile(this, episodeId)
-        val offlineAvailable = localFile.exists() && localFile.length() > 10_000L
-        val resumeMs = PodcastStorage.getSavedPosition(this, episodeId)
-        PodcastStorage.saveLastPlayed(
-            this,
-            LastPlayedTrack(
-                showId = showId,
-                showTitle = showTitle,
-                trackId = episodeId,
-                title = episodeTitle,
-                audioPathOrUrl = directLocalPath ?: audioUrl,
-                durationLabel = durationLabel,
-                saveProgress = true
+        val live = showId == QuranRadio.GROUP
+        val offlineAvailable = !live && localFile.exists() && localFile.length() > 10_000L
+        val resumeMs = if (live) 0 else PodcastStorage.getSavedPosition(this, episodeId)
+        if (!live) {
+            PodcastStorage.saveLastPlayed(
+                this,
+                LastPlayedTrack(
+                    showId = showId,
+                    showTitle = showTitle,
+                    trackId = episodeId,
+                    title = episodeTitle,
+                    audioPathOrUrl = directLocalPath ?: audioUrl,
+                    durationLabel = durationLabel,
+                    saveProgress = true
+                )
             )
-        )
+        }
         val safeUrl = if (audioUrl.startsWith("http", ignoreCase = true)) {
             audioUrl.replaceFirst("http://", "https://", ignoreCase = true)
         } else audioUrl
@@ -216,9 +255,17 @@ class PodcastPlaybackService : Service() {
             errorMessage = null
         )
 
+        updateMediaSessionMetadata()
+        updateMediaSessionPlaybackState()
         updateForegroundNotification()
+        if (live && !requestRadioFocus()) {
+            radioFailure("الصوت مستخدم حاليًا. حاول مجددًا بعد قليل.")
+            return
+        }
 
-        val mp = MediaPlayer().apply {
+        val mp = MediaPlayer()
+        mediaPlayer = mp
+        mp.apply {
             setWakeMode(applicationContext, PowerManager.PARTIAL_WAKE_LOCK)
             setAudioAttributes(
                 AudioAttributes.Builder()
@@ -227,25 +274,56 @@ class PodcastPlaybackService : Service() {
                     .build()
             )
             setOnPreparedListener { prepared ->
-                val dur = prepared.duration.coerceAtLeast(0)
+                if (prepared !== mediaPlayer) return@setOnPreparedListener
+                mainHandler.removeCallbacks(radioTimeout)
+                val dur = if (live) 0 else prepared.duration.coerceAtLeast(0)
                 if (resumeMs in 1_000 until (dur - 5_000).coerceAtLeast(1_000)) {
                     runCatching { prepared.seekTo(resumeMs) }
                 }
-                prepared.start()
-                applySpeed(prepared, _state.value.playbackSpeed)
+                if (live) {
+                    if (runCatching { prepared.start() }.isFailure) {
+                        radioFailure()
+                        return@setOnPreparedListener
+                    }
+                } else {
+                    prepared.start()
+                    applySpeed(prepared, _state.value.playbackSpeed)
+                }
                 _state.value = _state.value.copy(
                     isBuffering = false,
                     isPlaying = true,
                     durationMs = dur,
-                    currentPositionMs = prepared.currentPosition.coerceAtLeast(0)
+                    currentPositionMs = if (live) 0 else prepared.currentPosition.coerceAtLeast(0)
                 )
                 updateMediaSessionMetadata()
                 updateMediaSessionPlaybackState()
                 updateForegroundNotification()
                 mainHandler.removeCallbacks(progressRunnable)
-                mainHandler.post(progressRunnable)
+                if (!live) mainHandler.post(progressRunnable)
+            }
+            setOnInfoListener { player, info, _ ->
+                if (live && player === mediaPlayer) {
+                    when (info) {
+                        MediaPlayer.MEDIA_INFO_BUFFERING_START -> {
+                            _state.value = _state.value.copy(isBuffering = true)
+                            mainHandler.removeCallbacks(radioTimeout)
+                            mainHandler.postDelayed(radioTimeout, 20_000L)
+                        }
+                        MediaPlayer.MEDIA_INFO_BUFFERING_END -> if (_state.value.isPlaying) {
+                            mainHandler.removeCallbacks(radioTimeout)
+                            _state.value = _state.value.copy(isBuffering = false)
+                        }
+                    }
+                    updateMediaSessionPlaybackState()
+                }
+                false
             }
             setOnCompletionListener { player ->
+                if (player !== mediaPlayer) return@setOnCompletionListener
+                if (live) {
+                    radioFailure()
+                    return@setOnCompletionListener
+                }
                 val st = _state.value
                 if (st.saveProgress) PodcastStorage.savePosition(this@PodcastPlaybackService, st.episodeId, st.durationMs, st.durationMs)
                 if (st.repeatCurrent) {
@@ -266,7 +344,12 @@ class PodcastPlaybackService : Service() {
                     updateForegroundNotification()
                 }
             }
-            setOnErrorListener { _, _, _ ->
+            setOnErrorListener { player, _, _ ->
+                if (player !== mediaPlayer) return@setOnErrorListener true
+                if (live) {
+                    radioFailure()
+                    return@setOnErrorListener true
+                }
                 _state.value = _state.value.copy(
                     isBuffering = false,
                     isPlaying = false,
@@ -277,7 +360,6 @@ class PodcastPlaybackService : Service() {
                 true
             }
         }
-        mediaPlayer = mp
 
         runCatching {
             if (offlineAvailable) {
@@ -285,8 +367,15 @@ class PodcastPlaybackService : Service() {
             } else {
                 mp.setDataSource(safeUrl)
             }
+            if (live) {
+                mainHandler.postDelayed(radioTimeout, 20_000L)
+            }
             mp.prepareAsync()
         }.onFailure {
+            if (live) {
+                radioFailure()
+                return
+            }
             _state.value = _state.value.copy(
                 isBuffering = false,
                 isPlaying = false,
@@ -315,6 +404,7 @@ class PodcastPlaybackService : Service() {
     }
 
     private fun playAdjacentInQueue(delta: Int) {
+        if (_state.value.isRadio) return
         val target = activeQueueIndex + delta
         if (target in activeQueue.indices) {
             playQueueAtIndex(target)
@@ -322,6 +412,10 @@ class PodcastPlaybackService : Service() {
     }
 
     private fun togglePlayPause(forcePlay: Boolean = false, forcePause: Boolean = false) {
+        if (_state.value.isRadio) {
+            if (!forcePlay) stopAndClose()
+            return
+        }
         val mp = mediaPlayer ?: return
         runCatching {
             if ((mp.isPlaying && !forcePlay) || forcePause) {
@@ -344,6 +438,7 @@ class PodcastPlaybackService : Service() {
     }
 
     private fun seekBy(deltaMs: Int) {
+        if (_state.value.isRadio) return
         val mp = mediaPlayer ?: return
         runCatching {
             val maxDur = mp.duration.coerceAtLeast(_state.value.durationMs)
@@ -356,6 +451,7 @@ class PodcastPlaybackService : Service() {
     }
 
     private fun seekTo(targetMs: Int) {
+        if (_state.value.isRadio) return
         val mp = mediaPlayer ?: return
         runCatching {
             val maxDur = mp.duration.coerceAtLeast(_state.value.durationMs)
@@ -368,6 +464,7 @@ class PodcastPlaybackService : Service() {
     }
 
     private fun cycleSpeed() {
+        if (_state.value.isRadio) return
         val next = when (_state.value.playbackSpeed) {
             1.0f -> 1.25f
             1.25f -> 1.5f
@@ -382,23 +479,14 @@ class PodcastPlaybackService : Service() {
     }
 
     private fun applySpeed(mp: MediaPlayer, speed: Float) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            runCatching {
-                mp.playbackParams = mp.playbackParams.setSpeed(speed)
-            }
-        }
+        runCatching { mp.playbackParams = mp.playbackParams.setSpeed(speed) }
     }
 
-    private fun stopAndClose() {
+    private fun stopAndClose(failed: PodcastPlaybackState? = null) {
         persistCurrentPosition()
         releasePlayer()
-        _state.value = PodcastPlaybackState(autoPlayNext = isAutoPlayNextEnabled(this))
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            stopForeground(STOP_FOREGROUND_REMOVE)
-        } else {
-            @Suppress("DEPRECATION")
-            stopForeground(true)
-        }
+        _state.value = failed ?: PodcastPlaybackState(autoPlayNext = isAutoPlayNextEnabled(this))
+        stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
@@ -414,13 +502,17 @@ class PodcastPlaybackService : Service() {
         }
     }
 
+    @Suppress("DEPRECATION")
     private fun releasePlayer() {
         mainHandler.removeCallbacks(progressRunnable)
-        runCatching {
-            mediaPlayer?.stop()
-            mediaPlayer?.release()
-        }
+        mainHandler.removeCallbacks(radioTimeout)
+        val focus = radioFocus
+        radioFocus = null
+        if (focus != null) getSystemService(AudioManager::class.java).abandonAudioFocus(focus)
+        val old = mediaPlayer
         mediaPlayer = null
+        // release() works even during prepareAsync or after a network error.
+        old?.release()
     }
 
     private fun updateMediaSessionMetadata() {
@@ -428,8 +520,8 @@ class PodcastPlaybackService : Service() {
         val meta = MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, st.episodeTitle)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, st.showTitle)
-            .putString(MediaMetadata.METADATA_KEY_ALBUM, "ذِكري • البودكاست الإسلامي")
-            .putLong(MediaMetadata.METADATA_KEY_DURATION, st.durationMs.toLong())
+            .putString(MediaMetadata.METADATA_KEY_ALBUM, if (st.isRadio) "ذِكري • بث مباشر" else "ذِكري • البودكاست الإسلامي")
+            .putLong(MediaMetadata.METADATA_KEY_DURATION, if (st.isRadio) -1L else st.durationMs.toLong())
             .build()
         mediaSession?.setMetadata(meta)
     }
@@ -444,6 +536,7 @@ class PodcastPlaybackService : Service() {
         }
         val stateObj = PlaybackState.Builder()
             .setActions(
+                if (st.isRadio) PlaybackState.ACTION_PAUSE or PlaybackState.ACTION_STOP else
                 PlaybackState.ACTION_PLAY or
                     PlaybackState.ACTION_PAUSE or
                     PlaybackState.ACTION_PLAY_PAUSE or
@@ -454,7 +547,7 @@ class PodcastPlaybackService : Service() {
                     PlaybackState.ACTION_SKIP_TO_PREVIOUS or
                     PlaybackState.ACTION_STOP
             )
-            .setState(pbState, st.currentPositionMs.toLong(), if (st.isPlaying) st.playbackSpeed else 0f)
+            .setState(pbState, if (st.isRadio) PlaybackState.PLAYBACK_POSITION_UNKNOWN else st.currentPositionMs.toLong(), if (st.isPlaying) st.playbackSpeed else 0f)
             .build()
         mediaSession?.setPlaybackState(stateObj)
     }
@@ -494,14 +587,22 @@ class PodcastPlaybackService : Service() {
             .setContentIntent(openAppIntent)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(st.isPlaying || st.isBuffering)
-            .addAction(Notification.Action.Builder(android.R.drawable.ic_media_rew, "-15ث", rewindPi).build())
-            .addAction(Notification.Action.Builder(playPauseIcon, playPauseLabel, togglePi).build())
-            .addAction(Notification.Action.Builder(android.R.drawable.ic_media_ff, "+15ث", forwardPi).build())
-            .addAction(Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel, "إغلاق", stopPi).build())
+            .apply {
+                if (!st.isRadio) {
+                    addAction(Notification.Action.Builder(android.R.drawable.ic_media_rew, "-15ث", rewindPi).build())
+                    addAction(Notification.Action.Builder(playPauseIcon, playPauseLabel, togglePi).build())
+                    addAction(Notification.Action.Builder(android.R.drawable.ic_media_ff, "+15ث", forwardPi).build())
+                }
+                addAction(Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,
+                    if (st.isRadio) "إيقاف البث" else "إغلاق", stopPi).build())
+            }
             .setStyle(
                 Notification.MediaStyle()
                     .setMediaSession(mediaSession?.sessionToken)
-                    .setShowActionsInCompactView(0, 1, 2)
+                    .apply {
+                        if (st.isRadio) setShowActionsInCompactView(0)
+                        else setShowActionsInCompactView(0, 1, 2)
+                    }
             )
             .build()
 
@@ -528,10 +629,10 @@ class PodcastPlaybackService : Service() {
             if (nm.getNotificationChannel(CHANNEL_ID) == null) {
                 val ch = NotificationChannel(
                     CHANNEL_ID,
-                    "مشغّل البودكاست الإسلامي",
+                    "مشغّل الصوت والإذاعة",
                     NotificationManager.IMPORTANCE_LOW
                 ).apply {
-                    description = "عناصر التحكم بالبودكاست في الخلفية وشاشة القفل"
+                    description = "التحكم بالصوت والإذاعة في الخلفية وشاشة القفل"
                     setShowBadge(false)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 }
@@ -551,6 +652,9 @@ class PodcastPlaybackService : Service() {
     override fun onDestroy() {
         persistCurrentPosition()
         releasePlayer()
+        if (_state.value.isRadio && _state.value.errorMessage == null) {
+            _state.value = PodcastPlaybackState(autoPlayNext = isAutoPlayNextEnabled(this))
+        }
         mediaSession?.isActive = false
         mediaSession?.release()
         mediaSession = null
@@ -561,6 +665,7 @@ class PodcastPlaybackService : Service() {
         private const val CHANNEL_ID = "dhikri_podcast_playback"
         private const val NOTIF_ID = 4101
 
+        private const val ACTION_RADIO = "com.dhikri.islamic.podcast.RADIO"
         const val ACTION_PLAY_EPISODE = "com.dhikri.islamic.podcast.PLAY_EPISODE"
         const val ACTION_PLAY_DIRECT = "com.dhikri.islamic.podcast.PLAY_DIRECT"
         const val ACTION_TOGGLE = "com.dhikri.islamic.podcast.TOGGLE"
@@ -596,7 +701,23 @@ class PodcastPlaybackService : Service() {
         private val _state = MutableStateFlow(PodcastPlaybackState())
         val state: StateFlow<PodcastPlaybackState> = _state.asStateFlow()
 
+        internal fun playRadio(context: Context, station: RadioStation) {
+            activeQueue = emptyList()
+            activeQueueIndex = -1
+            val intent = Intent(context, PodcastPlaybackService::class.java).apply {
+                action = ACTION_RADIO
+                putExtra(EXTRA_EPISODE_ID, station.trackId)
+            }
+            ContextCompat.startForegroundService(context, intent)
+        }
+
+        internal fun stopRadioBeforeAudio(context: Context) {
+            if (state.value.isRadio && state.value.errorMessage == null) sendAction(context, ACTION_STOP)
+        }
+
         fun playEpisode(context: Context, show: PodcastShow, episode: PodcastEpisode) {
+            activeQueue = emptyList()
+            activeQueueIndex = -1
             val intent = Intent(context, PodcastPlaybackService::class.java).apply {
                 action = ACTION_PLAY_EPISODE
                 putExtra(EXTRA_SHOW_ID, show.id)
@@ -622,6 +743,8 @@ class PodcastPlaybackService : Service() {
             title: String,
             audioPathOrUrl: String
         ) {
+            activeQueue = emptyList()
+            activeQueueIndex = -1
             val intent = Intent(context, PodcastPlaybackService::class.java).apply {
                 action = ACTION_PLAY_DIRECT
                 putExtra(EXTRA_SHOW_ID, groupId)
@@ -650,7 +773,7 @@ class PodcastPlaybackService : Service() {
         fun setAutoPlayNext(context: Context, enabled: Boolean) {
             saveAutoPlayNext(context, enabled)
             _state.value = _state.value.copy(autoPlayNext = enabled)
-            if (_state.value.episodeId.isNotBlank()) {
+            if (_state.value.episodeId.isNotBlank() && !_state.value.isRadio) {
                 val intent = Intent(context, PodcastPlaybackService::class.java).apply {
                     action = ACTION_SET_AUTO_PLAY
                     putExtra(EXTRA_AUTO_PLAY, enabled)

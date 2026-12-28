@@ -28,6 +28,18 @@ data class AppUpdateInfo(
 object AppUpdater {
     private const val RELEASES_API =
         "https://api.github.com/repos/nabelmuh525-design/dhikri-app/releases/latest"
+    private const val RELEASE_ROOT = "https://github.com/nabelmuh525-design/dhikri-app/releases/download/"
+    internal fun releaseApk(version: String): String {
+        require(version.matches(Regex("[0-9]+([.][0-9]+)+")))
+        return "${RELEASE_ROOT}v$version/DHIKRI-v$version.apk"
+    }
+
+    internal fun matchesRelease(apk: String, checksum: String?): Boolean {
+        val tag = apk.removePrefix(RELEASE_ROOT + "v").substringBefore('/')
+        return tag.matches(Regex("[0-9]+([.][0-9]+)+")) &&
+            apk == releaseApk(tag) && checksum == "$apk.sha256"
+    }
+
     private val ALLOWED_APK_HOSTS = setOf(
         "github.com",
         "objects.githubusercontent.com",
@@ -96,6 +108,7 @@ object AppUpdater {
         try {
             conn = (URL(RELEASES_API).openConnection() as? HttpsURLConnection) ?: error("Release metadata unavailable")
             conn.apply {
+                instanceFollowRedirects = false
                 useCaches = false
                 connectTimeout = 10_000
                 readTimeout = 10_000
@@ -106,6 +119,7 @@ object AppUpdater {
             val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
 
             val json = JSONObject(body)
+            require(!json.optBoolean("draft") && !json.optBoolean("prerelease"))
             val tag = json.optString("tag_name").trim().removePrefix("v")
             require(tag.matches(Regex("[0-9]+([.][0-9]+)+")))
             if (!isNewerVersion(tag, BuildConfig.VERSION_NAME)) {
@@ -113,6 +127,7 @@ object AppUpdater {
             }
 
             val assets = json.optJSONArray("assets") ?: error("Release metadata unavailable")
+            val expected = releaseApk(tag)
             var apkUrl: String? = null
             var sha256Url: String? = null
             for (i in 0 until assets.length()) {
@@ -120,9 +135,9 @@ object AppUpdater {
                 val name = asset.optString("name")
                 val url = asset.optString("browser_download_url")
                 if (!isTrustedHttpsUrl(url)) continue
-                if (name.endsWith(".apk", ignoreCase = true) && apkUrl == null) {
+                if (url == expected && name == expected.substringAfterLast('/')) {
                     apkUrl = url
-                } else if (name.endsWith(".sha256", ignoreCase = true) && sha256Url == null) {
+                } else if (url == "$expected.sha256" && name == url.substringAfterLast('/')) {
                     sha256Url = url
                 }
             }
@@ -156,7 +171,7 @@ object AppUpdater {
         try {
             require(isTrustedHttpsUrl(apkUrl)) { "مصدر التحديث غير موثوق" }
             // Fail-closed: SHA-256 checksum URL is mandatory for installing updates
-            require(!sha256Url.isNullOrBlank() && isTrustedHttpsUrl(sha256Url)) {
+            require(!sha256Url.isNullOrBlank() && matchesRelease(apkUrl, sha256Url)) {
                 "ملف بصمة التحقق SHA-256 غير متوفر أو غير موثوق — تم إلغاء التثبيت حفاظاً على أمانك"
             }
 

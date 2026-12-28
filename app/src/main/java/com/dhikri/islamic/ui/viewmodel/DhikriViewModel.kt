@@ -214,10 +214,17 @@ class DhikriViewModel(
         viewModelScope.launch { repository.toggleStoryFavorite(storyId, isFavorite) }
     }
 
+    internal fun activityFor(days: List<String>) = repository.weeklyTasbih(days)
+        .map { repository.activity.summary(days, it) }
+
+    internal fun pageViewed(page: Int) = repository.activity.recordPage(page)
+    internal fun cardCompleted() = repository.activity.completeCard()
+    internal fun recordIstighfar() = viewModelScope.launch { repository.recordIstighfar() }
+
     fun incrementTasbih(preset: TasbihPresetEntity) {
         viewModelScope.launch {
-            settingsRepository.setLastTasbihPresetId(preset.id)
             repository.incrementTasbih(preset)
+            settingsRepository.setLastTasbihPresetId(preset.id)
         }
     }
 

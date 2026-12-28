@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import com.dhikri.islamic.data.podcast.PodcastPlaybackService
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
@@ -37,6 +38,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import com.dhikri.islamic.domain.util.ActivityWeek
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -277,6 +282,7 @@ fun MushafReaderScreen(
             }
 
             runCatching {
+                PodcastPlaybackService.stopRadioBeforeAudio(context)
                 val mp = MediaPlayer().apply {
                     setAudioAttributes(
                         AudioAttributes.Builder()
@@ -409,6 +415,18 @@ fun MushafReaderScreen(
                     selectedSurahOverride = 0
                 }
             }
+    }
+
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val visiblePage = currentPage.takeIf {
+        ayahs.isNotEmpty() && pendingSurahId <= 0 && selectedAyah == null && !showAyahPlayer && !showThemePicker
+    }
+    LaunchedEffect(lifecycle, visiblePage) {
+        val page = visiblePage ?: return@LaunchedEffect
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            kotlinx.coroutines.delay(ActivityWeek.VIEW_TIME_MS)
+            viewModel.pageViewed(page)
+        }
     }
 
     LaunchedEffect(currentPage, ayahs, pendingSurahId, selectedSurahOverride) {
