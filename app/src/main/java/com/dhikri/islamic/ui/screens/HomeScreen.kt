@@ -105,7 +105,7 @@ fun HomeScreen(
     val miniPlayer = remember {
         PodcastPlaybackService.state.map { it.copy(currentPositionMs = 0) }.distinctUntilChanged()
     }
-    val activePlayback by miniPlayer.collectAsStateWithLifecycle(PodcastPlaybackService.state.value)
+    val activePlayback by miniPlayer.collectAsStateWithLifecycle(com.dhikri.islamic.data.podcast.PodcastPlaybackState())
     val updateProgress by viewModel.updateProgress.collectAsState()
     val context = LocalContext.current
 
