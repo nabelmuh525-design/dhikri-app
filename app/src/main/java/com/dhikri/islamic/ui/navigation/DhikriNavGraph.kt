@@ -473,7 +473,13 @@ private fun DhikriElegantBottomBar(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(3.dp)
                     ) {
-                        Icon(
+                        if (tab == BottomTab.Qibla) {
+                            androidx.compose.foundation.Image(
+                                painter = androidx.compose.ui.res.painterResource(com.dhikri.islamic.R.drawable.glass_qibla),
+                                contentDescription = null,
+                                modifier = Modifier.size(if (selected) 25.dp else 22.dp)
+                            )
+                        } else Icon(
                             imageVector = tab.icon,
                             contentDescription = tab.label,
                             tint = if (selected) tones.accent else tones.ink.copy(alpha = 0.78f),

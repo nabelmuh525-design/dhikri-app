@@ -133,7 +133,7 @@ object WhatsNewTracker {
     }
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
-        WhatsNewEntry(title = "واجهة الرئيسية", description = "ثمانية اختصارات بأيقونات ذهبية داخل مربعات زجاجية شفافة في الوضعين الليلي والنهاري.", icon = Icons.Default.AutoAwesome)
+        WhatsNewEntry(title = "واجهة الرئيسية", description = "أيقونات زجاجية كحلية وذهبية مع الأسماء أسفلها، وتصميم جديد لبوصلة القبلة وهلال الوضع الليلي.", icon = Icons.Default.AutoAwesome)
     )
 
     private fun release540(): List<WhatsNewEntry> = listOf(

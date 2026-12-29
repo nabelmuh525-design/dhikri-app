@@ -1,7 +1,6 @@
 package com.dhikri.islamic.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.border
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -340,8 +339,11 @@ fun HomeScreen(
                 Text(datePillText, Modifier.weight(1f).clickable(onClick = onOpenHijri).padding(vertical = 12.dp),
                     textAlign = TextAlign.Center, color = tones.ink, fontSize = 14.sp)
                 IconButton(onClick = { viewModel.setDarkMode(!effectiveDark) }) {
-                    Icon(if (effectiveDark) Icons.Default.DarkMode else Icons.Default.WbSunny,
-                        "تبديل مظهر التطبيق", tint = tones.accent)
+                    if (effectiveDark) {
+                        Image(painterResource(R.drawable.glass_moon), "تفعيل الوضع النهاري", Modifier.size(34.dp))
+                    } else {
+                        Icon(Icons.Default.WbSunny, "تفعيل الوضع الليلي", tint = tones.accent)
+                    }
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -534,35 +536,16 @@ fun HomeScreen(
 @Composable
 private fun RowScope.HomeTile(label: String, @androidx.annotation.DrawableRes icon: Int, action: () -> Unit) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val shape = RoundedCornerShape(22.dp)
-    val glass = Brush.linearGradient(
-        0f to Color.White.copy(if (tones.dark) .22f else .86f),
-        .38f to Color(0xFF87CCFF).copy(.10f),
-        .72f to Color(0xFF509BE1).copy(.06f),
-        1f to Color(0xFF92D4FF).copy(.22f)
-    )
-    val rim = Brush.linearGradient(
-        0f to Color.White.copy(.92f),
-        .32f to Color(0xFF84C8F9).copy(.55f),
-        .60f to Color(0xFF6298C7).copy(.24f),
-        1f to Color(0xFFACDDFF).copy(.89f)
-    )
-    BoxWithConstraints(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-        val side = maxWidth.coerceAtMost(136.dp)
-        Column(
-            modifier = Modifier.width(side).heightIn(min = side).clip(shape)
-                .background(glass).border(1.dp, rim, shape)
-                .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = action)
-                .padding(horizontal = 3.dp, vertical = 7.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Image(painterResource(icon), contentDescription = null,
-                modifier = Modifier.size((side * .57f).coerceAtMost(70.dp)))
-            Spacer(Modifier.height(4.dp))
-            Text(label, color = tones.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center)
-        }
+    Column(
+        modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = action),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Image(painterResource(icon), contentDescription = null,
+            modifier = Modifier.widthIn(max = 96.dp).fillMaxWidth(.92f).aspectRatio(1f))
+        Spacer(Modifier.height(4.dp))
+        Text(label, color = tones.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center)
     }
 }
 
