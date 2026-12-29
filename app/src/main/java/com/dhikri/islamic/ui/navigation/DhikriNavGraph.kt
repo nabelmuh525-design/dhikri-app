@@ -425,37 +425,10 @@ private fun DhikriElegantBottomBar(
     onSelect: (BottomTab) -> Unit
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .shadow(14.dp, RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)),
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-        color = Color.Transparent
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    Brush.verticalGradient(
-                        listOf(tones.surface(Color(0xFF0A203C)), tones.surface(Color(0xFF020D20)))
-                    )
-                )
-                .navigationBarsPadding()
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.5.dp)
-                    .background(
-                        Brush.horizontalGradient(
-                            listOf(
-                                tones.accent.copy(alpha = 0.25f),
-                                tones.accent,
-                                tones.accent.copy(alpha = 0.25f)
-                            )
-                        )
-                    )
-            )
+    Surface(color = tones.paper) {
+        Column(Modifier.fillMaxWidth().navigationBarsPadding()
+            .padding(horizontal = 6.dp, vertical = 3.dp)
+            .royalGlass(tones.dark)) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -475,7 +448,10 @@ private fun DhikriElegantBottomBar(
                     ) {
                         if (tab == BottomTab.Qibla) {
                             androidx.compose.foundation.Image(
-                                painter = androidx.compose.ui.res.painterResource(com.dhikri.islamic.R.drawable.glass_qibla),
+                                painter = androidx.compose.ui.res.painterResource(
+                                    if (tones.dark) com.dhikri.islamic.R.drawable.glass_qibla
+                                    else com.dhikri.islamic.R.drawable.glass_day_qibla
+                                ),
                                 contentDescription = null,
                                 modifier = Modifier.size(if (selected) 25.dp else 22.dp)
                             )

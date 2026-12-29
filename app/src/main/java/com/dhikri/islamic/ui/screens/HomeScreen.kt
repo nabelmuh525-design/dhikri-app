@@ -30,6 +30,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -119,6 +122,18 @@ fun HomeScreen(
     val next = prayerSchedule.nextPrayer
 
     BoxWithConstraints(Modifier.fillMaxSize().background(navy)) {
+        val phase = remember(settings.timedScene, prayerSchedule.city, nowMillis / 60000L) {
+            if (settings.timedScene) scenePhase(prayerSchedule.city, nowMillis) else null
+        }
+        val nightScene = if (phase == null) effectiveDark else phase == "night"
+        Image(painterResource(if (nightScene) R.drawable.royal_night else R.drawable.royal_day),
+            null, Modifier.matchParentSize(), contentScale = ContentScale.FillBounds,
+            colorFilter = sceneTint(phase))
+        val veil = if (effectiveDark == nightScene) .14f else .78f
+        Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+            0f to navy.copy(alpha = veil), .23f to navy.copy(alpha = veil * .75f),
+            .37f to Color.Transparent, 1f to navy.copy(alpha = .45f)
+        )))
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             if (availableUpdate == null && updateMessage?.startsWith("تعذّر فحص") == true) {
@@ -141,28 +156,12 @@ fun HomeScreen(
                     }
                 }
             }
-        val heroHeight = (this@BoxWithConstraints.maxHeight - 420.dp).coerceIn(240.dp, 350.dp)
+        val heroHeight = (this@BoxWithConstraints.maxHeight * .38f - 24.dp).coerceAtLeast(190.dp)
         Column(
             modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(Modifier.fillMaxWidth().background(tones.panel)) {
-                val phase = remember(settings.timedScene, prayerSchedule.city, nowMillis / 60000L) {
-                    if (settings.timedScene) scenePhase(prayerSchedule.city, nowMillis) else null
-                }
-                Image(
-                    painterResource(when (phase) {
-                        "night" -> com.dhikri.islamic.R.drawable.home_night
-                        null -> tones.scene
-                        else -> com.dhikri.islamic.R.drawable.home_day
-                    }), null, Modifier.matchParentSize(),
-                    alignment = Alignment.TopEnd, contentScale = ContentScale.Crop,
-                    colorFilter = sceneTint(phase)
-                )
-                Box(Modifier.matchParentSize().background(Brush.verticalGradient(
-                    0f to navy.copy(alpha = if (effectiveDark && phase != null && phase != "night") .77f else if (effectiveDark) .22f else .63f), .50f to navy.copy(alpha = if (effectiveDark && phase != null && phase != "night") .47f else if (effectiveDark) .08f else .42f),
-                    .82f to Color.Transparent, 1f to navy
-                )))
+            Box(Modifier.fillMaxWidth()) {
                 Column(Modifier.fillMaxWidth().heightIn(min = heroHeight).padding(horizontal = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -175,7 +174,7 @@ fun HomeScreen(
                         }
                     }
                     Box(Modifier.fillMaxWidth().clickable { onOpenPrayerTimes() }, contentAlignment = Alignment.TopCenter) {
-                        Column(Modifier.padding(top = 5.dp, bottom = 90.dp),
+                        Column(Modifier.padding(top = 2.dp, bottom = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Rosette()
                             Text("باقي على صلاة ${next.nameArabic}", color = tones.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
@@ -188,16 +187,16 @@ fun HomeScreen(
                 }
             }
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeTile("المسبحة", R.drawable.glass_tasbih, onOpenTasbih)
-                    HomeTile("التلاوات", R.drawable.glass_headphones, onOpenRecitations)
-                    HomeTile("البودكاست", R.drawable.glass_podcast, onOpenPodcasts)
+                    HomeTile("المسبحة", if (tones.dark) R.drawable.glass_tasbih else R.drawable.glass_day_tasbih, onOpenTasbih)
+                    HomeTile("التلاوات", if (tones.dark) R.drawable.glass_headphones else R.drawable.glass_day_headphones, onOpenRecitations)
+                    HomeTile("البودكاست", if (tones.dark) R.drawable.glass_podcast else R.drawable.glass_day_podcast, onOpenPodcasts)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeTile("الرقية الشرعية", R.drawable.glass_ruqyah, onOpenRuqyah)
-                    HomeTile("المصحف", R.drawable.glass_quran, onOpenQuran)
-                    HomeTile("الأذكار", R.drawable.glass_adhkar, onOpenAdhkarTab)
+                    HomeTile("الرقية الشرعية", if (tones.dark) R.drawable.glass_ruqyah else R.drawable.glass_day_ruqyah, onOpenRuqyah)
+                    HomeTile("المصحف", if (tones.dark) R.drawable.glass_quran else R.drawable.glass_day_quran, onOpenQuran)
+                    HomeTile("الأذكار", if (tones.dark) R.drawable.glass_adhkar else R.drawable.glass_day_adhkar, onOpenAdhkarTab)
                 }
             }
             Spacer(Modifier.height(12.dp))
@@ -251,7 +250,7 @@ fun HomeScreen(
                                 }
                             },
                         shape = RoundedCornerShape(18.dp),
-                        color = tones.panel.copy(alpha = 0.72f),
+                        color = tones.panel.copy(alpha = 0.94f),
                         border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.7f))
                     ) {
                         Row(
@@ -332,141 +331,49 @@ fun HomeScreen(
                 }
 
             }
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                .background(tones.surface(Color(0xFF0D2849)), RoundedCornerShape(14.dp)),
-                verticalAlignment = Alignment.CenterVertically) {
-                Spacer(Modifier.width(48.dp))
-                Text(datePillText, Modifier.weight(1f).clickable(onClick = onOpenHijri).padding(vertical = 12.dp),
-                    textAlign = TextAlign.Center, color = tones.ink, fontSize = 14.sp)
+            val strip = Modifier.fillMaxWidth().padding(horizontal = 16.dp).royalGlass(tones.dark)
+            Row(strip.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { viewModel.setDarkMode(!effectiveDark) }) {
-                    if (effectiveDark) {
-                        Image(painterResource(R.drawable.glass_moon), "تفعيل الوضع النهاري", Modifier.size(34.dp))
-                    } else {
-                        Icon(Icons.Default.WbSunny, "تفعيل الوضع الليلي", tint = tones.accent)
-                    }
+                    Image(painterResource(if (effectiveDark) R.drawable.glass_moon else R.drawable.glass_day_sun),
+                        if (effectiveDark) "تفعيل الوضع النهاري" else "تفعيل الوضع الليلي", Modifier.size(30.dp))
+                }
+                Text(datePillText, Modifier.weight(1f).clickable(onClick = onOpenHijri).padding(vertical = 13.dp),
+                    textAlign = TextAlign.Center, color = tones.ink, fontSize = 14.sp)
+                IconButton(onClick = { viewModel.setPreAdhanReminderEnabled(context, !settings.preAdhanReminderEnabled) }) {
+                    Icon(if (settings.preAdhanReminderEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
+                        "تنبيه قبل الأذان", tint = tones.accent, modifier = Modifier.size(21.dp))
                 }
             }
-            Spacer(Modifier.height(12.dp))
-            Box(Modifier.fillMaxWidth()) {
-                // Clean Verse Banner
-                Surface(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp)
-                        .shadow(6.dp, RoundedCornerShape(22.dp)),
-                    shape = RoundedCornerShape(22.dp),
-                    color = navy,
-                    border = BorderStroke(1.2.dp, tones.accent.copy(alpha = 0.75f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = "﴿ أَلَا بِذِكۡرِ ٱللَّهِ تَطۡمَئِنُّ ٱلۡقُلُوبُ ﴾",
-                            fontFamily = HafsFontFamily,
-                            fontSize = 20.sp,
-                            color = tones.muted(Color(0xFFFFF3D1)),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(12.dp))
-
-            // Prayer Times & Live Countdown Card
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp)
-                    .shadow(4.dp, RoundedCornerShape(20.dp)),
-                shape = RoundedCornerShape(20.dp),
-                color = tones.panel,
-                border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.65f))
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Brush.verticalGradient(listOf(tones.surface(Color(0xFF081A31)), tones.paper)))
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "الصلاة القادمة: ${prayerSchedule.nextPrayer.nameArabic} • ${prayerSchedule.nextPrayer.formatted12h()}",
-                                color = tones.accent,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp,
-                                maxLines = 1
-                            )
-                            Text(
-                                text = "متبقي ${PrayerTimesCalculator.formatCountdown(prayerSchedule.millisRemaining)}",
-                                color = tones.ink,
-                                fontWeight = FontWeight.ExtraBold,
-                                fontSize = 18.sp
-                            )
-                        }
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = tones.ink.copy(alpha = 0.12f),
-                                modifier = Modifier.clickable { showCityPicker = true }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                ) {
-                                    Icon(Icons.Default.LocationOn, contentDescription = "المدينة", tint = tones.accent, modifier = Modifier.size(14.dp))
-                                    Text(prayerSchedule.city.nameArabic, color = tones.ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(9.dp))
+            Text(
+                text = "﴿ أَلَا بِذِكۡرِ ٱللَّهِ تَطۡمَئِنُّ ٱلۡقُلُوبُ ﴾",
+                modifier = strip.padding(horizontal = 24.dp, vertical = 11.dp),
+                fontFamily = HafsFontFamily, fontSize = 20.sp,
+                color = tones.muted(Color(0xFFFFF3D1)), textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(9.dp))
+            BoxWithConstraints(strip.clickable(onClick = onOpenPrayerTimes)
+                .padding(horizontal = 14.dp, vertical = 12.dp)) {
+                val roomy = maxWidth >= 280.dp * LocalDensity.current.fontScale
+                val prayers = prayerSchedule.prayers
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    prayers.chunked(if (roomy) 5 else 3).forEach { group ->
+                        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                            group.forEachIndexed { index, prayer ->
+                                val active = prayer.nameArabic == next.nameArabic
+                                if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(tones.accent.copy(.43f)))
+                                Column(Modifier.weight(1f).background(
+                                    if (active) tones.accent.copy(.14f) else Color.Transparent,
+                                    RoundedCornerShape(9.dp)).padding(vertical = 3.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(prayer.nameArabic, color = if (active) tones.accent else tones.ink,
+                                        fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                                    Text(prayer.formatted12h(), color = if (active) tones.accent else tones.ink,
+                                        fontSize = 12.sp, textAlign = TextAlign.Center)
                                 }
                             }
-                            IconButton(
-                                onClick = { viewModel.setPreAdhanReminderEnabled(context, !settings.preAdhanReminderEnabled) },
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (settings.preAdhanReminderEnabled) tones.accent.copy(alpha = 0.25f)
-                                        else tones.ink.copy(alpha = 0.10f)
-                                    )
-                            ) {
-                                Icon(
-                                    imageVector = if (settings.preAdhanReminderEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
-                                    contentDescription = "تنبيه قبل الأذان",
-                                    tint = if (settings.preAdhanReminderEnabled) tones.accent else tones.ink.copy(alpha = 0.75f),
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
                         }
                     }
-
-                    Artwork(R.drawable.prayer_lake,Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp)))
-                    prayerSchedule.prayers.forEach { p ->
-                        val isNext = p.nameArabic == prayerSchedule.nextPrayer.nameArabic
-                        val fg = if(isNext) Midnight else tones.ink
-                        Row(Modifier.fillMaxWidth().clip(CircleShape)
-                            .background(if(isNext) Gilt else Brush.horizontalGradient(listOf(tones.paper,tones.surface(Color(0xFF0B2341)))))
-                            .padding(horizontal=20.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically) {
-                            Text(p.nameArabic,Modifier.weight(1f),color=fg,fontSize=16.sp,fontWeight=FontWeight.Bold)
-                            Text(p.formatted12h(),color=fg,fontSize=16.sp,fontWeight=FontWeight.Bold)
-                            Spacer(Modifier.width(12.dp))
-                            Icon(if(isNext) Icons.Default.Schedule else Icons.Default.AccessTime,null,tint=if(isNext) Midnight else tones.accent)
-                        }
-                    }
-                    Artwork(R.drawable.filigree,Modifier.fillMaxWidth().height(45.dp))
                 }
             }
 
@@ -482,50 +389,15 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeTile("المفضلة", R.drawable.glass_star, onOpenFavorites)
-                    HomeTile("القائمة والأدوات", R.drawable.glass_tools, onOpenMore)
+                    HomeTile("المفضلة", if (tones.dark) R.drawable.glass_star else R.drawable.glass_day_star, onOpenFavorites)
+                    HomeTile("القائمة والأدوات", if (tones.dark) R.drawable.glass_tools else R.drawable.glass_day_tools, onOpenMore)
                 }
-                if (todayTasbih > 0) Text("اليوم: $todayTasbih تسبيحة", Modifier.clickable { onOpenTasbih() }, color = tones.ink)
+                if (todayTasbih > 0) Text("اليوم: $todayTasbih تسبيحة", Modifier.royalGlass(tones.dark).clickable { onOpenTasbih() }.padding(horizontal = 24.dp, vertical = 12.dp), color = tones.ink)
             }
             Spacer(Modifier.height(14.dp))
 
-            // 3. Bottom Inspirational Pill
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = if (effectiveDark) Color(0xFF132642) else Color(0xFFF5EFE3),
-                border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.45f))
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.FavoriteBorder,
-                        contentDescription = null,
-                        tint = if (effectiveDark) SoftGold else EmeraldDark,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = "كل ذكر لله .. يقرّبك من الله",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (effectiveDark) Color.White else EmeraldDark
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.Default.Spa,
-                        contentDescription = null,
-                        tint = tones.surface(Color(0xFF2E7D32)),
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
+            Text("كل ذكر لله .. يقرّبك من الله", modifier = strip.padding(horizontal = 24.dp, vertical = 12.dp),
+                textAlign = TextAlign.Center, color = tones.ink, fontWeight = FontWeight.Medium)
 
             Spacer(Modifier.height(16.dp))
         }
@@ -537,13 +409,22 @@ fun HomeScreen(
 private fun RowScope.HomeTile(label: String, @androidx.annotation.DrawableRes icon: Int, action: () -> Unit) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Column(
-        modifier = Modifier.weight(1f).clip(RoundedCornerShape(18.dp))
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = action),
+        modifier = Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+            .royalGlass(tones.dark, crown = true)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = action)
+            .padding(start = 5.dp, end = 5.dp, top = 13.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Image(painterResource(icon), contentDescription = null,
-            modifier = Modifier.widthIn(max = 96.dp).fillMaxWidth(.92f).aspectRatio(1f))
-        Spacer(Modifier.height(4.dp))
+        Image(painterResource(icon), null, Modifier.size(62.dp)
+            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithCache {
+                val mask = Brush.radialGradient(0f to Color.Black, .76f to Color.Black,
+                    1f to Color.Transparent, radius = size.minDimension * .5f)
+                onDrawWithContent {
+                    drawContent()
+                    drawRect(mask, blendMode = BlendMode.DstIn)
+                }
+            })
         Text(label, color = tones.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center)
     }
