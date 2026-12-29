@@ -1,5 +1,9 @@
 package com.dhikri.islamic.data.podcast
 
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.common.PlaybackException
+import androidx.media3.exoplayer.ExoPlayer
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -77,6 +81,7 @@ class PodcastPlaybackService : Service() {
             errorMessage = "تعذّر تشغيل الصوت. تحقّق من الاتصال واضغط للتشغيل مجددًا."))
     }
 
+    private var livePlayer: ExoPlayer? = null
     private val radioTimeout = Runnable {
         if (_state.value.isRadio && _state.value.isBuffering) radioFailure()
     }
@@ -92,7 +97,7 @@ class PodcastPlaybackService : Service() {
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> radioVolume(.2f)
                     AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
                         if (_state.value.isPlaying) {
-                            if (runCatching { mediaPlayer?.pause() }.isFailure) { stopAndClose(); return }
+                            if (runCatching { livePlayer?.pause() }.isFailure) { stopAndClose(); return }
                             pausedForFocus = true
                             _state.value = _state.value.copy(isPlaying = false, isBuffering = false, waitingForFocus = true)
                             mainHandler.removeCallbacks(radioTimeout)
@@ -121,7 +126,7 @@ class PodcastPlaybackService : Service() {
 
     private var pausedForFocus = false
     private fun radioVolume(level: Float) {
-        runCatching { mediaPlayer?.setVolume(level, level) }
+        livePlayer?.volume = level
     }
     private val resetRetries = Runnable {
         val st = _state.value
@@ -142,7 +147,7 @@ class PodcastPlaybackService : Service() {
             updateForegroundNotification()
             val retry = Runnable {
                 if (_state.value === next) startTrack(QuranRadio.GROUP, next.showTitle,
-                    station.trackId, station.name, station.stream, "بث مباشر", null, false, next.reconnectAttempt)
+                    station.trackId, station.name, station.source(next.reconnectAttempt), "بث مباشر", null, false, next.reconnectAttempt)
             }
             pendingRetry = retry
             mainHandler.postDelayed(retry, delay)
@@ -341,6 +346,11 @@ class PodcastPlaybackService : Service() {
             return
         }
 
+        if (live) {
+            startLiveStream(safeUrl)
+            return
+        }
+
         val mp = MediaPlayer()
         mediaPlayer = mp
         mp.apply {
@@ -356,59 +366,29 @@ class PodcastPlaybackService : Service() {
                 mainHandler.removeCallbacks(loadTimeout)
                 lastPosition = -1
                 advancedAt = android.os.SystemClock.elapsedRealtime()
-                mainHandler.removeCallbacks(radioTimeout)
-                val dur = if (live) 0 else prepared.duration.coerceAtLeast(0)
+                val dur = prepared.duration.coerceAtLeast(0)
                 if (resumeMs in 1_000 until (dur - 5_000).coerceAtLeast(1_000)) {
                     runCatching { prepared.seekTo(resumeMs) }
                 }
-                if (live) {
-                    if (runCatching { prepared.start() }.isFailure) {
-                        radioFailure()
-                        return@setOnPreparedListener
-                    }
-                } else {
-                    if (runCatching { prepared.start() }.isFailure) {
-                        streamFailure()
-                        return@setOnPreparedListener
-                    }
-                    applySpeed(prepared, _state.value.playbackSpeed)
+                if (runCatching { prepared.start() }.isFailure) {
+                    streamFailure()
+                    return@setOnPreparedListener
                 }
+                applySpeed(prepared, _state.value.playbackSpeed)
                 _state.value = _state.value.copy(
                     isBuffering = false,
                     isPlaying = true,
                     durationMs = dur,
-                    currentPositionMs = if (live) 0 else prepared.currentPosition.coerceAtLeast(0)
+                    currentPositionMs = prepared.currentPosition.coerceAtLeast(0)
                 )
                 updateMediaSessionMetadata()
                 updateMediaSessionPlaybackState()
                 updateForegroundNotification()
                 mainHandler.removeCallbacks(progressRunnable)
-                if (!live) mainHandler.post(progressRunnable)
-                else mainHandler.postDelayed(resetRetries, 60_000L)
-            }
-            setOnInfoListener { player, info, _ ->
-                if (live && player === mediaPlayer && !pausedForFocus) {
-                    when (info) {
-                        MediaPlayer.MEDIA_INFO_BUFFERING_START -> if (!_state.value.isBuffering) {
-                            _state.value = _state.value.copy(isBuffering = true)
-                            mainHandler.removeCallbacks(radioTimeout)
-                            mainHandler.postDelayed(radioTimeout, 12_000L)
-                        }
-                        MediaPlayer.MEDIA_INFO_BUFFERING_END -> if (_state.value.isPlaying) {
-                            mainHandler.removeCallbacks(radioTimeout)
-                            _state.value = _state.value.copy(isBuffering = false)
-                        }
-                    }
-                    updateMediaSessionPlaybackState()
-                }
-                false
+                mainHandler.post(progressRunnable)
             }
             setOnCompletionListener { player ->
                 if (player !== mediaPlayer) return@setOnCompletionListener
-                if (live) {
-                    radioFailure()
-                    return@setOnCompletionListener
-                }
                 val st = _state.value
                 if (st.saveProgress) PodcastStorage.savePosition(this@PodcastPlaybackService, st.episodeId, st.durationMs, st.durationMs)
                 if (st.repeatCurrent) {
@@ -432,10 +412,6 @@ class PodcastPlaybackService : Service() {
             setOnErrorListener { player, _, _ ->
                 if (player !== mediaPlayer) return@setOnErrorListener true
                 mainHandler.removeCallbacks(loadTimeout)
-                if (live) {
-                    radioFailure()
-                    return@setOnErrorListener true
-                }
                 _state.value = _state.value.copy(
                     isBuffering = false,
                     isPlaying = false,
@@ -451,18 +427,12 @@ class PodcastPlaybackService : Service() {
             if (offlineAvailable) {
                 mp.setDataSource(localFile.absolutePath)
             } else {
-                if (live) mp.setDataSource(this, android.net.Uri.parse(safeUrl), mapOf("Icy-MetaData" to "0", "Accept" to "audio/mpeg", "User-Agent" to "Dhikri/Android"))
-                else mp.setDataSource(safeUrl)
+                mp.setDataSource(safeUrl)
             }
-            if (live) mainHandler.postDelayed(radioTimeout, 12_000L)
-            else mainHandler.postDelayed(loadTimeout, 20_000L)
+            mainHandler.postDelayed(loadTimeout, 20_000L)
             mp.prepareAsync()
         }.onFailure {
             mainHandler.removeCallbacks(loadTimeout)
-            if (live) {
-                radioFailure()
-                return
-            }
             _state.value = _state.value.copy(
                 isBuffering = false,
                 isPlaying = false,
@@ -470,6 +440,49 @@ class PodcastPlaybackService : Service() {
             )
             updateForegroundNotification()
         }
+    }
+
+    // Keep streaming independent from seekable tracks and saved podcast positions.
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun startLiveStream(url: String) {
+        runCatching {
+            val player = ExoPlayer.Builder(applicationContext).build()
+            livePlayer = player
+            player.setWakeMode(androidx.media3.common.C.WAKE_MODE_LOCAL)
+            player.addListener(object : Player.Listener {
+                override fun onIsPlayingChanged(isPlaying: Boolean) {
+                    if (livePlayer !== player || pausedForFocus || !isPlaying) return
+                    mainHandler.removeCallbacks(radioTimeout)
+                    mainHandler.removeCallbacks(resetRetries)
+                    mainHandler.postDelayed(resetRetries, 60_000L)
+                    _state.value = _state.value.copy(isPlaying = true, isBuffering = false)
+                    updateMediaSessionPlaybackState()
+                    updateForegroundNotification()
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (livePlayer !== player || pausedForFocus) return
+                    if (playbackState == Player.STATE_ENDED) radioFailure()
+                    else if (playbackState == Player.STATE_BUFFERING && !_state.value.isBuffering) {
+                        _state.value = _state.value.copy(isBuffering = true, isPlaying = false)
+                        mainHandler.removeCallbacks(resetRetries)
+                        mainHandler.removeCallbacks(radioTimeout)
+                        mainHandler.postDelayed(radioTimeout, 15_000L)
+                        updateMediaSessionPlaybackState()
+                    }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    if (livePlayer !== player) return
+                    android.util.Log.w("DhikriRadio", "Stream failed: ${error.errorCodeName}")
+                    radioFailure()
+                }
+            })
+            mainHandler.postDelayed(radioTimeout, 15_000L)
+            player.setMediaItem(MediaItem.fromUri(url))
+            player.prepare()
+            player.play()
+        }.onFailure { radioFailure() }
     }
 
     private fun playQueueAtIndex(index: Int) {
@@ -605,12 +618,10 @@ class PodcastPlaybackService : Service() {
         if (focus != null) getSystemService(AudioManager::class.java).abandonAudioFocus(focus)
         val old = mediaPlayer
         mediaPlayer = null
-        // release() works even during prepareAsync or after a network error.
-        // Closing a stalled HTTP stream may block until its socket times out.
-        if (old != null && _state.value.isRadio) {
-            runCatching { if (old.isPlaying) old.pause() }
-            Thread({ runCatching { old.release() } }, "radio-close").start()
-        } else old?.release()
+        old?.release()
+        val stream = livePlayer
+        livePlayer = null
+        stream?.release()
     }
 
     private fun updateMediaSessionMetadata() {

@@ -27,7 +27,7 @@ class StudyTest {
         assertTrue(names.all{it.meaning.isNotBlank()})
     }
     @Test fun reciterSources() {
-        assertEquals(4,ayahReciters.size)
+        assertEquals(listOf("husary", "minshawy", "abdulbasit"), ayahReciters.map { it.id })
         ayahReciters.forEach {
             val urls=ayahAudioCandidates(it.id,"002","255",262)
             assertTrue(urls.all{u->u.startsWith("https://")})

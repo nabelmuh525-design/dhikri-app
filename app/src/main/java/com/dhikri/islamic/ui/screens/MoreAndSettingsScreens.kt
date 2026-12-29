@@ -74,7 +74,7 @@ fun MoreScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     ModernSectionHeader("العبادات")
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ModernFeatureTile("إذاعة القرآن", "بث مباشر", Icons.Default.Radio, listOf(Color(0xFF24577D), Color(0xFF102440)), Modifier.weight(1f), onOpenRadio)
+                        ModernFeatureTile("الإذاعات الإسلامية", "بث مباشر", Icons.Default.Radio, listOf(Color(0xFF24577D), Color(0xFF102440)), Modifier.weight(1f), onOpenRadio)
                         ModernFeatureTile("إنجازاتي", "نشاط اليوم والأسبوع", Icons.Default.Insights, listOf(Color(0xFF25675F), EmeraldDark), Modifier.weight(1f), onAchievements)
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -929,7 +929,7 @@ fun SourcesAndLicensesScreen(onBack: () -> Unit) {
             item {
                 SourceCard(
                     title = "5. قصص الأنبياء والتلاوات",
-                    body = "سرد بالمعنى مستند إلى القرآن الكريم والتفسير الميسّر الصادر عن مجمع الملك فهد. الآيات في تبويب مستقل، ورابط التفسير يفتح موسوعة القرآن الكريم عند أول آية. تلاوات الآيات والرقية من EveryAyah وQuran Foundation وIslamic Network. محطات الإذاعة من دليل MP3Quran وتُبث عبر backup.qurango.net."
+                    body = "سرد بالمعنى مستند إلى القرآن الكريم والتفسير الميسّر الصادر عن مجمع الملك فهد. الآيات في تبويب مستقل، ورابط التفسير يفتح موسوعة القرآن الكريم عند أول آية. تلاوات الآيات والرقية من EveryAyah وQuran Foundation وIslamic Network. تلاوات الإذاعة من MP3Quran وQuran University. تشمل محطات الدول بثّ الإذاعات ونسخ أوّاب زمان للمدن وبدائل دولية مبيّنة في القائمة."
                 )
             }
             item {

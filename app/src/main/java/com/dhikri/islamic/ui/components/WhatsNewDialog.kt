@@ -133,13 +133,12 @@ object WhatsNewTracker {
     }
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
-        WhatsNewEntry(title = "قصص الأنبياء", description = "اقرأ 48 قصة وموقفًا مع الآيات وروابط التفسير، وتابع القراءة من آخر موضع.", icon = Icons.Default.AutoAwesome),
-        WhatsNewEntry(title = "الإذاعة والتلاوات", description = "إعادة الاتصال تلقائيًا وتحسين الانتقال بين مصادر الصوت.", icon = Icons.Default.AutoAwesome),
-        WhatsNewEntry(title = "المواقيت والواجهة", description = "توحيد إعدادات المواقيت، وتوسيط العناوين، وتحسين الأيقونة وإشعارات التحديث.", icon = Icons.Default.AutoAwesome)
+        WhatsNewEntry(title = "الإذاعات الإسلامية", description = "مشغّل جديد ينتقل إلى بث بديل للقارئ نفسه عند انقطاع الاتصال.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "الدول العربية", description = "تصفّح المحطات ونسخ المدن والبدائل الدولية، واحفظ محطاتك المفضّلة.", icon = Icons.Default.AutoAwesome)
     )
 
     private fun release540(): List<WhatsNewEntry> = listOf(
-        WhatsNewEntry(title = "إذاعة القرآن الكريم", description = "اختر من ١٤ محطة، واحفظ المفضلة واستمع في الخلفية.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "إذاعة القرآن الكريم", description = "اختر من محطات الإذاعة، واحفظ المفضلة واستمع في الخلفية.", icon = Icons.Default.AutoAwesome),
         WhatsNewEntry(title = "إنجازاتي", description = "تابع صفحات المصحف التي تصفّحتها والأذكار المكتملة والتسبيح والاستغفار اليوم وخلال أسبوع.", icon = Icons.Default.AutoAwesome),
         WhatsNewEntry(title = "القائمة والأدوات", description = "افتحها من البطاقة بجانب المفضلة على الرئيسية للوصول إلى الإذاعة والإنجازات.", icon = Icons.Default.AutoAwesome),
         WhatsNewEntry(title = "الرقية والحفظ", description = "تصميم جديد للقراءة والاستماع والتكرار، مع عرض مصادر الرقية وتوضيح أعداد التكرار.", icon = Icons.Default.AutoAwesome),
@@ -148,7 +147,7 @@ object WhatsNewTracker {
 
     private fun release535(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(title = "قصص الأنبياء", description = "اقرأ 36 قصة وموقفاً مع مراجعها واستمع للآيات من آخر موضع وصلت إليه.", icon = Icons.Default.AutoAwesome),
-        WhatsNewEntry(title = "الحفظ والتكرار والرقية", description = "اختر الآيات وعدد التكرارات وأخفِ النص للتسميع، واستمع لآيات الرقية بصوت أحد أربعة قرّاء.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "الحفظ والتكرار والرقية", description = "اختر الآيات وعدد التكرارات وأخفِ النص للتسميع، واستمع لآيات الرقية بصوت القارئ المفضّل.", icon = Icons.Default.AutoAwesome),
         WhatsNewEntry(title = "أسماء الله الحسنى", description = "تصفّح الأسماء ومعانيها واحفظ ما تختاره في المفضلة.", icon = Icons.Default.AutoAwesome),
         WhatsNewEntry(title = "التنبيهات والمظهر", description = "تحكّم بتنبيهات الأذكار والصلاة والاستغفار بشكل مستقل، وجرّب الإشعارات أو فعّل تغيّر الخلفية حسب الوقت من الإعدادات.", icon = Icons.Default.AutoAwesome)
     )

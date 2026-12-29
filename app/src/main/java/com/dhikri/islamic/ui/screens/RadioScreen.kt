@@ -33,11 +33,19 @@ internal fun RadioScreen(onBack: () -> Unit) {
     val tones = LocalTones.current
     val prefs = remember(context) { context.getSharedPreferences("quran_radio", Context.MODE_PRIVATE) }
     var favorites by remember { mutableStateOf(prefs.getStringSet("stars", emptySet()).orEmpty().toSet()) }
-    var onlyStars by rememberSaveable { mutableStateOf(false) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
+    LaunchedEffect(prefs) {
+        val clean = favorites.filter { QuranRadio.find(it) != null }.toSet()
+        if (clean != favorites) {
+            favorites = clean
+            prefs.edit().putStringSet("stars", clean).apply()
+        }
+        if (QuranRadio.find(prefs.getString("last", null).orEmpty()) == null)
+            prefs.edit().remove("last").apply()
+    }
     val playback by PodcastPlaybackService.state.collectAsStateWithLifecycle()
     val live = playback.takeIf { it.isRadio }
     val current = QuranRadio.find(live?.episodeId.orEmpty())
-    val selected = current ?: QuranRadio.find(prefs.getString("last", null).orEmpty()) ?: QuranRadio.stations.first()
     val active = live != null && (live.isPlaying || live.isBuffering || live.waitingForFocus)
     val connectionLabel = when {
         live?.waitingForFocus == true -> "بانتظار انتهاء المقاطعة الصوتية"
@@ -45,12 +53,24 @@ internal fun RadioScreen(onBack: () -> Unit) {
         live.reconnectAttempt > 0 -> "إعادة الاتصال • ${live.reconnectAttempt} من 3"
         else -> "جارٍ الاتصال…"
     }
-    val stations = QuranRadio.stations.filter { !onlyStars || it.trackId in favorites }
+    val stations = QuranRadio.stations.filter {
+        when (tab) {
+            1 -> it.country != null
+            2 -> it.trackId in favorites
+            else -> it.country == null
+        }
+    }
+    val previous = current ?: QuranRadio.find(prefs.getString("last", null).orEmpty())
+    val selected = current?.takeIf { active } ?: previous?.takeIf { it in stations }
+        ?: stations.firstOrNull() ?: QuranRadio.stations.first()
+    val failedHere = current == selected && live?.errorMessage != null
     var startFailed by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
-    LaunchedEffect(live?.errorMessage, startFailed, onlyStars) {
+    LaunchedEffect(live?.errorMessage, startFailed, tab) {
         if (live?.errorMessage != null || startFailed) list.scrollToItem(0)
     }
+
+    LaunchedEffect(tab) { list.scrollToItem(0) }
 
     fun toggle(station: RadioStation) {
         startFailed = false
@@ -65,7 +85,7 @@ internal fun RadioScreen(onBack: () -> Unit) {
 
     Scaffold(
         containerColor = tones.paper,
-        topBar = { DhikriCompactTopBar(title = "إذاعة القرآن الكريم", onBack = onBack) },
+        topBar = { DhikriCompactTopBar(title = "الإذاعات الإسلامية", onBack = onBack) },
         bottomBar = {
             if (active) Surface(color = tones.panel) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(14.dp),
@@ -87,28 +107,33 @@ internal fun RadioScreen(onBack: () -> Unit) {
                     when {
                         live?.isBuffering == true || live?.waitingForFocus == true -> connectionLabel
                         active -> "على الهواء"
-                        live?.errorMessage != null -> "توقف البث"
+                        failedHere -> "توقف البث"
                         else -> "المحطة المختارة"
-                    }, selected.name, "بث مباشر عبر الإنترنت  •  MP3Quran")
+                    }, selected.name, when {
+                        selected.regional -> "بديل دولي • ${selected.country}"
+                        selected.country != null -> "بث مباشر • ${selected.country}"
+                        else -> "تلاوات مباشرة"
+                    })
             }
-            if (startFailed || live?.errorMessage != null) {
+            if (startFailed || failedHere) {
                 item {
                     Text(if (startFailed) "تعذّر بدء المشغّل. حاول مجددًا." else live?.errorMessage.orEmpty(),
                         color = tones.ink)
                 }
             }
-            if (!active) item {
-                Gilded(if (live?.errorMessage != null || startFailed) "إعادة المحاولة" else "تشغيل الإذاعة",
+            if (!active && stations.isNotEmpty()) item {
+                Gilded(if (failedHere || startFailed) "إعادة المحاولة" else "تشغيل الإذاعة",
                     Modifier.fillMaxWidth()) { toggle(selected) }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(selected = !onlyStars, onClick = { onlyStars = false },
-                        label = { Text("كل المحطات") })
-                    FilterChip(selected = onlyStars, onClick = { onlyStars = true },
-                        label = { Text("المفضلة") },
-                        leadingIcon = { Icon(Icons.Default.Star, null, Modifier.size(18.dp)) })
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    listOf("القرّاء", "الدول العربية", "المفضلة").forEachIndexed { index, title ->
+                        FilterChip(selected = tab == index, onClick = { tab = index },
+                            label = { Text(title) })
+                    }
                 }
+                if (tab == 1) Text("تشمل محطات محلية ونسخًا للمدن. البدائل الدولية مميّزة أدناه.",
+                    color = tones.ink, fontSize = 13.sp)
             }
             if (stations.isEmpty()) item {
                 Text("اضغط على النجمة بجانب المحطة لتظهر هنا.", color = tones.ink)
@@ -127,8 +152,13 @@ internal fun RadioScreen(onBack: () -> Unit) {
                             } else Icon(if (playing) Icons.Default.StopCircle else Icons.Default.PlayCircleFilled,
                                 null, tint = tones.accent, modifier = Modifier.size(33.dp))
                         }
-                        Text(station.name, Modifier.weight(1f).padding(horizontal = 6.dp), color = tones.ink,
-                            fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        Column(Modifier.weight(1f).padding(horizontal = 6.dp)) {
+                            station.country?.let { country ->
+                                Text(if (station.regional) "$country • بديل دولي" else country,
+                                    color = tones.accent, fontSize = 14.sp)
+                            }
+                            Text(station.name, color = tones.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                        }
                         IconButton(onClick = {
                             favorites = if (starred) favorites - station.trackId else favorites + station.trackId
                             prefs.edit().putStringSet("stars", favorites).apply()

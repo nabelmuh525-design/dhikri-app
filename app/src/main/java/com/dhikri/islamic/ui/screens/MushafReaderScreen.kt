@@ -78,7 +78,6 @@ internal data class AyahReciter(
 internal val ayahReciters = listOf(
     AyahReciter("husary", "الشيخ محمود خليل الحصري", "الحصري"),
     AyahReciter("minshawy", "الشيخ محمد صديق المنشاوي", "المنشاوي"),
-    AyahReciter("alafasy", "الشيخ مشاري راشد العفاسي", "العفاسي"),
     AyahReciter("abdulbasit", "الشيخ عبد الباسط عبد الصمد", "عبد الباسط")
 )
 
@@ -86,10 +85,6 @@ internal fun ayahAudioCandidates(reciterId: String, s3: String, a3: String, glob
     "minshawy" -> listOf(
         "https://everyayah.com/data/Minshawy_Murattal_128kbps/$s3$a3.mp3",
         "https://cdn.islamic.network/quran/audio/128/ar.minshawi/$globalAyahId.mp3"
-    )
-    "alafasy" -> listOf(
-        "https://everyayah.com/data/Alafasy_128kbps/$s3$a3.mp3",
-        "https://cdn.islamic.network/quran/audio/128/ar.alafasy/$globalAyahId.mp3"
     )
     "abdulbasit" -> listOf(
         "https://everyayah.com/data/Abdul_Basit_Murattal_64kbps/$s3$a3.mp3",

@@ -132,7 +132,7 @@ internal const val Basmala = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰن
     var at by rememberSaveable { mutableIntStateOf((bookmark?.let{store.getInt(it,0)} ?: 0).coerceIn(lines.indices)) }
     var round by rememberSaveable { mutableIntStateOf(1) }
     var localReader by rememberSaveable { mutableIntStateOf(0) }
-    val reader=if(onReader==null) localReader else readerIndex
+    val reader=(if(onReader==null) localReader else readerIndex).coerceIn(ayahReciters.indices)
     var revealed by remember(at,reader) { mutableStateOf(false) }
     var hide by rememberSaveable { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
@@ -289,7 +289,7 @@ internal const val Basmala = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰن
                         readerIndex=reader,onReader={reader=it}) }
                 } else {
                     ReadingBanner(R.drawable.quran_stand,"مقطع الحفظ","سورة "+chapter.nameArabic,
-                        "من الآية $start إلى $end  •  ${ayahReciters[reader].shortLabel}")
+                        "من الآية $start إلى $end  •  ${ayahReciters[reader.coerceIn(ayahReciters.indices)].shortLabel}")
                     Panel {
                         Choose("السورة",chapters.map{it.nameArabic},chapters.indexOf(chapter)){
                             id=chapters[it].id; start=1; end=chapters[it].ayahCount

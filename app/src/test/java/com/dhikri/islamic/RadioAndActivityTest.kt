@@ -17,14 +17,25 @@ class RadioAndActivityTest {
 
     @Test fun onlyPinnedStreamsWithUniqueIds() {
         val stations = QuranRadio.stations
-        assertEquals(14, stations.size)
+        assertEquals(22, stations.mapNotNull { it.country }.distinct().size)
+        assertEquals(12, stations.count { it.country == null })
+        assertNull(QuranRadio.find("radio_79"))
+        assertNull(QuranRadio.find("radio_108"))
         assertEquals(stations.size, stations.distinctBy { it.trackId }.size)
         assertEquals(stations.size, stations.distinctBy { it.stream }.size)
         stations.forEach {
             val uri = URI(it.stream)
             assertEquals("https", uri.scheme)
-            assertEquals("backup.qurango.net", uri.rawAuthority)
-            assertTrue(uri.path.matches(Regex("/radio/[a-z_]+")))
+            assertTrue(uri.host in setOf("backup.qurango.net","serverkw.quran-uni.com","jrtv-live.ercdn.net",
+                "streaming.zaytonatube.com","awwabradio.com","audio.osina.cloud","l3.itworkscdn.net",
+                "halo.streamerr.co","tijaniyyah.asuscomm.com","webradio1.tda.dz","stream.zeno.fm"))
+            if (it.country == null) {
+                assertEquals("backup.qurango.net", uri.host)
+                assertTrue(uri.path.matches(Regex("/radio/[a-z_]+")))
+                assertEquals("serverkw.quran-uni.com", URI(it.source(1)).host)
+                assertEquals("https", URI(it.source(1)).scheme)
+                assertEquals(it.stream, it.source(2))
+            }
             assertSame(it, QuranRadio.find(it.trackId))
         }
         assertEquals("محمود خليل الحصري", QuranRadio.find("radio_74")?.name)
