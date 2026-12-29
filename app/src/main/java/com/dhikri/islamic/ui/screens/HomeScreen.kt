@@ -5,6 +5,18 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.structuralEqualityPolicy
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -86,11 +98,14 @@ fun HomeScreen(
     onOpenHijri: () -> Unit
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val todayTasbih by viewModel.todayTasbihTotal.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val updateMessage by viewModel.updateStatusMsg.collectAsState()
     val availableUpdate by viewModel.availableUpdate.collectAsState()
-    val activePlayback by PodcastPlaybackService.state.collectAsState()
+    // The mini player has no timeline. Ignore position ticks while the same track plays.
+    val miniPlayer = remember {
+        PodcastPlaybackService.state.map { it.copy(currentPositionMs = 0) }.distinctUntilChanged()
+    }
+    val activePlayback by miniPlayer.collectAsStateWithLifecycle(PodcastPlaybackService.state.value)
     val updateProgress by viewModel.updateProgress.collectAsState()
     val context = LocalContext.current
 
@@ -109,21 +124,23 @@ fun HomeScreen(
             delay(1_000L)
         }
     }
-    val prayerSchedule = remember(settings.prayerCityName, nowMillis / 1000L) {
-        PrayerTimesCalculator.computeSchedule(settings.prayerCityName, nowMillis)
+    // Prayer times are rounded to minutes. Only the countdown reads the second tick.
+    val minute by remember { derivedStateOf(structuralEqualityPolicy()) { nowMillis / 60_000L } }
+    val prayerSchedule = remember(settings.prayerCityName, minute) {
+        PrayerTimesCalculator.computeSchedule(settings.prayerCityName, minute * 60_000L)
     }
 
-    val datePillText = remember(prayerSchedule.city, nowMillis / 60_000L) {
+    val datePillText = remember(prayerSchedule.city, minute) {
         SimpleDateFormat("EEEE • d MMMM yyyy", Locale("ar")).apply {
             timeZone = java.util.TimeZone.getTimeZone(prayerSchedule.city.timeZoneId)
-        }.format(Date(nowMillis))
+        }.format(Date(minute * 60_000L))
     }
     val navy = tones.paper
     val next = prayerSchedule.nextPrayer
 
     BoxWithConstraints(Modifier.fillMaxSize().background(navy)) {
-        val phase = remember(settings.timedScene, prayerSchedule.city, nowMillis / 60000L) {
-            if (settings.timedScene) scenePhase(prayerSchedule.city, nowMillis) else null
+        val phase = remember(settings.timedScene, prayerSchedule.city, minute) {
+            if (settings.timedScene) scenePhase(prayerSchedule.city, minute * 60_000L) else null
         }
         val nightScene = if (phase == null) effectiveDark else phase == "night"
         Image(painterResource(if (nightScene) R.drawable.royal_night else R.drawable.royal_day),
@@ -179,8 +196,7 @@ fun HomeScreen(
                             Rosette()
                             Text("باقي على صلاة ${next.nameArabic}", color = tones.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(PrayerTimesCalculator.formatCountdown(prayerSchedule.millisRemaining),
-                                    color = tones.ink, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+                                HomeCountdown(next.timeMillis, tones.ink) { nowMillis }
                             }
                         }
                     }
@@ -392,7 +408,6 @@ fun HomeScreen(
                     HomeTile("المفضلة", if (tones.dark) R.drawable.glass_star else R.drawable.glass_day_star, onOpenFavorites)
                     HomeTile("القائمة والأدوات", if (tones.dark) R.drawable.glass_tools else R.drawable.glass_day_tools, onOpenMore)
                 }
-                if (todayTasbih > 0) Text("اليوم: $todayTasbih تسبيحة", Modifier.royalGlass(tones.dark).clickable { onOpenTasbih() }.padding(horizontal = 24.dp, vertical = 12.dp), color = tones.ink)
             }
             Spacer(Modifier.height(14.dp))
 
@@ -406,12 +421,44 @@ fun HomeScreen(
 }
 
 @Composable
+private fun HomeCountdown(deadline: Long, color: Color, now: () -> Long) {
+    Text(PrayerTimesCalculator.formatCountdown((deadline - now()).coerceAtLeast(0L)),
+        color = color, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+}
+
+@Composable
 private fun RowScope.HomeTile(label: String, @androidx.annotation.DrawableRes icon: Int, action: () -> Unit) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var pressed by remember { mutableStateOf(false) }
+    val scale = animateFloatAsState(
+        targetValue = if (pressed) .958f else 1f,
+        animationSpec = tween(if (pressed) 75 else 135),
+        label = "Home shortcut press"
+    )
     Column(
-        modifier = Modifier.weight(1f).clip(RoundedCornerShape(13.dp))
+        modifier = Modifier.weight(1f)
+            // Observe without consuming input so a vertical swipe still scrolls the page.
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    pressed = true
+                    try {
+                        waitForUpOrCancellation(pass = PointerEventPass.Initial)
+                    } finally {
+                        pressed = false
+                    }
+                }
+            }
+            .graphicsLayer {
+                scaleX = scale.value
+                scaleY = scale.value
+            }
+            .clip(RoundedCornerShape(13.dp))
             .royalGlass(tones.dark, crown = true)
-            .clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = action)
+            .clickable(role = androidx.compose.ui.semantics.Role.Button) {
+                if (lifecycle.currentState == Lifecycle.State.RESUMED) action()
+            }
             .padding(start = 5.dp, end = 5.dp, top = 13.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

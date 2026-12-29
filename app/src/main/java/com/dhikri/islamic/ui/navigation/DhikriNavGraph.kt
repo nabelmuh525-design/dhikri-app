@@ -2,6 +2,7 @@ package com.dhikri.islamic.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -172,9 +173,17 @@ fun DhikriAppShell(
                 navController = navController,
                 startDestination = BottomTab.Home.route,
                 modifier = Modifier.fillMaxSize(),
-                enterTransition = { fadeIn(animationSpec = tween(160)) },
+                enterTransition = {
+                    if (initialState.destination.route == BottomTab.Home.route) {
+                        fadeIn(tween(140)) + slideInVertically(tween(190)) { it / 38 }
+                    } else fadeIn(tween(160))
+                },
                 exitTransition = { fadeOut(animationSpec = tween(140)) },
-                popEnterTransition = { fadeIn(animationSpec = tween(160)) },
+                popEnterTransition = {
+                    if (targetState.destination.route == BottomTab.Home.route) {
+                        fadeIn(tween(145)) + slideInVertically(tween(175)) { -it / 55 }
+                    } else fadeIn(tween(160))
+                },
                 popExitTransition = { fadeOut(animationSpec = tween(140)) }
             ) {
                 composable(BottomTab.Home.route) {
