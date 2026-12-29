@@ -133,7 +133,9 @@ object WhatsNewTracker {
     }
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
-        WhatsNewEntry(title = "الشاشة الرئيسية", description = "ثبات البطاقات عند الضغط والانتقال بين الصفحات، وعودة زر الوضع النهاري والليلي بجانب التاريخ.", icon = Icons.Default.AutoAwesome)
+        WhatsNewEntry(title = "قصص الأنبياء", description = "اقرأ 48 قصة وموقفًا مع الآيات وروابط التفسير، وتابع القراءة من آخر موضع.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "الإذاعة والتلاوات", description = "إعادة الاتصال تلقائيًا وتحسين الانتقال بين مصادر الصوت.", icon = Icons.Default.AutoAwesome),
+        WhatsNewEntry(title = "المواقيت والواجهة", description = "توحيد إعدادات المواقيت، وتوسيط العناوين، وتحسين الأيقونة وإشعارات التحديث.", icon = Icons.Default.AutoAwesome)
     )
 
     private fun release540(): List<WhatsNewEntry> = listOf(

@@ -65,7 +65,7 @@ internal fun ArchScene(id:Int,title:String,button:String,action:()->Unit) {
             Box(Modifier.fillMaxWidth().height(236.dp).clip(MasjidArch).border(1.dp,tones.accent,MasjidArch)) {
                 Artwork(id,Modifier.matchParentSize())
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(tones.paper,tones.paper.copy(.65f),Color.Transparent,Color.Transparent,tones.paper.copy(.65f)))))
-                Text(title,Modifier.align(Alignment.TopCenter).padding(top=47.dp),color=tones.ink,fontWeight=FontWeight.Bold,fontSize=24.sp)
+                Text(title,Modifier.align(Alignment.TopCenter).padding(top=47.dp),textAlign=TextAlign.Center,color=tones.ink,fontWeight=FontWeight.Bold,fontSize=24.sp)
             }
             Spacer(Modifier.height(8.dp))
             Gilded(button,Modifier.fillMaxWidth(.8f),action)

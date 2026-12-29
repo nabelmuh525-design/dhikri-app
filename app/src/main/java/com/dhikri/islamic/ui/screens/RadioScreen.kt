@@ -38,7 +38,13 @@ internal fun RadioScreen(onBack: () -> Unit) {
     val live = playback.takeIf { it.isRadio }
     val current = QuranRadio.find(live?.episodeId.orEmpty())
     val selected = current ?: QuranRadio.find(prefs.getString("last", null).orEmpty()) ?: QuranRadio.stations.first()
-    val active = live != null && (live.isPlaying || live.isBuffering)
+    val active = live != null && (live.isPlaying || live.isBuffering || live.waitingForFocus)
+    val connectionLabel = when {
+        live?.waitingForFocus == true -> "بانتظار انتهاء المقاطعة الصوتية"
+        live?.isBuffering != true -> "بث مباشر"
+        live.reconnectAttempt > 0 -> "إعادة الاتصال • ${live.reconnectAttempt} من 3"
+        else -> "جارٍ الاتصال…"
+    }
     val stations = QuranRadio.stations.filter { !onlyStars || it.trackId in favorites }
     var startFailed by remember { mutableStateOf(false) }
     val list = rememberLazyListState()
@@ -65,7 +71,7 @@ internal fun RadioScreen(onBack: () -> Unit) {
                 Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(if (live?.isBuffering == true) "جارٍ الاتصال…" else "بث مباشر",
+                        Text(connectionLabel,
                             color = tones.accent, fontSize = 13.sp)
                         Text(selected.name, color = tones.ink, fontWeight = FontWeight.Bold)
                     }
@@ -79,7 +85,7 @@ internal fun RadioScreen(onBack: () -> Unit) {
             item {
                 ReadingBanner(if (tones.dark) R.drawable.prayer_lake else R.drawable.dawn,
                     when {
-                        live?.isBuffering == true -> "جارٍ الاتصال…"
+                        live?.isBuffering == true || live?.waitingForFocus == true -> connectionLabel
                         active -> "على الهواء"
                         live?.errorMessage != null -> "توقف البث"
                         else -> "المحطة المختارة"

@@ -181,8 +181,8 @@ private fun CalendarBody(onBack: () -> Unit) {
                         MaterialTheme.colorScheme.background.copy(alpha = .86f),
                         MaterialTheme.colorScheme.background.copy(alpha = .50f), Color.Transparent))))
                     Column(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(heroTitle, color = MaterialTheme.colorScheme.onBackground, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                        Text(gregorian.format(Date(focus.timeInMillis)), color = MaterialTheme.colorScheme.onBackground, fontSize = 16.sp)
+                        Text(heroTitle, textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                        Text(gregorian.format(Date(focus.timeInMillis)), textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onBackground, fontSize = 16.sp)
                     }
                 }
             }

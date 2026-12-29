@@ -182,23 +182,9 @@ fun MushafReaderScreen(
         }
     }
 
-    fun speakArabicMeaning(text: String) {
-        val existing = tts
-        if (existing != null) {
-            existing.speak(text, TextToSpeech.QUEUE_FLUSH, null, "word_meaning")
-            return
-        }
-        var created: TextToSpeech? = null
-        created = TextToSpeech(context) { status ->
-            if (status == TextToSpeech.SUCCESS) {
-                created?.language = Locale("ar")
-                created?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "word_meaning")
-            }
-        }
-        tts = created
-    }
-
+    var speechPending by remember { mutableStateOf(false) }
     fun stopAllAudio(clearStatus: Boolean = true) {
+        speechPending = false
         audioJob?.cancel()
         audioJob = null
         runCatching { mediaPlayer?.stop(); mediaPlayer?.release() }
@@ -211,6 +197,30 @@ fun MushafReaderScreen(
         runCatching { tts?.stop() }
     }
 
+    val stopScreen: () -> Unit = remember { { stopAllAudio() } }
+    DisposableEffect(stopScreen) {
+        onDispose { PodcastPlaybackService.dropScreenAudio(stopScreen) }
+    }
+
+    fun speakArabicMeaning(text: String) {
+        stopAllAudio()
+        PodcastPlaybackService.takeScreenAudio(stopScreen)
+        val existing = tts
+        if (existing != null) {
+            existing.speak(text, TextToSpeech.QUEUE_FLUSH, null, "word_meaning")
+            return
+        }
+        speechPending = true
+        var created: TextToSpeech? = null
+        created = TextToSpeech(context) { status ->
+            if (status == TextToSpeech.SUCCESS && created === tts && speechPending) {
+                created?.language = Locale("ar")
+                created?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "word_meaning")
+            }
+        }
+        tts = created
+    }
+
     fun repeatCountForMode(mode: Int): Int = when (mode) {
         1 -> 1
         2 -> 2
@@ -220,6 +230,7 @@ fun MushafReaderScreen(
     // Fast cached single-ayah pronunciation (64kbps -> ~35KB, downloads in ~0.3s and plays from local cache!)
     fun playAyahPronunciation(surahId: Int, ayahNumber: Int, globalAyahId: Int) {
         stopAllAudio()
+        PodcastPlaybackService.takeScreenAudio(stopScreen)
         remainingRepeats = repeatCountForMode(repeatMode)
         val s3 = "%03d".format(java.util.Locale.ROOT, surahId)
         val a3 = "%03d".format(java.util.Locale.ROOT, ayahNumber)
@@ -282,7 +293,7 @@ fun MushafReaderScreen(
             }
 
             runCatching {
-                PodcastPlaybackService.stopRadioBeforeAudio(context)
+
                 val mp = MediaPlayer().apply {
                     setAudioAttributes(
                         AudioAttributes.Builder()
@@ -1165,8 +1176,8 @@ fun MushafReaderScreen(
 private fun AyahActionChip(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
-    highlighted: Boolean = false,
     modifier: Modifier = Modifier,
+    highlighted: Boolean = false,
     onClick: () -> Unit
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current

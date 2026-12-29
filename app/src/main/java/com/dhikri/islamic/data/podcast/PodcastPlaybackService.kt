@@ -52,7 +52,9 @@ data class PodcastPlaybackState(
     val playbackSpeed: Float = 1.0f,
     val autoPlayNext: Boolean = true,
     val repeatCurrent: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val waitingForFocus: Boolean = false,
+    val reconnectAttempt: Int = 0
 ) {
     val isRadio: Boolean get() = showId == QuranRadio.GROUP
 }
@@ -63,6 +65,17 @@ class PodcastPlaybackService : Service() {
     private var mediaSession: MediaSession? = null
     private val mainHandler = Handler(Looper.getMainLooper())
     private var lastSaveTickMs = 0L
+    private var lastPosition = -1
+    private var advancedAt = 0L
+    private val loadTimeout = Runnable {
+        if (!_state.value.isRadio && _state.value.isBuffering) streamFailure()
+    }
+
+    private fun streamFailure() {
+        val st = _state.value
+        stopAndClose(st.copy(isPlaying = false, isBuffering = false,
+            errorMessage = "تعذّر تشغيل الصوت. تحقّق من الاتصال واضغط للتشغيل مجددًا."))
+    }
 
     private val radioTimeout = Runnable {
         if (_state.value.isRadio && _state.value.isBuffering) radioFailure()
@@ -74,7 +87,30 @@ class PodcastPlaybackService : Service() {
         val manager = getSystemService(AudioManager::class.java)
         val listener = object : AudioManager.OnAudioFocusChangeListener {
             override fun onAudioFocusChange(change: Int) {
-                if (radioFocus === this && change < 0) stopAndClose()
+                if (radioFocus !== this) return
+                when (change) {
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> radioVolume(.2f)
+                    AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
+                        if (_state.value.isPlaying) {
+                            if (runCatching { mediaPlayer?.pause() }.isFailure) { stopAndClose(); return }
+                            pausedForFocus = true
+                            _state.value = _state.value.copy(isPlaying = false, isBuffering = false, waitingForFocus = true)
+                            mainHandler.removeCallbacks(radioTimeout)
+                            updateMediaSessionPlaybackState()
+                        } else stopAndClose()
+                    }
+                    AudioManager.AUDIOFOCUS_GAIN -> {
+                        radioVolume(1f)
+                        if (pausedForFocus) {
+                            pausedForFocus = false
+                            val station = QuranRadio.find(_state.value.episodeId) ?: return
+                            releasePlayer()
+                            startTrack(QuranRadio.GROUP, "إذاعة القرآن الكريم", station.trackId,
+                                station.name, station.stream, "بث مباشر", null, false)
+                        }
+                    }
+                    AudioManager.AUDIOFOCUS_LOSS -> stopAndClose()
+                }
             }
         }
         if (manager.requestAudioFocus(listener, AudioManager.STREAM_MUSIC,
@@ -83,7 +119,36 @@ class PodcastPlaybackService : Service() {
         return true
     }
 
-    private fun radioFailure(message: String = "انقطع البث أو تعذر الاتصال بالمحطة. حاول مجددًا أو اختر محطة أخرى.") {
+    private var pausedForFocus = false
+    private fun radioVolume(level: Float) {
+        runCatching { mediaPlayer?.setVolume(level, level) }
+    }
+    private val resetRetries = Runnable {
+        val st = _state.value
+        if (st.isRadio && st.isPlaying && !st.isBuffering) _state.value = st.copy(reconnectAttempt = 0)
+    }
+    private var pendingRetry: Runnable? = null
+
+    private fun radioFailure(reason: String? = null) {
+        val state = _state.value
+        val station = QuranRadio.find(state.episodeId)
+        val delay = QuranRadio.retryDelay(state.reconnectAttempt)
+        if (reason == null && station != null && delay != null && !pausedForFocus) {
+            releasePlayer()
+            val next = state.copy(isPlaying = false, isBuffering = true,
+                reconnectAttempt = state.reconnectAttempt + 1)
+            _state.value = next
+            updateMediaSessionPlaybackState()
+            updateForegroundNotification()
+            val retry = Runnable {
+                if (_state.value === next) startTrack(QuranRadio.GROUP, next.showTitle,
+                    station.trackId, station.name, station.stream, "بث مباشر", null, false, next.reconnectAttempt)
+            }
+            pendingRetry = retry
+            mainHandler.postDelayed(retry, delay)
+            return
+        }
+        val message = reason ?: "تعذّر استعادة البث. تحقّق من الإنترنت واضغط على المحطة للمحاولة مجددًا."
         val failed = _state.value.copy(isBuffering = false, isPlaying = false, errorMessage = message)
         stopAndClose(failed)
     }
@@ -97,12 +162,21 @@ class PodcastPlaybackService : Service() {
                     val pos = mp.currentPosition.coerceAtLeast(0)
                     val dur = if (mp.duration > 0) mp.duration else cur.durationMs
                     _state.value = cur.copy(currentPositionMs = pos, durationMs = dur)
+                    val tick = android.os.SystemClock.elapsedRealtime()
+                    if (pos != lastPosition) {
+                        lastPosition = pos
+                        advancedAt = tick
+                    }
                     val now = System.currentTimeMillis()
                     if (now - lastSaveTickMs >= 3_000L) {
                         lastSaveTickMs = now
                         if (cur.saveProgress) PodcastStorage.savePosition(this@PodcastPlaybackService, cur.episodeId, pos, dur)
                         updateMediaSessionPlaybackState()
                     }
+                }
+                if (android.os.SystemClock.elapsedRealtime() - advancedAt >= 20_000L) {
+                    streamFailure()
+                    return
                 }
                 mainHandler.postDelayed(this, 500L)
             }
@@ -111,6 +185,7 @@ class PodcastPlaybackService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        activeService = this
         ensureChannel()
         val savedAuto = isAutoPlayNextEnabled(this)
         _state.value = _state.value.copy(autoPlayNext = savedAuto)
@@ -203,7 +278,8 @@ class PodcastPlaybackService : Service() {
         audioUrl: String,
         durationLabel: String,
         directLocalPath: String?,
-        saveProgress: Boolean
+        saveProgress: Boolean,
+        reconnectAttempt: Int = 0
     ) {
         val current = _state.value
         if (current.episodeId == episodeId && mediaPlayer != null) {
@@ -211,6 +287,7 @@ class PodcastPlaybackService : Service() {
             return
         }
 
+        interruptScreen()
         // Persist previous episode position before switching
         persistCurrentPosition()
         releasePlayer()
@@ -243,6 +320,7 @@ class PodcastPlaybackService : Service() {
             episodeId = episodeId,
             episodeTitle = episodeTitle,
             audioUrl = safeUrl,
+            reconnectAttempt = reconnectAttempt,
             durationLabel = durationLabel,
             isOfflineFile = offlineAvailable,
             saveProgress = saveProgress,
@@ -275,6 +353,9 @@ class PodcastPlaybackService : Service() {
             )
             setOnPreparedListener { prepared ->
                 if (prepared !== mediaPlayer) return@setOnPreparedListener
+                mainHandler.removeCallbacks(loadTimeout)
+                lastPosition = -1
+                advancedAt = android.os.SystemClock.elapsedRealtime()
                 mainHandler.removeCallbacks(radioTimeout)
                 val dur = if (live) 0 else prepared.duration.coerceAtLeast(0)
                 if (resumeMs in 1_000 until (dur - 5_000).coerceAtLeast(1_000)) {
@@ -286,7 +367,10 @@ class PodcastPlaybackService : Service() {
                         return@setOnPreparedListener
                     }
                 } else {
-                    prepared.start()
+                    if (runCatching { prepared.start() }.isFailure) {
+                        streamFailure()
+                        return@setOnPreparedListener
+                    }
                     applySpeed(prepared, _state.value.playbackSpeed)
                 }
                 _state.value = _state.value.copy(
@@ -300,14 +384,15 @@ class PodcastPlaybackService : Service() {
                 updateForegroundNotification()
                 mainHandler.removeCallbacks(progressRunnable)
                 if (!live) mainHandler.post(progressRunnable)
+                else mainHandler.postDelayed(resetRetries, 60_000L)
             }
             setOnInfoListener { player, info, _ ->
-                if (live && player === mediaPlayer) {
+                if (live && player === mediaPlayer && !pausedForFocus) {
                     when (info) {
-                        MediaPlayer.MEDIA_INFO_BUFFERING_START -> {
+                        MediaPlayer.MEDIA_INFO_BUFFERING_START -> if (!_state.value.isBuffering) {
                             _state.value = _state.value.copy(isBuffering = true)
                             mainHandler.removeCallbacks(radioTimeout)
-                            mainHandler.postDelayed(radioTimeout, 20_000L)
+                            mainHandler.postDelayed(radioTimeout, 12_000L)
                         }
                         MediaPlayer.MEDIA_INFO_BUFFERING_END -> if (_state.value.isPlaying) {
                             mainHandler.removeCallbacks(radioTimeout)
@@ -346,6 +431,7 @@ class PodcastPlaybackService : Service() {
             }
             setOnErrorListener { player, _, _ ->
                 if (player !== mediaPlayer) return@setOnErrorListener true
+                mainHandler.removeCallbacks(loadTimeout)
                 if (live) {
                     radioFailure()
                     return@setOnErrorListener true
@@ -365,13 +451,14 @@ class PodcastPlaybackService : Service() {
             if (offlineAvailable) {
                 mp.setDataSource(localFile.absolutePath)
             } else {
-                mp.setDataSource(safeUrl)
+                if (live) mp.setDataSource(this, android.net.Uri.parse(safeUrl), mapOf("Icy-MetaData" to "0", "Accept" to "audio/mpeg", "User-Agent" to "Dhikri/Android"))
+                else mp.setDataSource(safeUrl)
             }
-            if (live) {
-                mainHandler.postDelayed(radioTimeout, 20_000L)
-            }
+            if (live) mainHandler.postDelayed(radioTimeout, 12_000L)
+            else mainHandler.postDelayed(loadTimeout, 20_000L)
             mp.prepareAsync()
         }.onFailure {
+            mainHandler.removeCallbacks(loadTimeout)
             if (live) {
                 radioFailure()
                 return
@@ -426,6 +513,8 @@ class PodcastPlaybackService : Service() {
                 _state.value = _state.value.copy(isPlaying = false, currentPositionMs = pos, durationMs = dur)
                 mainHandler.removeCallbacks(progressRunnable)
             } else {
+                interruptScreen()
+                advancedAt = android.os.SystemClock.elapsedRealtime()
                 mp.start()
                 applySpeed(mp, _state.value.playbackSpeed)
                 _state.value = _state.value.copy(isPlaying = true)
@@ -504,6 +593,11 @@ class PodcastPlaybackService : Service() {
 
     @Suppress("DEPRECATION")
     private fun releasePlayer() {
+        mainHandler.removeCallbacks(loadTimeout)
+        pausedForFocus = false
+        pendingRetry?.let { mainHandler.removeCallbacks(it) }
+        pendingRetry = null
+        mainHandler.removeCallbacks(resetRetries)
         mainHandler.removeCallbacks(progressRunnable)
         mainHandler.removeCallbacks(radioTimeout)
         val focus = radioFocus
@@ -512,7 +606,11 @@ class PodcastPlaybackService : Service() {
         val old = mediaPlayer
         mediaPlayer = null
         // release() works even during prepareAsync or after a network error.
-        old?.release()
+        // Closing a stalled HTTP stream may block until its socket times out.
+        if (old != null && _state.value.isRadio) {
+            runCatching { if (old.isPlaying) old.pause() }
+            Thread({ runCatching { old.release() } }, "radio-close").start()
+        } else old?.release()
     }
 
     private fun updateMediaSessionMetadata() {
@@ -650,6 +748,7 @@ class PodcastPlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        if (activeService === this) activeService = null
         persistCurrentPosition()
         releasePlayer()
         if (_state.value.isRadio && _state.value.errorMessage == null) {
@@ -711,8 +810,27 @@ class PodcastPlaybackService : Service() {
             ContextCompat.startForegroundService(context, intent)
         }
 
-        internal fun stopRadioBeforeAudio(context: Context) {
-            if (state.value.isRadio && state.value.errorMessage == null) sendAction(context, ACTION_STOP)
+        // Service commands and screen players share the main looper.
+        private var activeService: PodcastPlaybackService? = null
+        private var screenStop: (() -> Unit)? = null
+
+        internal fun takeScreenAudio(stop: () -> Unit) {
+            interruptScreen()
+            activeService?.let { service ->
+                if (state.value.episodeId.isNotBlank() && state.value.errorMessage == null)
+                    service.stopAndClose()
+            }
+            screenStop = stop
+        }
+
+        internal fun dropScreenAudio(stop: () -> Unit) {
+            if (screenStop === stop) screenStop = null
+        }
+
+        private fun interruptScreen() {
+            val stop = screenStop
+            screenStop = null
+            stop?.invoke()
         }
 
         fun playEpisode(context: Context, show: PodcastShow, episode: PodcastEpisode) {

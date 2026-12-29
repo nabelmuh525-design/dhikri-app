@@ -26,14 +26,14 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 @Composable
 internal fun ReadingBanner(art:Int, label:String, title:String, detail:String) {
     Surface(shape=RoundedCornerShape(24.dp),color=Midnight) {
-        Box(Modifier.fillMaxWidth().heightIn(min=136.dp),contentAlignment=Alignment.BottomStart) {
+        Box(Modifier.fillMaxWidth().heightIn(min=136.dp),contentAlignment=Alignment.Center) {
             Artwork(art, Modifier.matchParentSize())
             Box(Modifier.matchParentSize().background(Brush.horizontalGradient(
                 listOf(Midnight.copy(.42f),Midnight.copy(.91f)))))
-            Column(Modifier.padding(18.dp)) {
-                Text(label,color=SoftGold,fontSize=14.sp,fontWeight=FontWeight.Bold)
-                Text(title,color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
-                Text(detail,color=Color.White,fontSize=15.sp)
+            Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                Text(label,textAlign=TextAlign.Center,color=SoftGold,fontSize=14.sp,fontWeight=FontWeight.Bold)
+                Text(title,textAlign=TextAlign.Center,color=Color.White,fontSize=24.sp,fontWeight=FontWeight.Bold)
+                Text(detail,textAlign=TextAlign.Center,color=Color.White,fontSize=15.sp)
             }
         }
     }

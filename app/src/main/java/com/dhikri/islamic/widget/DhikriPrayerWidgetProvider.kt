@@ -12,6 +12,14 @@ import com.dhikri.islamic.domain.util.PrayerTimesCalculator
 
 class DhikriPrayerWidgetProvider : AppWidgetProvider() {
 
+    companion object {
+        fun refresh(context: Context) {
+            val manager = AppWidgetManager.getInstance(context) ?: return
+            val ids = manager.getAppWidgetIds(android.content.ComponentName(context, DhikriPrayerWidgetProvider::class.java))
+            if (ids.isNotEmpty()) DhikriPrayerWidgetProvider().onUpdate(context, manager, ids)
+        }
+    }
+
     override fun onUpdate(
         context: Context,
         appWidgetManager: AppWidgetManager,
@@ -20,7 +28,8 @@ class DhikriPrayerWidgetProvider : AppWidgetProvider() {
         val prefs = context.getSharedPreferences("dhikri_prayer_alarm_prefs", Context.MODE_PRIVATE)
         val cityName = prefs.getString("city_name", "عمّان") ?: "عمّان"
         val schedule = runCatching {
-            PrayerTimesCalculator.computeSchedule(cityName, System.currentTimeMillis())
+            PrayerTimesCalculator.computeSchedule(cityName, System.currentTimeMillis(),
+                com.dhikri.islamic.data.update.PreAdhanReminderWorker.readConfig(context))
         }.getOrNull()
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {

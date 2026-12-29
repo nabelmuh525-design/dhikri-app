@@ -26,5 +26,12 @@ internal object QuranRadio {
         RadioStation(2, "شيخ أبو بكر الشاطري", "shaik_abu_bakr_al_shatri")
     )
 
+    fun retryDelay(attempt: Int): Long? = when (attempt) {
+        0 -> 1_000L
+        1 -> 3_000L
+        2 -> 6_000L
+        else -> null
+    }
+
     fun find(trackId: String) = stations.firstOrNull { it.trackId == trackId }
 }

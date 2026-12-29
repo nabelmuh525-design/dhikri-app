@@ -3,10 +3,35 @@ package com.dhikri.islamic
 import com.dhikri.islamic.domain.util.*
 import org.junit.Assert.*
 import org.junit.Test
+import com.dhikri.islamic.data.preferences.UserSettings
+import com.dhikri.islamic.data.preferences.prayerConfig
 import java.util.Calendar
 import java.util.TimeZone
 
 class PrayerTimesCalculatorTest {
+    @Test fun prayerSettingsPreserveAllAdjustments() {
+        val settings = UserSettings(asrMadhabKey = "hanafi", highLatitudeRuleKey = "middle_of_night",
+            offsetFajrMin = -2, offsetDhuhrMin = 3, offsetAsrMin = -4,
+            offsetMaghribMin = 5, offsetIshaMin = 6)
+        val config = settings.prayerConfig()
+        assertEquals(AsrMadhab.HANAFI, config.asrMadhab)
+        assertEquals(HighLatitudeRule.MIDDLE_OF_THE_NIGHT, config.highLatitudeRule)
+        assertEquals(PrayerOffsets(-2,3,-4,5,6), config.offsets)
+        assertEquals(PrayerCalculationConfig(), UserSettings().prayerConfig())
+    }
+
+    @Test fun minuteCachePreservesNextPrayerAtTransition() {
+        val city = PrayerTimesCalculator.cityByName("عمّان")
+        val base = dateInCity(city, 2026, 12, 30).timeInMillis
+        val boundary = PrayerTimesCalculator.computeSchedule(city.nameArabic, base).nextPrayer.timeMillis
+        for (delta in listOf(-1L, 0L, 1L, 59_999L)) {
+            val time = boundary + delta
+            val exact = PrayerTimesCalculator.computeSchedule(city.nameArabic, time)
+            val rounded = PrayerTimesCalculator.computeSchedule(city.nameArabic, time / 60000L * 60000L)
+            assertEquals(exact.nextPrayer.timeMillis, rounded.nextPrayer.timeMillis)
+        }
+    }
+
 
     private fun dateInCity(city: PrayerCity, year: Int, month1Based: Int, day: Int): Calendar {
         return Calendar.getInstance(TimeZone.getTimeZone(city.timeZoneId)).apply {

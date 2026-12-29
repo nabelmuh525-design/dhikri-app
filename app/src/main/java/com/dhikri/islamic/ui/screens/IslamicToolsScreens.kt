@@ -704,9 +704,15 @@ fun AudioRecitationsScreen(
         }
     }
 
+    val stopRecitation: () -> Unit = remember { {
+        runCatching { mediaPlayer?.release() }
+        mediaPlayer = null
+        playingSurahId = null
+    } }
     DisposableEffect(Unit) {
         onDispose {
-            runCatching { mediaPlayer?.stop(); mediaPlayer?.release() }
+            PodcastPlaybackService.dropScreenAudio(stopRecitation)
+            stopRecitation()
         }
     }
 
@@ -748,7 +754,7 @@ fun AudioRecitationsScreen(
                 }
             }
 
-            PodcastPlaybackService.stopRadioBeforeAudio(context)
+            PodcastPlaybackService.takeScreenAudio(stopRecitation)
             val mp = MediaPlayer()
             runCatching {
                 mp.setAudioAttributes(
@@ -843,7 +849,7 @@ fun AudioRecitationsScreen(
                             Column(Modifier.weight(1f)) {
                                 Text("${surah.id}. سورة ${surah.nameArabic}", style = MaterialTheme.typography.titleMedium)
                                 Text(
-                                    if (isDownloaded) "محمّلة أوفلاين (${String.format("%.1f MB", file.length() / 1_048_576.0)})"
+                                    if (isDownloaded) "محمّلة أوفلاين (${String.format(java.util.Locale.ROOT, "%.1f MB", file.length() / 1_048_576.0)})"
                                     else "غير محمّلة — متاحة للاستماع أو التحميل",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = if (isDownloaded) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant

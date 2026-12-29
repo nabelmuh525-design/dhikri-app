@@ -95,18 +95,10 @@ object AyahImageShareHelper {
 
             val contentWidth = width - 180
             val formattedText = "﴿ $ayahText ﴾"
-            val layout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                StaticLayout.Builder.obtain(formattedText, 0, formattedText.length, textPaint, contentWidth)
+            val layout = StaticLayout.Builder.obtain(formattedText, 0, formattedText.length, textPaint, contentWidth)
                     .setAlignment(Layout.Alignment.ALIGN_CENTER)
                     .setLineSpacing(18f, 1.35f)
                     .build()
-            } else {
-                @Suppress("DEPRECATION")
-                StaticLayout(
-                    formattedText, textPaint, contentWidth,
-                    Layout.Alignment.ALIGN_CENTER, 1.35f, 18f, false
-                )
-            }
 
             val availableTop = 230f
             val availableBottom = 860f

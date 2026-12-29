@@ -155,7 +155,13 @@ internal const val Basmala = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰن
     LaunchedEffect(playing,reader,at,round) {
         paused=false
         if(!playing) return@LaunchedEffect
-        PodcastPlaybackService.stopRadioBeforeAudio(context)
+        val stop: () -> Unit = {
+            playing = false
+            runCatching { currentPlayer?.pause() }
+            status = ""
+        }
+        PodcastPlaybackService.takeScreenAudio(stop)
+        try {
         status="جارٍ التحميل…"
         val urls=ayahAudioCandidates(ayahReciters[reader].id,line.surahId.toString().padStart(3,'0'),line.ayahNumber.toString().padStart(3,'0'),line.id)
         for(url in urls) {
@@ -172,7 +178,16 @@ internal const val Basmala = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰن
                 player.start()
                 currentPlayer=player
                 status="جاري الاستماع"
-                if(!done.await()) continue
+                var previous = -1
+                var stagnant = 0
+                while (!done.isCompleted) {
+                    if (withTimeoutOrNull(1000L) { done.await() } != null) break
+                    val position = player.currentPosition
+                    stagnant = if (!paused && previous == position) stagnant + 1 else 0
+                    previous = position
+                    if (stagnant >= 15) break
+                }
+                if (!done.isCompleted || !done.await()) continue
                 if(round<repeats) round++
                 else if(at<lines.lastIndex) move(at+1)
                 else {playing=false;finished=true;status="اكتملت التلاوة";if(bookmark!=null) store.edit().remove(bookmark).apply()}
@@ -183,6 +198,9 @@ internal const val Basmala = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰن
         }
         status="تعذّر تحميل التلاوة. تحقق من الإنترنت وأعد المحاولة."
         playing=false
+        } finally {
+            PodcastPlaybackService.dropScreenAudio(stop)
+        }
     }
     val accent=com.dhikri.islamic.ui.theme.LocalTones.current.accent
     val partName=if(ruqyah) RuqyahPlan.chapters[line.surahId].orEmpty()+"  •  " else ""
@@ -327,23 +345,71 @@ internal const val Basmala = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰن
         if(story==null) LazyColumn(Modifier.padding(pad),state=list,contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             itemsIndexed(tales,key={_,t->t.key}) { i,t ->
                 Surface(onClick={selected=i},shape=RoundedCornerShape(22.dp)) {
-                    Box(Modifier.fillMaxWidth().heightIn(min=164.dp),contentAlignment=Alignment.BottomStart){
+                    Box(Modifier.fillMaxWidth().heightIn(min=164.dp),contentAlignment=Alignment.BottomCenter){
                         Artwork(t.art,Modifier.matchParentSize())
                         Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(Color.Transparent,Midnight))))
-                        Column(Modifier.padding(18.dp)){
-                            Text(t.title,fontSize=23.sp,color=Color.White)
-                            Text(t.reference,color=Color(0xffffd579))
+                        Column(Modifier.fillMaxWidth().padding(18.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                            Text(t.title,textAlign=TextAlign.Center,fontSize=23.sp,color=Color.White)
+                            Text(t.reference,textAlign=TextAlign.Center,color=Color(0xffffd579))
                         }
                     }
                 }
             }
         } else key(story.key) {
             val lines=verses(vm,story.id).filter{it.ayahNumber in story.range}
-            Column(Modifier.padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-                Text("ملخّص بالمعنى",color=MaterialTheme.colorScheme.primary)
-                Text(story.summary,fontSize=19.sp,lineHeight=34.sp)
-                Text("المصدر: القرآن الكريم • "+story.reference,color=MaterialTheme.colorScheme.primary)
-                Panel {Session(lines,bookmark=story.mark)}
+            var mode by rememberSaveable { mutableIntStateOf(0) }
+            val store = prefs()
+            val positionKey = "reading_${story.key}"
+            val reading = rememberScrollState(store.getInt(positionKey, 0).coerceAtLeast(0))
+            val lifecycle = LocalLifecycleOwner.current.lifecycle
+            DisposableEffect(reading, lifecycle) {
+                fun savePosition() {
+                    store.edit().putInt(positionKey, reading.value).apply()
+                }
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_STOP) savePosition()
+                }
+                lifecycle.addObserver(observer)
+                onDispose { lifecycle.removeObserver(observer); savePosition() }
+            }
+            val scripture = rememberScrollState()
+            val audio = rememberScrollState()
+            val uri = androidx.compose.ui.platform.LocalUriHandler.current
+            val context = LocalContext.current
+            Column(Modifier.padding(pad).fillMaxSize().padding(horizontal = 16.dp)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                    listOf("القصة", "الآيات", "الاستماع").forEachIndexed { index, label ->
+                        FilterChip(selected = mode == index, onClick = { mode = index }, label = { Text(label) })
+                    }
+                }
+                Column(Modifier.fillMaxWidth().weight(1f)
+                    .verticalScroll(when (mode) { 0 -> reading; 1 -> scripture; else -> audio })
+                    .padding(vertical = 16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    if (mode == 0 && story.title != story.heading) {
+                        Text(story.heading, fontSize = 23.sp, lineHeight = 34.sp, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Text(story.reference, color = MaterialTheme.colorScheme.primary)
+                    when (mode) {
+                        0 -> {
+                            Text("سرد بالمعنى مستند إلى القرآن الكريم والتفسير الميسّر",fontSize=14.sp)
+                            story.paragraphs.forEach { Text(it,fontSize=20.sp,lineHeight=37.sp) }
+                            OutlinedButton(onClick = { mode = 1 }) { Text("قراءة الآيات كاملة") }
+                        }
+                        1 -> {
+                            if (lines.isEmpty()) CircularProgressIndicator()
+                            lines.forEach { verse ->
+                                Text(verse.textHafsV20, fontFamily=com.dhikri.islamic.ui.theme.HafsFontFamily,
+                                    fontSize=25.sp, lineHeight=48.sp)
+                                Text("الآية ${verse.ayahNumber}", color=MaterialTheme.colorScheme.primary)
+                            }
+                        }
+                        else -> Panel { Session(lines,bookmark=story.mark) }
+                    }
+                    TextButton(onClick = {
+                        runCatching { uri.openUri("https://quranenc.com/ar/browse/arabic_moyassar/${story.id}/${story.range.first}") }
+                            .onFailure { android.widget.Toast.makeText(context,"تعذر فتح التفسير في المتصفح",android.widget.Toast.LENGTH_SHORT).show() }
+                    }) { Text("التفسير الميسّر • مجمع الملك فهد ↗") }
+                }
             }
         }
     }

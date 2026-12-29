@@ -363,7 +363,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                     shape=RoundedCornerShape(17.dp),border=BorderStroke(1.dp,tones.accent.copy(.7f))) {
                                     Column(horizontalAlignment=Alignment.CenterHorizontally) {
                                         Artwork(covers[slot],Modifier.fillMaxWidth().height(114.dp))
-                                        Text(show.titleArabic,Modifier.padding(6.dp),color=primaryText,fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
+                                        Text(show.titleArabic,Modifier.padding(6.dp),textAlign=androidx.compose.ui.text.style.TextAlign.Center,color=primaryText,fontSize=15.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
                                         Text(show.hostArabic,Modifier.padding(5.dp),fontSize=12.sp,color=secondaryText,maxLines=1,overflow=TextOverflow.Ellipsis)
                                     }
                                 }

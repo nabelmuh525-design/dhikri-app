@@ -264,3 +264,13 @@ class UserSettingsRepository(private val context: Context) {
         }
     }
 }
+
+internal fun UserSettings.prayerConfig() = com.dhikri.islamic.domain.util.PrayerCalculationConfig(
+    method = com.dhikri.islamic.domain.util.CalculationMethod.fromKey(calculationMethodKey),
+    asrMadhab = com.dhikri.islamic.domain.util.AsrMadhab.fromKey(asrMadhabKey),
+    highLatitudeRule = com.dhikri.islamic.domain.util.HighLatitudeRule.fromKey(highLatitudeRuleKey),
+    offsets = com.dhikri.islamic.domain.util.PrayerOffsets(
+        fajr = offsetFajrMin, dhuhr = offsetDhuhrMin, asr = offsetAsrMin,
+        maghrib = offsetMaghribMin, isha = offsetIshaMin
+    )
+)

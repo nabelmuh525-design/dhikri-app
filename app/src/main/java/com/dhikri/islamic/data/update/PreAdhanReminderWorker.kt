@@ -131,6 +131,7 @@ class PreAdhanReminderWorker(
                 .apply()
 
             ensureScheduledOnStartup(context)
+            com.dhikri.islamic.widget.DhikriPrayerWidgetProvider.refresh(context)
         }
 
         fun ensureScheduledOnStartup(context: Context) {
@@ -148,7 +149,7 @@ class PreAdhanReminderWorker(
             scheduleNextPostPrayerDhikr(context, city)
         }
 
-        private fun readConfig(context: Context): PrayerCalculationConfig {
+        internal fun readConfig(context: Context): PrayerCalculationConfig {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             return PrayerCalculationConfig(
                 method = CalculationMethod.fromKey(prefs.getString(KEY_METHOD, "jordan_awqaf")),

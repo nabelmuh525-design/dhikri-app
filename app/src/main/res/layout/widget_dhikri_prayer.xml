@@ -19,7 +19,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="ذِكري • الصلاة القادمة"
+            android:text="@string/widget_title"
             android:textColor="#D4AF37"
             android:textSize="13sp"
             android:textStyle="bold" />
@@ -28,7 +28,7 @@
             android:id="@+id/widget_city"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="عمّان"
+            android:text="@string/widget_city"
             android:textColor="#CBD7E8"
             android:textSize="11sp" />
     </LinearLayout>
@@ -45,7 +45,7 @@
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:text="الفجر"
+            android:text="@string/widget_prayer"
             android:textColor="#FFFFFF"
             android:textSize="22sp"
             android:textStyle="bold" />
@@ -54,7 +54,7 @@
             android:id="@+id/widget_prayer_time"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="--:--"
+            android:text="@string/widget_time"
             android:textColor="#F6EBD1"
             android:textSize="20sp"
             android:textStyle="bold" />
@@ -65,7 +65,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
-        android:text="اضغط لفتح المصحف ومواقيت الصلاة"
+        android:text="@string/widget_hint"
         android:textColor="#B8C7DC"
         android:textSize="11sp" />
 </LinearLayout>

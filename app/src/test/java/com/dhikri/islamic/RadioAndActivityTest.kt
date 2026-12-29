@@ -11,6 +11,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class RadioAndActivityTest {
+    @Test fun radioRetriesAreBounded() {
+        assertEquals(listOf(1000L,3000L,6000L,null,null), (0..4).map(QuranRadio::retryDelay))
+    }
+
     @Test fun onlyPinnedStreamsWithUniqueIds() {
         val stations = QuranRadio.stations
         assertEquals(14, stations.size)

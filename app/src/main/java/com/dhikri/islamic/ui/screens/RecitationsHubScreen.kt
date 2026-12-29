@@ -631,11 +631,11 @@ fun RecitationsHubScreen(
                         .clickable { selectedReciter = reader }) {
                         Artwork(tones.scene, Modifier.matchParentSize())
                         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-                            tones.surface(Color(0x22031930)), tones.surface(Color(0xF0031930))))).padding(20.dp)) {
+                            tones.surface(Color(0x22031930)), tones.surface(Color(0xF0031930))))).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Default.Headphones, null, tint = tones.accent, modifier = Modifier.size(32.dp))
                             Spacer(Modifier.height(32.dp))
-                            Text(reader.nameArabic, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = tones.ink)
-                            Text("${reader.styleArabic}  •  تصفّح السور", color = tones.accent, fontSize = 14.sp)
+                            Text(reader.nameArabic, textAlign = TextAlign.Center, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = tones.ink)
+                            Text("${reader.styleArabic}  •  تصفّح السور", textAlign = TextAlign.Center, color = tones.accent, fontSize = 14.sp)
                         }
                     }
                 }
@@ -702,19 +702,19 @@ fun RecitationsHubScreen(
                     Box(Modifier.fillMaxWidth()) {
                         Artwork(tones.scene, Modifier.matchParentSize())
                         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
-                            tones.surface(Color(0x77021226)), tones.paper))).statusBarsPadding().padding(16.dp)) {
+                            tones.surface(Color(0x77021226)), tones.paper))).statusBarsPadding().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton({ selectedReciter = null; searchSurah = "" }) {
                                     Icon(Icons.Default.ArrowForward, "رجوع", tint = tones.accent)
                                 }
-                                Text("مكتبة التلاوات", Modifier.weight(1f), color = tones.accent)
+                                Text("مكتبة التلاوات", Modifier.weight(1f), textAlign = TextAlign.Center, color = tones.accent)
                                 if (playingSurahId != null) IconButton({ stopPlayback() }) {
                                     Icon(Icons.Default.StopCircle, "إيقاف", tint = tones.accent)
-                                }
+                                } else Spacer(Modifier.width(48.dp))
                             }
                             Spacer(Modifier.height(28.dp))
-                            Text(currentReciter.nameArabic, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = tones.ink)
-                            Text(currentReciter.styleArabic, color = tones.accent)
+                            Text(currentReciter.nameArabic, textAlign = TextAlign.Center, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = tones.ink)
+                            Text(currentReciter.styleArabic, textAlign = TextAlign.Center, color = tones.accent)
                         }
                     }
                 }

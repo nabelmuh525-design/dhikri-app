@@ -291,7 +291,7 @@ fun DownloadCenterScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("المحتوى المحمّل دون إنترنت", color = tones.accent, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
                             Text(
-                                "الحزم المثبّتة: $installedCount من ${packages.size}  •  الحجم: ${String.format("%.2f MB", installedMb)}",
+                                "الحزم المثبّتة: $installedCount من ${packages.size}  •  الحجم: ${String.format(java.util.Locale.ROOT, "%.2f MB", installedMb)}",
                                 color = tones.ink.copy(alpha = 0.92f),
                                 fontSize = 13.sp
                             )
@@ -301,7 +301,7 @@ fun DownloadCenterScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
             }
 
             items(packages, key = { it.packageKey }) { pkg ->
-                val sizeMb = String.format("%.2f MB", pkg.sizeBytes / 1_048_576.0)
+                val sizeMb = String.format(java.util.Locale.ROOT, "%.2f MB", pkg.sizeBytes / 1_048_576.0)
                 val isInstalled = pkg.status == "INSTALLED"
                 val statusArabic = when (pkg.status) {
                     "INSTALLED" -> "محمّل"
@@ -929,7 +929,7 @@ fun SourcesAndLicensesScreen(onBack: () -> Unit) {
             item {
                 SourceCard(
                     title = "5. قصص الأنبياء والتلاوات",
-                    body = "ملخّصات القصص بالمعنى. تظهر السورة والآيات مع كل قصة للرجوع إلى النص القرآني. تلاوات الآيات والرقية من EveryAyah وQuran Foundation وIslamic Network. محطات الإذاعة من دليل MP3Quran وتُبث عبر backup.qurango.net."
+                    body = "سرد بالمعنى مستند إلى القرآن الكريم والتفسير الميسّر الصادر عن مجمع الملك فهد. الآيات في تبويب مستقل، ورابط التفسير يفتح موسوعة القرآن الكريم عند أول آية. تلاوات الآيات والرقية من EveryAyah وQuran Foundation وIslamic Network. محطات الإذاعة من دليل MP3Quran وتُبث عبر backup.qurango.net."
                 )
             }
             item {

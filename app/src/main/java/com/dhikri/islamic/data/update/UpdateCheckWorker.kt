@@ -79,6 +79,7 @@ class UpdateCheckWorker(
             )
         }
 
+        @Synchronized
         fun notifyIfNew(context: Context, version: String) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val lastNotified = prefs.getString(KEY_LAST_NOTIFIED, null)
@@ -90,6 +91,7 @@ class UpdateCheckWorker(
         }
 
         fun showUpdateNotification(context: Context, version: String): Boolean {
+            if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 val granted = ContextCompat.checkSelfPermission(
                     context,
@@ -108,6 +110,8 @@ class UpdateCheckWorker(
                 }
                 val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 manager.createNotificationChannel(channel)
+                val actual = manager.getNotificationChannel(CHANNEL_ID) ?: return false
+                if (actual.importance == NotificationManager.IMPORTANCE_NONE) return false
             }
 
             val token = java.util.UUID.randomUUID().toString()

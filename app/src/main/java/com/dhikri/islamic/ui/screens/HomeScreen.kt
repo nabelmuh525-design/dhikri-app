@@ -1,5 +1,7 @@
 package com.dhikri.islamic.ui.screens
 
+import com.dhikri.islamic.data.preferences.prayerConfig
+
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -121,8 +123,8 @@ fun HomeScreen(
     }
     // Prayer times are rounded to minutes. Only the countdown reads the second tick.
     val minute by remember { derivedStateOf(structuralEqualityPolicy()) { nowMillis / 60_000L } }
-    val prayerSchedule = remember(settings.prayerCityName, minute) {
-        PrayerTimesCalculator.computeSchedule(settings.prayerCityName, minute * 60_000L)
+    val prayerSchedule = remember(settings, minute) {
+        PrayerTimesCalculator.computeSchedule(settings.prayerCityName, minute * 60_000L, settings.prayerConfig())
     }
 
     val datePillText = remember(prayerSchedule.city, minute) {
@@ -298,7 +300,13 @@ fun HomeScreen(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (activePlayback.isRadio && activePlayback.isBuffering) "جارٍ الاتصال بالمحطة…" else activePlayback.showTitle,
+                                    text = when {
+                                        activePlayback.waitingForFocus -> "بانتظار انتهاء المقاطعة الصوتية"
+                                        activePlayback.isRadio && activePlayback.isBuffering && activePlayback.reconnectAttempt > 0 ->
+                                            "إعادة الاتصال • ${activePlayback.reconnectAttempt} من 3"
+                                        activePlayback.isRadio && activePlayback.isBuffering -> "جارٍ الاتصال بالمحطة…"
+                                        else -> activePlayback.showTitle
+                                    },
                                     color = tones.accent,
                                     fontSize = 10.5.sp,
                                     maxLines = 1,
@@ -520,8 +528,9 @@ fun PrayerTimesScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
             delay(1_000L)
         }
     }
-    val prayerSchedule = remember(settings.prayerCityName, nowMillis / 1000L) {
-        PrayerTimesCalculator.computeSchedule(settings.prayerCityName, nowMillis)
+    val minute by remember { derivedStateOf(structuralEqualityPolicy()) { nowMillis / 60_000L } }
+    val prayerSchedule = remember(settings, minute) {
+        PrayerTimesCalculator.computeSchedule(settings.prayerCityName, minute * 60_000L, settings.prayerConfig())
     }
     Surface(modifier=Modifier.fillMaxSize(),color=tones.paper,contentColor=tones.ink) {
         Column(Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal=20.dp),
@@ -538,7 +547,7 @@ fun PrayerTimesScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
                 Box(Modifier.matchParentSize().background(Brush.verticalGradient(listOf(tones.surface(Color(0xFF0C2648)),tones.surface(Color(0xFF0C2648)),Color.Transparent,Color.Transparent))))
                 Column(Modifier.padding(top=42.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     Text("باقي على صلاة ${prayerSchedule.nextPrayer.nameArabic}",color=tones.accent,fontSize=18.sp)
-                    Text(PrayerTimesCalculator.formatCountdown(prayerSchedule.millisRemaining),fontWeight=FontWeight.Bold,fontSize=34.sp)
+                    HomeCountdown(prayerSchedule.nextPrayer.timeMillis, tones.ink) { nowMillis }
                 }
             }
             prayerSchedule.prayers.forEach { p ->

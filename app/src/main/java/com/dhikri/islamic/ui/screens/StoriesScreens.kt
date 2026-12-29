@@ -94,7 +94,7 @@ fun StoryDetailScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
                 title = { Text(story?.titleArabic ?: "القصة", maxLines = 1) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

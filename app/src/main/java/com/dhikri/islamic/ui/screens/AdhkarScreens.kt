@@ -413,12 +413,12 @@ private fun QuickAdhkarTile(
         color = tones.panel.copy(alpha = 0.85f),
         border = BorderStroke(0.9.dp, tones.accent.copy(alpha = 0.4f))
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 11.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -434,19 +434,19 @@ private fun QuickAdhkarTile(
                     modifier = Modifier.size(18.dp)
                 )
             }
-            Column(Modifier.weight(1f)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     text = title,
                     color = tones.ink,
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.5.sp,
-                    maxLines = 1
+                    textAlign = TextAlign.Center, maxLines = 2
                 )
                 Text(
                     text = subtitle,
                     color = tones.ink.copy(alpha = 0.72f),
                     fontSize = 10.5.sp,
-                    maxLines = 1
+                    textAlign = TextAlign.Center, maxLines = 2
                 )
             }
         }
