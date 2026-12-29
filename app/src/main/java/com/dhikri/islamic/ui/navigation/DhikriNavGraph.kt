@@ -2,7 +2,7 @@ package com.dhikri.islamic.ui.navigation
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.slideInVertically
+import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.BorderStroke
@@ -87,6 +87,17 @@ object Routes {
     fun adhkarDetail(categoryId: Int, mode: String = "all") = "adhkar_detail/$categoryId/$mode"
 }
 
+// Keep the outgoing tab at its original height while the bottom bar disappears.
+@Composable
+private fun TabViewport(insets: PaddingValues, content: @Composable () -> Unit) {
+    var previousHeight by remember { mutableStateOf(0.dp) }
+    val height = insets.calculateBottomPadding()
+    if (height > 0.dp) SideEffect { previousHeight = height }
+    Box(Modifier.fillMaxSize().padding(bottom = if (height > 0.dp) height else previousHeight)) {
+        content()
+    }
+}
+
 @Composable
 fun DhikriAppShell(
     viewModel: DhikriViewModel,
@@ -167,42 +178,35 @@ fun DhikriAppShell(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(bottom = innerPadding.calculateBottomPadding())
         ) {
             NavHost(
                 navController = navController,
                 startDestination = BottomTab.Home.route,
                 modifier = Modifier.fillMaxSize(),
-                enterTransition = {
-                    if (initialState.destination.route == BottomTab.Home.route) {
-                        fadeIn(tween(140)) + slideInVertically(tween(190)) { it / 38 }
-                    } else fadeIn(tween(160))
-                },
-                exitTransition = { fadeOut(animationSpec = tween(140)) },
-                popEnterTransition = {
-                    if (targetState.destination.route == BottomTab.Home.route) {
-                        fadeIn(tween(145)) + slideInVertically(tween(175)) { -it / 55 }
-                    } else fadeIn(tween(160))
-                },
-                popExitTransition = { fadeOut(animationSpec = tween(140)) }
+                enterTransition = { fadeIn(tween(120)) },
+                exitTransition = { fadeOut(tween(100)) },
+                popEnterTransition = { fadeIn(tween(120)) },
+                popExitTransition = { fadeOut(tween(100)) }
             ) {
                 composable(BottomTab.Home.route) {
-                    HomeScreen(
-                        viewModel = viewModel,
-                        onOpenQuran = { navigateToTab(BottomTab.Quran) },
-                        onOpenAdhkarTab = { navigateToTab(BottomTab.Adhkar) },
-                        onOpenRecitations = { navController.navigate(Routes.recitations(false)) },
-                        onOpenRecitationPlayer = { navController.navigate(Routes.recitations(true)) },
-                        onOpenTasbih = { navController.navigate(Routes.TASBIH) },
-                        onOpenRuqyah = { navController.navigate(Routes.RUQYAH) },
-                        onOpenPrayerTimes = { navigateToTab(BottomTab.Prayer) },
-                        onOpenPodcasts = { navController.navigate(Routes.PODCASTS) },
-                        onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
-                        onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                        onOpenMore = { navController.navigate(Routes.MORE) },
-                        onOpenRadio = { navController.navigate("radio") },
-                        onOpenHijri = { navController.navigate(Routes.HIJRI) }
-                    )
+                    TabViewport(innerPadding) {
+                        HomeScreen(
+                            viewModel = viewModel,
+                            onOpenQuran = { navigateToTab(BottomTab.Quran) },
+                            onOpenAdhkarTab = { navigateToTab(BottomTab.Adhkar) },
+                            onOpenRecitations = { navController.navigate(Routes.recitations(false)) },
+                            onOpenRecitationPlayer = { navController.navigate(Routes.recitations(true)) },
+                            onOpenTasbih = { navController.navigate(Routes.TASBIH) },
+                            onOpenRuqyah = { navController.navigate(Routes.RUQYAH) },
+                            onOpenPrayerTimes = { navigateToTab(BottomTab.Prayer) },
+                            onOpenPodcasts = { navController.navigate(Routes.PODCASTS) },
+                            onOpenFavorites = { navController.navigate(Routes.FAVORITES) },
+                            onOpenSettings = { navController.navigate(Routes.SETTINGS) },
+                            onOpenMore = { navController.navigate(Routes.MORE) },
+                            onOpenRadio = { navController.navigate("radio") },
+                            onOpenHijri = { navController.navigate(Routes.HIJRI) }
+                        )
+                    }
                 }
                 composable(BottomTab.Quran.route) {
                     QuranIndexScreen(
@@ -272,14 +276,18 @@ fun DhikriAppShell(
                     )
                 }
                 composable(BottomTab.Khatmah.route) {
-                    KhatmahScreen(
-                        viewModel = viewModel,
-                        onBack = { navigateToTab(BottomTab.Home) },
-                        onOpenPage = { page -> navController.navigate(Routes.mushafPage(page)) }
-                    )
+                    TabViewport(innerPadding) {
+                        KhatmahScreen(
+                            viewModel = viewModel,
+                            onBack = { navigateToTab(BottomTab.Home) },
+                            onOpenPage = { page -> navController.navigate(Routes.mushafPage(page)) }
+                        )
+                    }
                 }
                 composable(BottomTab.Qibla.route) {
-                    QiblaCompassScreen(cityName=citySettings.prayerCityName,onCity={viewModel.setPrayerCityName(context,it)},onBack = { navigateToTab(BottomTab.Home) })
+                    TabViewport(innerPadding) {
+                        QiblaCompassScreen(cityName=citySettings.prayerCityName,onCity={viewModel.setPrayerCityName(context,it)},onBack = { navigateToTab(BottomTab.Home) })
+                    }
                 }
                 composable(Routes.MORE) {
                     MoreScreen(
@@ -325,10 +333,14 @@ fun DhikriAppShell(
                     )
                 }
                 composable(BottomTab.Prayer.route) {
-                    PrayerTimesScreen(viewModel) { navigateToTab(BottomTab.Home) }
+                    TabViewport(innerPadding) {
+                        PrayerTimesScreen(viewModel) { navigateToTab(BottomTab.Home) }
+                    }
                 }
                 composable(Routes.HADITH) {
-                    HadithLibraryScreen(onBack = { navController.popBackStack() })
+                    TabViewport(innerPadding) {
+                        HadithLibraryScreen(onBack = { navController.popBackStack() })
+                    }
                 }
                 composable("radio") { RadioScreen { navController.popBackStack() } }
                 composable("achievements") { AchievementsScreen(viewModel) { navController.popBackStack() } }
@@ -391,6 +403,7 @@ fun DhikriAppShell(
                 Surface(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
+                        .padding(bottom = innerPadding.calculateBottomPadding())
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 14.dp),
                     shape = RoundedCornerShape(18.dp),

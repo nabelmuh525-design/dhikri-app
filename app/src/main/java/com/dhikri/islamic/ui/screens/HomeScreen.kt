@@ -5,11 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.lifecycle.Lifecycle
@@ -349,15 +344,12 @@ fun HomeScreen(
             }
             val strip = Modifier.fillMaxWidth().padding(horizontal = 16.dp).royalGlass(tones.dark)
             Row(strip.padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Spacer(Modifier.width(48.dp))
+                Text(datePillText, Modifier.weight(1f).clickable(onClick = onOpenHijri).padding(vertical = 13.dp),
+                    textAlign = TextAlign.Center, color = tones.ink, fontSize = 14.sp)
                 IconButton(onClick = { viewModel.setDarkMode(!effectiveDark) }) {
                     Image(painterResource(if (effectiveDark) R.drawable.glass_moon else R.drawable.glass_day_sun),
                         if (effectiveDark) "تفعيل الوضع النهاري" else "تفعيل الوضع الليلي", Modifier.size(30.dp))
-                }
-                Text(datePillText, Modifier.weight(1f).clickable(onClick = onOpenHijri).padding(vertical = 13.dp),
-                    textAlign = TextAlign.Center, color = tones.ink, fontSize = 14.sp)
-                IconButton(onClick = { viewModel.setPreAdhanReminderEnabled(context, !settings.preAdhanReminderEnabled) }) {
-                    Icon(if (settings.preAdhanReminderEnabled) Icons.Default.NotificationsActive else Icons.Default.NotificationsNone,
-                        "تنبيه قبل الأذان", tint = tones.accent, modifier = Modifier.size(21.dp))
                 }
             }
             Spacer(Modifier.height(9.dp))
@@ -430,30 +422,8 @@ private fun HomeCountdown(deadline: Long, color: Color, now: () -> Long) {
 private fun RowScope.HomeTile(label: String, @androidx.annotation.DrawableRes icon: Int, action: () -> Unit) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var pressed by remember { mutableStateOf(false) }
-    val scale = animateFloatAsState(
-        targetValue = if (pressed) .958f else 1f,
-        animationSpec = tween(if (pressed) 75 else 135),
-        label = "Home shortcut press"
-    )
     Column(
         modifier = Modifier.weight(1f)
-            // Observe without consuming input so a vertical swipe still scrolls the page.
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                    pressed = true
-                    try {
-                        waitForUpOrCancellation(pass = PointerEventPass.Initial)
-                    } finally {
-                        pressed = false
-                    }
-                }
-            }
-            .graphicsLayer {
-                scaleX = scale.value
-                scaleY = scale.value
-            }
             .clip(RoundedCornerShape(13.dp))
             .royalGlass(tones.dark, crown = true)
             .clickable(role = androidx.compose.ui.semantics.Role.Button) {
