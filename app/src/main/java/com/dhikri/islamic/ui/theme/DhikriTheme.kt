@@ -133,13 +133,35 @@ private val DarkColors = darkColorScheme(
     outline = Color(0xFF263B59)
 )
 
-private val DhikriTypography = Typography(
+internal val CairoTitle = FontFamily(Font(R.font.cairo_bold, FontWeight.Bold))
+private val ArabicUI = FontFamily(Font(R.font.sans_arabic, FontWeight.Medium))
+internal val ReadingFont = FontFamily(Font(R.font.naskh_reading, FontWeight.Medium))
+
+private val BaseTypography = Typography(
     headlineMedium = TextStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold, lineHeight = 34.sp),
     titleLarge = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, lineHeight = 28.sp),
     titleMedium = TextStyle(fontSize = 17.sp, fontWeight = FontWeight.SemiBold, lineHeight = 24.sp),
     bodyLarge = TextStyle(fontSize = 16.sp, fontWeight = FontWeight.Normal, lineHeight = 26.sp),
     bodyMedium = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Normal, lineHeight = 22.sp),
     labelMedium = TextStyle(fontSize = 12.sp, fontWeight = FontWeight.Medium, lineHeight = 16.sp)
+)
+
+private val DhikriTypography = BaseTypography.copy(
+    headlineLarge = BaseTypography.headlineLarge.copy(fontFamily = CairoTitle),
+    headlineMedium = BaseTypography.headlineMedium.copy(fontFamily = CairoTitle),
+    headlineSmall = BaseTypography.headlineSmall.copy(fontFamily = CairoTitle),
+    displayLarge = BaseTypography.displayLarge.copy(fontFamily = CairoTitle),
+    displayMedium = BaseTypography.displayMedium.copy(fontFamily = CairoTitle),
+    displaySmall = BaseTypography.displaySmall.copy(fontFamily = CairoTitle),
+    titleLarge = BaseTypography.titleLarge.copy(fontFamily = CairoTitle),
+    titleMedium = BaseTypography.titleMedium.copy(fontFamily = CairoTitle),
+    titleSmall = BaseTypography.titleSmall.copy(fontFamily = CairoTitle),
+    labelLarge = BaseTypography.labelLarge.copy(fontFamily = ArabicUI),
+    labelMedium = BaseTypography.labelMedium.copy(fontFamily = ArabicUI),
+    labelSmall = BaseTypography.labelSmall.copy(fontFamily = ArabicUI),
+    bodyLarge = BaseTypography.bodyLarge.copy(fontFamily = ArabicUI),
+    bodyMedium = BaseTypography.bodyMedium.copy(fontFamily = ArabicUI),
+    bodySmall = BaseTypography.bodySmall.copy(fontFamily = ArabicUI),
 )
 
 @Composable

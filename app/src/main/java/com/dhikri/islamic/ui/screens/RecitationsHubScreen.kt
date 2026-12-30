@@ -634,7 +634,7 @@ fun RecitationsHubScreen(
                             tones.surface(Color(0x22031930)), tones.surface(Color(0xF0031930))))).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Icon(Icons.Default.Headphones, null, tint = tones.accent, modifier = Modifier.size(32.dp))
                             Spacer(Modifier.height(32.dp))
-                            Text(reader.nameArabic, textAlign = TextAlign.Center, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = tones.ink)
+                            Text(reader.nameArabic, fontFamily = com.dhikri.islamic.ui.theme.CairoTitle, textAlign = TextAlign.Center, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = tones.ink)
                             Text("${reader.styleArabic}  •  تصفّح السور", textAlign = TextAlign.Center, color = tones.accent, fontSize = 14.sp)
                         }
                     }
@@ -713,7 +713,7 @@ fun RecitationsHubScreen(
                                 } else Spacer(Modifier.width(48.dp))
                             }
                             Spacer(Modifier.height(28.dp))
-                            Text(currentReciter.nameArabic, textAlign = TextAlign.Center, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = tones.ink)
+                            Text(currentReciter.nameArabic, fontFamily = com.dhikri.islamic.ui.theme.CairoTitle, textAlign = TextAlign.Center, fontSize = 26.sp, fontWeight = FontWeight.Bold, color = tones.ink)
                             Text(currentReciter.styleArabic, textAlign = TextAlign.Center, color = tones.accent)
                         }
                     }
@@ -846,7 +846,7 @@ fun RecitationsHubScreen(
                         Row(verticalAlignment=Alignment.CenterVertically) {
                             Box(Modifier.weight(1.4f)) {
                                 TextButton(onClick={readerMenu=true},modifier=Modifier.fillMaxWidth()) {
-                                    Text(currentReciter.nameArabic,color=tones.accent,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
+                                    Text(currentReciter.nameArabic, fontFamily = com.dhikri.islamic.ui.theme.CairoTitle,color=tones.accent,maxLines=1,overflow=TextOverflow.Ellipsis,modifier=Modifier.weight(1f))
                                     Icon(Icons.Default.ArrowDropDown,"القارئ",tint=tones.accent)
                                 }
                                 DropdownMenu(readerMenu,{readerMenu=false}) {

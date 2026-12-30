@@ -1,6 +1,14 @@
 package com.dhikri.islamic.ui.screens
 
 import android.content.Intent
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import com.dhikri.islamic.R
+import com.dhikri.islamic.ui.theme.CairoTitle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -43,6 +51,7 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreScreen(
+    onKids: () -> Unit,
     onOpenRadio: () -> Unit,
     onAchievements: () -> Unit,
     onOpenKhatmah: () -> Unit,
@@ -62,70 +71,84 @@ fun MoreScreen(
 ) {
     val context = LocalContext.current
 
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
+    val tabs = listOf("الكل", "القرآن", "العبادات", "أدوات")
+    var selected by rememberSaveable { mutableStateOf(0) }
+    val tools = listOf(
+        MenuTool("الاستماع للقرآن", 1, R.drawable.glass_headphones, R.drawable.glass_day_headphones, onOpenRecitations),
+        MenuTool("ختمة القرآن", 1, R.drawable.glass_quran, R.drawable.glass_day_quran, onOpenKhatmah),
+        MenuTool("الحفظ والتكرار", 1, R.drawable.glass_tools, R.drawable.glass_day_tools, onStudy),
+        MenuTool("قصص الأنبياء", 1, R.drawable.glass_moon, R.drawable.glass_day_sun, onStories),
+        MenuTool("المسبحة", 2, R.drawable.glass_tasbih, R.drawable.glass_day_tasbih, onOpenTasbih),
+        MenuTool("الرقية الشرعية", 2, R.drawable.glass_ruqyah, R.drawable.glass_day_ruqyah, onOpenRuqyah),
+        MenuTool("حصن المسلم", 2, R.drawable.glass_adhkar, R.drawable.glass_day_adhkar, onOpenHisnAlMuslim),
+        MenuTool("أسماء الله الحسنى", 2, 0, 0, onOpenAsmaUlHusna, Icons.Default.AutoAwesome),
+        MenuTool("اتجاه القبلة", 2, R.drawable.glass_qibla, R.drawable.glass_day_qibla, onOpenQibla),
+        MenuTool("الإذاعات الإسلامية", 3, R.drawable.glass_podcast, R.drawable.glass_day_podcast, onOpenRadio),
+        MenuTool("إنجازاتي", 3, 0, 0, onAchievements, Icons.Default.Insights),
+        MenuTool("المفضلة", 3, R.drawable.glass_star, R.drawable.glass_day_star, onOpenFavorites)
+    )
     Scaffold(
         topBar = { DhikriCompactTopBar(title = "القائمة والأدوات", onBack = onBack) }
     ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ModernSectionHeader("العبادات")
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ModernFeatureTile("الإذاعات الإسلامية", "بث مباشر", Icons.Default.Radio, listOf(Color(0xFF24577D), Color(0xFF102440)), Modifier.weight(1f), onOpenRadio)
-                        ModernFeatureTile("إنجازاتي", "نشاط اليوم والأسبوع", Icons.Default.Insights, listOf(Color(0xFF25675F), EmeraldDark), Modifier.weight(1f), onAchievements)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ModernFeatureTile("قصص الأنبياء", "قراءة وتلاوة", Icons.Default.MenuBook, listOf(Color(0xFF234D70), Color(0xFF102440)), Modifier.weight(1f), onStories)
-                        ModernFeatureTile("الحفظ والتكرار", "تدريب بالآيات", Icons.Default.Headphones, listOf(Color(0xFF336658), EmeraldDark), Modifier.weight(1f), onStudy)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ModernFeatureTile("ختمة القرآن", "متابعة الورد اليومي", Icons.Default.MenuBook, listOf(Color(0xFF1A437A), EmeraldDark), Modifier.weight(1f), onOpenKhatmah)
-                        ModernFeatureTile("الاستماع للقرآن", "١١ قارئًا والاستماع دون اتصال", Icons.Default.Headphones, listOf(Color(0xFF1F6A8A), Color(0xFF0E3E56)), Modifier.weight(1f), onOpenRecitations)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ModernFeatureTile("الرُّقية الشرعية", "آيات وأدعية موثقة", Icons.Default.HealthAndSafety, listOf(Color(0xFF2E6B4F), Color(0xFF163D2B)), Modifier.weight(1f), onOpenRuqyah)
-                        ModernFeatureTile("أسماء الله الحسنى", "الأسماء الـ 99 ومعانيها", Icons.Default.AutoAwesome, listOf(Color(0xFF8C6B1F), Color(0xFF4F3A0C)), Modifier.weight(1f), onOpenAsmaUlHusna)
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ModernFeatureTile("المسبحة الإلكترونية", "عدّاد ذكي وصوت خرز", Icons.Default.TouchApp, listOf(Color(0xFF4E408C), Color(0xFF281F52)), Modifier.weight(1f), onOpenTasbih)
-                        ModernFeatureTile("حصن المسلم", "الأذكار والأدعية اليومية", Icons.Default.VerifiedUser, listOf(Color(0xFF1E4E75), Color(0xFF0D2840)), Modifier.weight(1f), onOpenHisnAlMuslim)
+        Column(Modifier.padding(padding).fillMaxSize().background(tones.paper)) {
+            Row(Modifier.fillMaxWidth().selectableGroup().padding(horizontal = 12.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                tabs.forEachIndexed { index, name ->
+                    val active = selected == index
+                    Box(Modifier.weight(1f).heightIn(min = 48.dp)
+                        .selectable(active, role = Role.Tab, onClick = { selected = index }),
+                        contentAlignment = Alignment.Center) {
+                        Text(name, Modifier.fillMaxWidth().background(
+                            if (active) tones.accent else tones.panel, RoundedCornerShape(22.dp)
+                        ).padding(vertical = 8.dp), color = if (active) tones.paper else tones.ink,
+                            fontFamily = CairoTitle, fontSize = 13.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
                     }
                 }
             }
-
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ModernSectionHeader("الأدوات والتخصيص")
-                    ModernGroupedCard {
-                        ModernMenuRow("اتجاه القبلة", "بوصلة الكعبة المشرفة الدقيقة", Icons.Default.Explore, onOpenQibla)
-                        ModernDivider()
-                        ModernMenuRow("مركز التنزيلات", "إدارة حزم التفسير والمعاني أوفلاين", Icons.Default.CloudDownload, onOpenDownloads)
-                        ModernDivider()
-                        ModernMenuRow("المفضلة والعلامات", "علامات المصحف والأذكار المحفوظة", Icons.Default.Favorite, onOpenFavorites)
-                        ModernDivider()
-                        ModernMenuRow("الإعدادات", "المظهر، الخطوط، التحديثات، والتنبيهات", Icons.Default.Settings, onOpenSettings)
+            LazyColumn(
+                state = androidx.compose.runtime.key(selected) { androidx.compose.foundation.lazy.rememberLazyListState() },
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(14.dp, 4.dp, 14.dp, 24.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(tools.filter { selected == 0 || it.tab == selected }.chunked(3)) { group ->
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        group.forEach { tool -> ToolCell(tool, Modifier.weight(1f).fillMaxHeight()) }
+                        repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
-            }
+                if (selected == 0 || selected == 3) {
+                    item {
+                        ModernGroupedCard {
+                            ModernMenuRow("عالم الأطفال", "قصص وتعليم وكرتون بدون موسيقى", Icons.Default.LiveTv, onKids)
+                        }
+                    }
+                    item {
+                        ModernGroupedCard {
+                            ModernMenuRow("مركز التنزيلات", "إدارة حزم التفسير والمعاني أوفلاين", Icons.Default.CloudDownload, onOpenDownloads)
+                            ModernDivider()
+                            ModernMenuRow("الإعدادات", "المظهر، الخطوط، التحديثات، والتنبيهات", Icons.Default.Settings, onOpenSettings)
+                        }
+                    }
 
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ModernSectionHeader("التطبيق")
-                    ModernGroupedCard {
-                        ModernMenuRow("المصادر والتراخيص والخصوصية", "تطبيق ذِكري v${BuildConfig.VERSION_NAME}", Icons.Default.Info, onOpenSources)
-                        ModernDivider()
-                        ModernMenuRow("مشاركة تطبيق ذِكري", "شارك الأجر مع أهلك وأصدقائك", Icons.Default.Share) {
-                            val share = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(
-                                    Intent.EXTRA_TEXT,
-                                    "تطبيق ذِكري | DHIKRI — مصحف شريف، أذكار، مواقيت الصلاة، بوصلة القبلة، ومسبحة إلكترونية بدون إنترنت وبدون إعلانات:\nhttps://github.com/nabelmuh525-design/dhikri-app/releases/latest"
-                                )
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            ModernSectionHeader("التطبيق")
+                            ModernGroupedCard {
+                                ModernMenuRow("المصادر والتراخيص والخصوصية", "تطبيق ذِكري v${BuildConfig.VERSION_NAME}", Icons.Default.Info, onOpenSources)
+                                ModernDivider()
+                                ModernMenuRow("مشاركة تطبيق ذِكري", "شارك الأجر مع أهلك وأصدقائك", Icons.Default.Share) {
+                                    val share = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "تطبيق ذِكري | DHIKRI — مصحف شريف، أذكار، مواقيت الصلاة، بوصلة القبلة، ومسبحة إلكترونية بدون إنترنت وبدون إعلانات:\nhttps://github.com/nabelmuh525-design/dhikri-app/releases/latest"
+                                        )
+                                    }
+                                    context.startActivity(Intent.createChooser(share, "مشاركة تطبيق ذِكري"))
+                                }
                             }
-                            context.startActivity(Intent.createChooser(share, "مشاركة تطبيق ذِكري"))
                         }
                     }
                 }
@@ -154,37 +177,28 @@ private fun ModernSectionHeader(title: String) {
     }
 }
 
+private data class MenuTool(
+    val title: String, val tab: Int, val night: Int, val day: Int,
+    val open: () -> Unit, val symbol: ImageVector? = null
+)
+
 @Composable
-private fun ModernFeatureTile(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    colors: List<Color>,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
+private fun ToolCell(tool: MenuTool, modifier: Modifier) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    Surface(
-        modifier = modifier
-            .height(106.dp)
-            .shadow(4.dp, RoundedCornerShape(18.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
-        border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.45f)),
-        color = Color.Transparent
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Brush.verticalGradient(listOf(tones.surface(Color(0xFF112E4D)),tones.paper)))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Icon(icon, contentDescription = title, tint = tones.accent, modifier = Modifier.size(28.dp))
-            Spacer(Modifier.height(6.dp))
-            Text(title, color = tones.ink, fontWeight = FontWeight.Bold, fontSize = 14.sp, maxLines = 1, textAlign = TextAlign.Center)
-            Text(subtitle, color = tones.ink.copy(alpha = 0.82f), fontSize = 11.sp, maxLines = 1, textAlign = TextAlign.Center)
+    Surface(modifier = modifier, shape = RoundedCornerShape(17.dp),
+        color = tones.panel, border = BorderStroke(1.dp, tones.ink.copy(alpha = .08f))) {
+        Column(Modifier.clickable(role = Role.Button, onClick = tool.open)
+            .heightIn(min = 96.dp).padding(horizontal = 3.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
+            if (tool.symbol != null) {
+                Icon(tool.symbol, null, Modifier.size(46.dp).padding(5.dp), tint = tones.accent)
+            } else {
+                Image(painterResource(if (tones.dark) tool.night else tool.day), null,
+                    Modifier.size(46.dp).clip(CircleShape))
+            }
+            Text(tool.title, color = tones.ink, fontFamily = CairoTitle,
+                fontSize = 12.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
         }
     }
 }

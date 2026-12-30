@@ -61,14 +61,14 @@ fun DhikriCompactTopBar(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        title, Modifier.fillMaxWidth().semantics { heading() },
-                        color = tones.accent, fontSize = 20.sp, fontWeight = FontWeight.Bold,
+                        title, Modifier.fillMaxWidth().semantics { heading() }, fontFamily = com.dhikri.islamic.ui.theme.CairoTitle,
+                        color = tones.accent, fontSize = 23.sp, lineHeight = 34.sp, fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis
                     )
                     if (!subtitle.isNullOrBlank()) {
                         Text(
                             subtitle, Modifier.fillMaxWidth(), color = tones.ink.copy(alpha = .92f),
-                            fontSize = 11.sp, textAlign = TextAlign.Center,
+                            fontSize = 14.sp, textAlign = TextAlign.Center,
                             maxLines = 2, overflow = TextOverflow.Ellipsis
                         )
                     }

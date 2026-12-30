@@ -148,6 +148,12 @@ fun HomeScreen(
             0f to navy.copy(alpha = veil), .23f to navy.copy(alpha = veil * .75f),
             .37f to Color.Transparent, 1f to navy.copy(alpha = .45f)
         )))
+        if (nightScene) {
+            Box(Modifier.matchParentSize().background(Brush.verticalGradient(
+                .357f to Color.Transparent, .39f to Color(0xB0061C35),
+                .59f to Color(0xAA061C35), 1f to Color(0x55061C35)
+            )))
+        }
         val scroll = rememberScrollState()
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             if (availableUpdate == null && updateMessage?.startsWith("تعذّر فحص") == true) {
@@ -179,7 +185,7 @@ fun HomeScreen(
                 Column(Modifier.fillMaxWidth().heightIn(min = heroHeight).padding(horizontal = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("ذِكْرِي", color = tones.accent, fontWeight = FontWeight.Bold, fontSize = 25.sp)
+                        Text("ذِكْرِي", fontFamily = com.dhikri.islamic.ui.theme.CairoTitle, color = tones.accent, fontWeight = FontWeight.Bold, fontSize = 25.sp)
                         Spacer(Modifier.weight(1f))
                         Text(prayerSchedule.city.nameArabic, color = tones.ink,
                             modifier = Modifier.clickable { showCityPicker = true }.padding(12.dp))
@@ -191,7 +197,7 @@ fun HomeScreen(
                         Column(Modifier.padding(top = 2.dp, bottom = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Rosette()
-                            Text("باقي على صلاة ${next.nameArabic}", color = tones.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            Text("باقي على صلاة ${next.nameArabic}", fontFamily = com.dhikri.islamic.ui.theme.CairoTitle, color = tones.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 HomeCountdown(next.timeMillis, tones.ink) { nowMillis }
                             }
@@ -450,7 +456,7 @@ private fun RowScope.HomeTile(label: String, @androidx.annotation.DrawableRes ic
                     drawRect(mask, blendMode = BlendMode.DstIn)
                 }
             })
-        Text(label, color = tones.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+        Text(label, fontFamily = com.dhikri.islamic.ui.theme.CairoTitle, color = tones.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center)
     }
 }

@@ -67,6 +67,7 @@ object Routes {
     const val QURAN_SEARCH = "quran_search"
     const val ADHKAR_DETAIL = "adhkar_detail/{categoryId}/{mode}"
     const val MORE = "more"
+    const val KIDS = "kids"
     const val TASBIH = "tasbih"
     const val DOWNLOADS = "downloads"
     const val SETTINGS = "settings"
@@ -289,8 +290,12 @@ fun DhikriAppShell(
                         QiblaCompassScreen(cityName=citySettings.prayerCityName,onCity={viewModel.setPrayerCityName(context,it)},onBack = { navigateToTab(BottomTab.Home) })
                     }
                 }
+                composable(Routes.KIDS) {
+                    KidsScreen(onBack = { navController.popBackStack() })
+                }
                 composable(Routes.MORE) {
                     MoreScreen(
+                        onKids = { navController.navigate(Routes.KIDS) { launchSingleTop = true } },
                         onOpenRadio = { navController.navigate("radio") },
                         onAchievements = { navController.navigate("achievements") },
                         onStudy = { navController.navigate("study") },

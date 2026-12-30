@@ -1,5 +1,6 @@
 package com.dhikri.islamic.ui.screens
 
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -137,7 +138,7 @@ fun StoryDetailScreen(
                     Card(border=androidx.compose.foundation.BorderStroke(1.dp,com.dhikri.islamic.ui.theme.SoftGold.copy(.6f)),shape = RoundedCornerShape(18.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text("السرد التوضيحي", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            Text(story.narrationArabic, style = MaterialTheme.typography.bodyLarge)
+                            Text(story.narrationArabic, fontFamily = com.dhikri.islamic.ui.theme.ReadingFont, fontSize = 21.sp, lineHeight = 36.sp, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
@@ -156,7 +157,7 @@ fun StoryDetailScreen(
                     Card(border=androidx.compose.foundation.BorderStroke(1.dp,com.dhikri.islamic.ui.theme.SoftGold.copy(.6f)),shape = RoundedCornerShape(18.dp)) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text("الدروس والعبر", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-                            Text(story.lessonsArabic, style = MaterialTheme.typography.bodyLarge)
+                            Text(story.lessonsArabic, fontFamily = com.dhikri.islamic.ui.theme.ReadingFont, fontSize = 21.sp, lineHeight = 36.sp, style = MaterialTheme.typography.bodyLarge)
                         }
                     }
                 }
