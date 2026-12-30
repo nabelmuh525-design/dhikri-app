@@ -51,7 +51,6 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MoreScreen(
-    onKids: () -> Unit,
     onOpenRadio: () -> Unit,
     onAchievements: () -> Unit,
     onOpenKhatmah: () -> Unit,
@@ -86,7 +85,9 @@ fun MoreScreen(
         MenuTool("اتجاه القبلة", 2, R.drawable.glass_qibla, R.drawable.glass_day_qibla, onOpenQibla),
         MenuTool("الإذاعات الإسلامية", 3, R.drawable.glass_podcast, R.drawable.glass_day_podcast, onOpenRadio),
         MenuTool("إنجازاتي", 3, 0, 0, onAchievements, Icons.Default.Insights),
-        MenuTool("المفضلة", 3, R.drawable.glass_star, R.drawable.glass_day_star, onOpenFavorites)
+        MenuTool("المفضلة", 3, R.drawable.glass_star, R.drawable.glass_day_star, onOpenFavorites),
+        MenuTool("مركز التنزيلات", 3, 0, 0, onOpenDownloads, Icons.Default.CloudDownload),
+        MenuTool("الإعدادات", 3, 0, 0, onOpenSettings, Icons.Default.Settings),
     )
     Scaffold(
         topBar = { DhikriCompactTopBar(title = "القائمة والأدوات", onBack = onBack) }
@@ -113,41 +114,24 @@ fun MoreScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(tools.filter { selected == 0 || it.tab == selected }.chunked(3)) { group ->
-                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterHorizontally)) {
                         group.forEach { tool -> ToolCell(tool, Modifier.weight(1f).fillMaxHeight()) }
-                        repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
                     }
                 }
                 if (selected == 0 || selected == 3) {
                     item {
                         ModernGroupedCard {
-                            ModernMenuRow("عالم الأطفال", "قصص وتعليم وكرتون بدون موسيقى", Icons.Default.LiveTv, onKids)
-                        }
-                    }
-                    item {
-                        ModernGroupedCard {
-                            ModernMenuRow("مركز التنزيلات", "إدارة حزم التفسير والمعاني أوفلاين", Icons.Default.CloudDownload, onOpenDownloads)
+                            ModernMenuRow("المصادر والتراخيص والخصوصية", "تطبيق ذِكري v${BuildConfig.VERSION_NAME}", Icons.Default.Info, onOpenSources)
                             ModernDivider()
-                            ModernMenuRow("الإعدادات", "المظهر، الخطوط، التحديثات، والتنبيهات", Icons.Default.Settings, onOpenSettings)
-                        }
-                    }
-
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ModernSectionHeader("التطبيق")
-                            ModernGroupedCard {
-                                ModernMenuRow("المصادر والتراخيص والخصوصية", "تطبيق ذِكري v${BuildConfig.VERSION_NAME}", Icons.Default.Info, onOpenSources)
-                                ModernDivider()
-                                ModernMenuRow("مشاركة تطبيق ذِكري", "شارك الأجر مع أهلك وأصدقائك", Icons.Default.Share) {
-                                    val share = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            "تطبيق ذِكري | DHIKRI — مصحف شريف، أذكار، مواقيت الصلاة، بوصلة القبلة، ومسبحة إلكترونية بدون إنترنت وبدون إعلانات:\nhttps://github.com/nabelmuh525-design/dhikri-app/releases/latest"
-                                        )
-                                    }
-                                    context.startActivity(Intent.createChooser(share, "مشاركة تطبيق ذِكري"))
+                            ModernMenuRow("مشاركة تطبيق ذِكري", "شارك الأجر مع أهلك وأصدقائك", Icons.Default.Share) {
+                                val share = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(
+                                        Intent.EXTRA_TEXT,
+                                        "تطبيق ذِكري | DHIKRI — مصحف شريف، أذكار، مواقيت الصلاة، بوصلة القبلة، ومسبحة إلكترونية بدون إنترنت وبدون إعلانات:\nhttps://github.com/nabelmuh525-design/dhikri-app/releases/latest"
+                                    )
                                 }
+                                context.startActivity(Intent.createChooser(share, "مشاركة تطبيق ذِكري"))
                             }
                         }
                     }
