@@ -50,6 +50,7 @@ class UpdateCheckWorker(
         private const val KEY_LAST_NOTIFIED = "last_notified_version"
 
         fun schedulePeriodicCheck(context: Context) {
+            if (!AppUpdater.updatesEnabled) return
             val constraints = Constraints.Builder()
                 .setRequiredNetworkType(NetworkType.CONNECTED)
                 .setRequiresBatteryNotLow(true)

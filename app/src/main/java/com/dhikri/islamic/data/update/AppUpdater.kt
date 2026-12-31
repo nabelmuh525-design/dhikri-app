@@ -26,6 +26,12 @@ data class AppUpdateInfo(
 )
 
 object AppUpdater {
+    internal fun officialChannel(packageId: String, buildType: String): Boolean =
+        packageId == "com.dhikri.islamic" && buildType == "release"
+
+    internal val updatesEnabled: Boolean
+        get() = officialChannel(BuildConfig.APPLICATION_ID, BuildConfig.BUILD_TYPE)
+
     private const val RELEASES_API =
         "https://api.github.com/repos/nabelmuh525-design/dhikri-app/releases/latest"
     private const val RELEASE_ROOT = "https://github.com/nabelmuh525-design/dhikri-app/releases/download/"
@@ -104,6 +110,7 @@ object AppUpdater {
     suspend fun checkForUpdate(): AppUpdateInfo? = lookupRelease().getOrNull()
 
     suspend fun lookupRelease(): Result<AppUpdateInfo?> = withContext(Dispatchers.IO) {
+        if (!updatesEnabled) return@withContext Result.success(null)
         var conn: HttpsURLConnection? = null
         try {
             conn = (URL(RELEASES_API).openConnection() as? HttpsURLConnection) ?: error("Release metadata unavailable")

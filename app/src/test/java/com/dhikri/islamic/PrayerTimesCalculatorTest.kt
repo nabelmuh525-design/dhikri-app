@@ -9,6 +9,29 @@ import java.util.Calendar
 import java.util.TimeZone
 
 class PrayerTimesCalculatorTest {
+    @Test fun ishaAfterMidnightStaysNextUntilItsOwnDeadline() {
+        val city = PrayerTimesCalculator.cityByName("أوسلو")
+        val evening = dateInCity(city, 2027, 6, 15)
+        val nextDay = dateInCity(city, 2027, 6, 16)
+        val isha = PrayerTimesCalculator.computeForDate(city, evening).last()
+        val fajr = PrayerTimesCalculator.computeForDate(city, nextDay).first()
+        assertEquals(0, isha.hour24)
+        assertTrue(isha.minute > 0)
+        val before = PrayerTimesCalculator.computeScheduleForCity(city, isha.timeMillis - 1L)
+        assertEquals(isha, before.nextPrayer)
+        assertEquals(1L, before.millisRemaining)
+        assertEquals(fajr, before.prayers.first())
+        assertEquals(fajr, PrayerTimesCalculator.computeScheduleForCity(city, isha.timeMillis).nextPrayer)
+    }
+
+    @Test fun midnightDoesNotRepeatAnAlreadyCompletedIsha() {
+        val city = PrayerTimesCalculator.cityByName("عمّان")
+        val midnight = dateInCity(city, 2027, 1, 1).apply { set(Calendar.HOUR_OF_DAY, 0) }
+        val schedule = PrayerTimesCalculator.computeScheduleForCity(city, midnight.timeInMillis)
+        assertEquals(schedule.prayers.first(), schedule.nextPrayer)
+        assertEquals("الفجر", schedule.nextPrayer.nameArabic)
+    }
+
     @Test fun prayerSettingsPreserveAllAdjustments() {
         val settings = UserSettings(asrMadhabKey = "hanafi", highLatitudeRuleKey = "middle_of_night",
             offsetFajrMin = -2, offsetDhuhrMin = 3, offsetAsrMin = -4,

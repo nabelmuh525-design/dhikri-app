@@ -1,5 +1,8 @@
 package com.dhikri.islamic.ui.screens
 
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.automirrored.filled.LibraryBooks
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import android.content.Intent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.selection.selectable
@@ -19,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -50,7 +54,10 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoreScreen(
+internal fun MoreScreen(
+    onDaily: (DailyPage) -> Unit,
+    onOpenQuran: () -> Unit,
+    onPodcasts: () -> Unit,
     onOpenRadio: () -> Unit,
     onAchievements: () -> Unit,
     onOpenKhatmah: () -> Unit,
@@ -72,20 +79,33 @@ fun MoreScreen(
 
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val tabs = listOf("الكل", "القرآن", "العبادات", "أدوات")
-    var selected by rememberSaveable { mutableStateOf(0) }
+    var selected by rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
+    fun daily(page: DailyPage, tab: Int, icon: ImageVector) =
+        MenuTool(page.label, tab, 0, 0, { onDaily(page) }, icon)
     val tools = listOf(
         MenuTool("الاستماع للقرآن", 1, R.drawable.glass_headphones, R.drawable.glass_day_headphones, onOpenRecitations),
         MenuTool("ختمة القرآن", 1, R.drawable.glass_quran, R.drawable.glass_day_quran, onOpenKhatmah),
         MenuTool("الحفظ والتكرار", 1, R.drawable.glass_tools, R.drawable.glass_day_tools, onStudy),
         MenuTool("قصص الأنبياء", 1, R.drawable.glass_moon, R.drawable.glass_day_sun, onStories),
+        MenuTool("المصحف", 1, R.drawable.glass_quran, R.drawable.glass_day_quran, onOpenQuran),
+        daily(DailyPage.TAJWEED, 1, Icons.Default.RecordVoiceOver),
         MenuTool("المسبحة", 2, R.drawable.glass_tasbih, R.drawable.glass_day_tasbih, onOpenTasbih),
         MenuTool("الرقية الشرعية", 2, R.drawable.glass_ruqyah, R.drawable.glass_day_ruqyah, onOpenRuqyah),
-        MenuTool("حصن المسلم", 2, R.drawable.glass_adhkar, R.drawable.glass_day_adhkar, onOpenHisnAlMuslim),
+        MenuTool("الأذكار وحصن المسلم", 2, R.drawable.glass_adhkar, R.drawable.glass_day_adhkar, onOpenHisnAlMuslim),
         MenuTool("أسماء الله الحسنى", 2, 0, 0, onOpenAsmaUlHusna, Icons.Default.AutoAwesome),
         MenuTool("اتجاه القبلة", 2, R.drawable.glass_qibla, R.drawable.glass_day_qibla, onOpenQibla),
+        daily(DailyPage.SUNNAH, 2, Icons.Default.WbSunny),
+        daily(DailyPage.PILGRIM, 2, Icons.Default.Mosque),
+        daily(DailyPage.RAMADAN, 2, Icons.Default.NightsStay),
+        daily(DailyPage.COMPANIONS, 2, Icons.Default.AutoStories),
+        daily(DailyPage.HISTORY, 3, Icons.Default.History),
+        MenuTool("البودكاست", 3, R.drawable.glass_podcast, R.drawable.glass_day_podcast, onPodcasts),
         MenuTool("الإذاعات الإسلامية", 3, R.drawable.glass_podcast, R.drawable.glass_day_podcast, onOpenRadio),
         MenuTool("إنجازاتي", 3, 0, 0, onAchievements, Icons.Default.Insights),
         MenuTool("المفضلة", 3, R.drawable.glass_star, R.drawable.glass_day_star, onOpenFavorites),
+        daily(DailyPage.FLOATING, 3, Icons.Default.ChatBubbleOutline),
+        daily(DailyPage.WIDGET, 3, Icons.Default.Widgets),
+        daily(DailyPage.SHORTCUTS, 3, Icons.Default.DashboardCustomize),
         MenuTool("مركز التنزيلات", 3, 0, 0, onOpenDownloads, Icons.Default.CloudDownload),
         MenuTool("الإعدادات", 3, 0, 0, onOpenSettings, Icons.Default.Settings),
     )
@@ -338,7 +358,7 @@ fun DownloadCenterScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = if (pkg.isCore == 1) Icons.Default.Verified else Icons.Default.LibraryBooks,
+                                        imageVector = if (pkg.isCore == 1) Icons.Default.Verified else Icons.AutoMirrored.Filled.LibraryBooks,
                                         contentDescription = null,
                                         tint = tones.accent,
                                         modifier = Modifier.size(19.dp)
@@ -507,7 +527,9 @@ fun FavoritesScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(
+internal fun SettingsScreen(
+    onGuide: () -> Unit,
+    onDaily: (DailyPage) -> Unit,
     viewModel: DhikriViewModel,
     onBack: () -> Unit,
     onOpenDownloads: () -> Unit,
@@ -535,6 +557,14 @@ fun SettingsScreen(
                 item {ModernSectionHeader("عام")}
                 item {
                     ModernGroupedCard {
+                        ModernMenuRow("دليل المستخدم","جولة في ميزات ذِكري وطريقة استخدامها",Icons.AutoMirrored.Filled.HelpOutline,onGuide)
+                        ModernDivider()
+                        ModernMenuRow("ترتيب الرئيسية","إخفاء البطاقات وتغيير ترتيبها",Icons.Default.DashboardCustomize){onDaily(DailyPage.SHORTCUTS)}
+                        ModernDivider()
+                        ModernMenuRow("وضع رمضان","مواقيت الصيام وخطة الختمة",Icons.Default.NightsStay){onDaily(DailyPage.RAMADAN)}
+                        ModernDivider()
+                        ModernMenuRow("ويدجت الصلاة","العدّ التنازلي على شاشة الهاتف",Icons.Default.Widgets){onDaily(DailyPage.WIDGET)}
+                        ModernDivider()
                         ModernMenuRow("المظهر","ليلي، نهاري أو تلقائي",Icons.Default.DarkMode){group="المظهر"}
                         ModernDivider()
                         ModernMenuRow("الخط","حجم خط المصحف وألوان القراءة",Icons.Default.TextFields){group="الخط"}
@@ -545,6 +575,8 @@ fun SettingsScreen(
                 item {ModernSectionHeader("التنبيهات")}
                 item {
                     ModernGroupedCard {
+                        ModernMenuRow("الأذكار العائمة","تذكير صامت اختياري فوق التطبيقات",Icons.Default.ChatBubbleOutline){onDaily(DailyPage.FLOATING)}
+                        ModernDivider()
                         ModernMenuRow("تجربة الإشعارات الآن","اختبار فوري على هذا الهاتف", Icons.Default.NotificationsActive) {
                             com.dhikri.islamic.data.update.PreAdhanReminderWorker.testNotification(context)
                         }
@@ -563,7 +595,7 @@ fun SettingsScreen(
                         ModernDivider()
                         ModernMenuRow("الأذكار والورد","تذكيرات الصباح والمساء والسور",Icons.Default.NotificationsActive){group="الأذكار والورد"}
                         ModernDivider()
-                        ModernMenuRow("الصوت والاهتزاز","المسبحة والأذكار",Icons.Default.VolumeUp){group="الصوت والاهتزاز"}
+                        ModernMenuRow("الصوت والاهتزاز","المسبحة والأذكار",Icons.AutoMirrored.Filled.VolumeUp){group="الصوت والاهتزاز"}
                     }
                 }
                 item {
@@ -574,6 +606,14 @@ fun SettingsScreen(
                     }
                 }
                 item {Artwork(com.dhikri.islamic.R.drawable.filigree,Modifier.fillMaxWidth().height(55.dp))}
+            } else if(group=="تحديث التطبيق" && !com.dhikri.islamic.data.update.AppUpdater.updatesEnabled) {
+                item {
+                    ToolCard {
+                        ToolTitle("نسخة تجريبية مستقلة")
+                        Text("ذِكري  •  ${BuildConfig.VERSION_NAME}")
+                        Text("تحديثات التطبيق الأساسي لا تُثبَّت على هذه النسخة التجريبية.")
+                    }
+                }
             } else if(group=="تحديث التطبيق") {
             item {
                 Surface(
@@ -786,7 +826,7 @@ fun SettingsScreen(
                     ModernSettingToggleRow(
                         title = "صوت خرز السبحة الإلكترونية",
                         subtitle = "صوت نقر خشبي طبيعي أثناء التسبيح",
-                        icon = Icons.Default.VolumeUp,
+                        icon = Icons.AutoMirrored.Filled.VolumeUp,
                         checked = settings.soundEnabled,
                         onCheckedChange = { viewModel.setSoundEnabled(it) }
                     )
@@ -811,7 +851,7 @@ fun SettingsScreen(
                     ModernSettingToggleRow(
                         title = "تذكير الورد اليومي",
                         subtitle = "يومياً الساعة 8:30 مساءً لمتابعة ختمتك",
-                        icon = Icons.Default.MenuBook,
+                        icon = Icons.AutoMirrored.Filled.MenuBook,
                         checked = wirdEnabled,
                         onCheckedChange = {
                             wirdEnabled = it
@@ -938,8 +978,20 @@ fun SourcesAndLicensesScreen(onBack: () -> Unit) {
             }
             item {
                 SourceCard(
-                    title = "7. الخصوصية والاتصال",
-                    body = "تُحفظ العلامات والختمات والإعدادات وسجل الإنجازات والمحطات المفضلة على جهازك. يحتاج تشغيل الصوت عبر الشبكة وتنزيل الكتب وفحص التحديثات التلقائي إلى الإنترنت. قد ترى خدمات الاستضافة عنوان الإنترنت والملف المطلوب."
+                    title = "7. السنن وقصص الصحابة والمناسك",
+                    body = "السرد والتوجيهات صياغة مبسّطة للمعنى. لكلّ فقرة مرجع من القرآن أو الصحيحين أو فتاوى الشيخ ابن باز المنشورة على binbaz.org.sa. أرقام الأحاديث في هذه الأقسام بحسب ترقيم الصحيحين المتداول وقد تختلف عن ترقيم مكتبة الأحاديث. دليل الحج خاص بالتمتّع."
+                )
+            }
+            item {
+                SourceCard(
+                    title = "8. التجويد والتاريخ",
+                    body = "أمثلة حفص من مصحف التطبيق. مواضع الأحكام في الشرح مكتوبة إملائيًا للتعليم. المراجع تشمل منهج جمعية خيركم، وبغية المريد، ومواد جامعة أم القرى. التواريخ بحسب تقويم أم القرى، وتاريخ بدر بحسب المشهور كما أوردته وكالة الأنباء السعودية في الخبر 1772327."
+                )
+            }
+            item {
+                SourceCard(
+                    title = "9. الخصوصية والاتصال",
+                    body = "الأذكار العائمة اختيارية وتتطلب إذن الظهور فوق التطبيقات. لا تقرأ الشاشة أو اللمسات. تُحفظ العلامات والختمات والإعدادات وسجل الإنجازات والمحطات المفضلة على جهازك. يحتاج تشغيل الصوت عبر الشبكة وتنزيل الكتب وفحص التحديثات التلقائي إلى الإنترنت. قد ترى خدمات الاستضافة عنوان الإنترنت والملف المطلوب."
                 )
             }
         }

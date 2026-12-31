@@ -1,5 +1,6 @@
 package com.dhikri.islamic.ui.screens
 
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import com.dhikri.islamic.domain.util.AdhkarReading
 import android.content.Context
 import android.content.Intent
@@ -460,7 +461,7 @@ private fun categoryIconFor(title: String, groupKey: String): ImageVector = when
     groupKey == "food" || title.contains("الطعام") || title.contains("الصائم") -> Icons.Default.Restaurant
     groupKey == "home" || title.contains("المنزل") || title.contains("الثوب") -> Icons.Default.Home
     groupKey == "hajj" -> Icons.Default.Explore
-    groupKey == "quranic_duas" -> Icons.Default.MenuBook
+    groupKey == "quranic_duas" -> Icons.AutoMirrored.Filled.MenuBook
     groupKey == "ruqyah" -> Icons.Default.Shield
     else -> Icons.Default.VolunteerActivism
 }

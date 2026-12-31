@@ -1,5 +1,6 @@
 package com.dhikri.islamic.ui.screens
 
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
@@ -146,7 +147,7 @@ internal fun RuqyahScreen(vm:DhikriViewModel, onBack:()->Unit) {
             Row(Modifier.fillMaxWidth().padding(horizontal=16.dp),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                 listOf("القراءة","الاستماع").forEachIndexed { j,label ->
                     FilterChip(selected=audio==(j==1),onClick={audio=j==1},modifier=Modifier.weight(1f),
-                        leadingIcon={Icon(if(j==0) Icons.Default.MenuBook else Icons.Default.Headphones,null)},
+                        leadingIcon={Icon(if(j==0) Icons.AutoMirrored.Filled.MenuBook else Icons.Default.Headphones,null)},
                         label={Text(label,fontSize=17.sp)},shape=RoundedCornerShape(16.dp))
                 }
             }

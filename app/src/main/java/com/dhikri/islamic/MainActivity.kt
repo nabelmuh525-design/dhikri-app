@@ -48,14 +48,7 @@ class MainActivity : ComponentActivity() {
         if (!granted) android.widget.Toast.makeText(this, "الإشعارات متوقفة. يمكنك تفعيلها من إعدادات ذِكري ضمن التنبيهات.", android.widget.Toast.LENGTH_LONG).show()
     }
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        if (UpdateCheckWorker.consumeUpdateRequest(this, intent)) {
-            autoUpdateRequested.value = true
-        }
-        consumeDeepLink(intent)
-
+    private fun requestNotificationsOnce() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 this,
@@ -66,6 +59,15 @@ class MainActivity : ComponentActivity() {
                 notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        if (UpdateCheckWorker.consumeUpdateRequest(this, intent)) {
+            autoUpdateRequested.value = true
+        }
+        consumeDeepLink(intent)
 
         enableEdgeToEdge(
             statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
@@ -114,7 +116,8 @@ class MainActivity : ComponentActivity() {
                     DhikriAppShell(
                         viewModel = vm,
                         deepLinkTarget = deepLinkTarget.value,
-                        onDeepLinkConsumed = { deepLinkTarget.value = null }
+                        onDeepLinkConsumed = { deepLinkTarget.value = null },
+                        onReady = ::requestNotificationsOnce
                     )
                 }
             }

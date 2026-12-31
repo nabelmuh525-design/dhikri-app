@@ -2,6 +2,10 @@ package com.dhikri.islamic.ui.screens
 
 import com.dhikri.islamic.data.preferences.prayerConfig
 
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -79,6 +83,8 @@ import java.util.Locale
 
 @Composable
 fun HomeScreen(
+    guiding: Boolean,
+    onGuideFinished: (Boolean) -> Unit,
     viewModel: DhikriViewModel,
     onOpenQuran: () -> Unit,
     onOpenAdhkarTab: () -> Unit,
@@ -92,6 +98,7 @@ fun HomeScreen(
     onOpenPrayerTimes: () -> Unit,
     onOpenMore: () -> Unit,
     onOpenRadio: () -> Unit,
+    onRamadan: () -> Unit,
     onOpenHijri: () -> Unit
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
@@ -113,14 +120,8 @@ fun HomeScreen(
         else -> systemDark
     }
 
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val nowMillis by prayerClock()
     var showCityPicker by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            nowMillis = System.currentTimeMillis()
-            delay(1_000L)
-        }
-    }
     // Prayer times are rounded to minutes. Only the countdown reads the second tick.
     val minute by remember { derivedStateOf(structuralEqualityPolicy()) { nowMillis / 60_000L } }
     val prayerSchedule = remember(settings, minute) {
@@ -155,14 +156,27 @@ fun HomeScreen(
             )))
         }
         val scroll = rememberScrollState()
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
-            if (availableUpdate == null && updateMessage?.startsWith("تعذّر فحص") == true) {
+        val store = remember(context) { context.dailyPrefs() }
+        var shortcuts by remember { mutableStateOf(Shortcut.decode(store.getString("order",null))) }
+        var ramadan by remember { mutableStateOf(store.getBoolean("ramadan",false)) }
+        androidx.compose.runtime.DisposableEffect(store) {
+            val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+                if (key == "order") shortcuts = Shortcut.decode(prefs.getString("order",null))
+                if (key == "ramadan") ramadan = prefs.getBoolean("ramadan",false)
+            }
+            store.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { store.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+        val anchors = remember(guiding) { if (guiding) mutableStateMapOf<String, Rect>() else null }
+        Column(Modifier.fillMaxSize().statusBarsPadding()
+            .then(if (guiding) Modifier.clearAndSetSemantics {} else Modifier)) {
+            if (!guiding && availableUpdate == null && updateMessage?.startsWith("تعذّر فحص") == true) {
                 TextButton(onClick = { viewModel.checkForAppUpdate(context = context.applicationContext) },
                     modifier = Modifier.fillMaxWidth()) {
                     Text("تعذّر فحص التحديثات  •  إعادة المحاولة", color = tones.accent)
                 }
             }
-            availableUpdate?.let { update ->
+            if (!guiding) availableUpdate?.let { update ->
                 Surface(color = SoftGold, modifier = Modifier.fillMaxWidth()) {
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -188,7 +202,7 @@ fun HomeScreen(
                         Text("ذِكْرِي", fontFamily = com.dhikri.islamic.ui.theme.CairoTitle, color = tones.accent, fontWeight = FontWeight.Bold, fontSize = 25.sp)
                         Spacer(Modifier.weight(1f))
                         Text(prayerSchedule.city.nameArabic, color = tones.ink,
-                            modifier = Modifier.clickable { showCityPicker = true }.padding(12.dp))
+                            modifier = Modifier.tourAnchor("city", anchors, scroll).clickable { showCityPicker = true }.padding(12.dp))
                         IconButton(onClick = onOpenSettings) {
                             Icon(Icons.Default.Settings, "الإعدادات", tint = tones.accent)
                         }
@@ -205,19 +219,38 @@ fun HomeScreen(
                     }
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeTile("المسبحة", if (tones.dark) R.drawable.glass_tasbih else R.drawable.glass_day_tasbih, onOpenTasbih)
-                    HomeTile("التلاوات", if (tones.dark) R.drawable.glass_headphones else R.drawable.glass_day_headphones, onOpenRecitations)
-                    HomeTile("البودكاست", if (tones.dark) R.drawable.glass_podcast else R.drawable.glass_day_podcast, onOpenPodcasts)
-                }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeTile("الرقية الشرعية", if (tones.dark) R.drawable.glass_ruqyah else R.drawable.glass_day_ruqyah, onOpenRuqyah)
-                    HomeTile("المصحف", if (tones.dark) R.drawable.glass_quran else R.drawable.glass_day_quran, onOpenQuran)
-                    HomeTile("الأذكار", if (tones.dark) R.drawable.glass_adhkar else R.drawable.glass_day_adhkar, onOpenAdhkarTab)
+            val renderCards: @Composable (List<Shortcut>) -> Unit = { entries ->
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    entries.chunked(3).forEach { group ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            group.forEach { tile ->
+                                val action = when(tile) {
+                                    Shortcut.BEADS -> onOpenTasbih
+                                    Shortcut.AUDIO -> onOpenRecitations
+                                    Shortcut.PODCAST -> onOpenPodcasts
+                                    Shortcut.RUQYAH -> onOpenRuqyah
+                                    Shortcut.QURAN -> onOpenQuran
+                                    Shortcut.ADHKAR -> onOpenAdhkarTab
+                                    Shortcut.SAVED -> onOpenFavorites
+                                    Shortcut.MORE -> onOpenMore
+                                }
+                                HomeTile(tile.label, if (tones.dark) tile.night else tile.day, action,
+                                    Modifier.tourAnchor(tile.name, anchors, scroll))
+                            }
+                        }
+                    }
                 }
             }
+            if (ramadan) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).royalGlass(tones.dark)
+                    .clickable(onClick = onRamadan).padding(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    ToolTitle("رمضان  •  مواقيت اليوم وخطة الختمة")
+                    RamadanTimes(prayerSchedule)
+                }
+                Spacer(Modifier.height(9.dp))
+            }
+            renderCards(shortcuts.take(6))
             Spacer(Modifier.height(12.dp))
             Box(Modifier.fillMaxWidth()) {
                 // Shared mini-player for recitations, podcasts and live radio.
@@ -361,7 +394,8 @@ fun HomeScreen(
                 Spacer(Modifier.width(48.dp))
                 Text(datePillText, Modifier.weight(1f).clickable(onClick = onOpenHijri).padding(vertical = 13.dp),
                     textAlign = TextAlign.Center, color = tones.ink, fontSize = 14.sp)
-                IconButton(onClick = { viewModel.setDarkMode(!effectiveDark) }) {
+                IconButton(onClick = { viewModel.setDarkMode(!effectiveDark) },
+                    modifier = Modifier.tourAnchor("theme", anchors, scroll)) {
                     Image(painterResource(if (effectiveDark) R.drawable.glass_moon else R.drawable.glass_day_sun),
                         if (effectiveDark) "تفعيل الوضع النهاري" else "تفعيل الوضع الليلي", Modifier.size(30.dp))
                 }
@@ -382,7 +416,7 @@ fun HomeScreen(
                     prayers.chunked(if (roomy) 5 else 3).forEach { group ->
                         Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
                             group.forEachIndexed { index, prayer ->
-                                val active = prayer.nameArabic == next.nameArabic
+                                val active = prayer.timeMillis == next.timeMillis
                                 if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(tones.accent.copy(.43f)))
                                 Column(Modifier.weight(1f).background(
                                     if (active) tones.accent.copy(.14f) else Color.Transparent,
@@ -403,19 +437,10 @@ fun HomeScreen(
 
             Spacer(Modifier.height(14.dp))
 
-            // Quick links
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    HomeTile("المفضلة", if (tones.dark) R.drawable.glass_star else R.drawable.glass_day_star, onOpenFavorites)
-                    HomeTile("القائمة والأدوات", if (tones.dark) R.drawable.glass_tools else R.drawable.glass_day_tools, onOpenMore)
-                }
+            if (shortcuts.size > 6) {
+                renderCards(shortcuts.drop(6))
+                Spacer(Modifier.height(14.dp))
             }
-            Spacer(Modifier.height(14.dp))
 
             Text("كل ذكر لله .. يقرّبك من الله", modifier = strip.padding(horizontal = 24.dp, vertical = 12.dp),
                 textAlign = TextAlign.Center, color = tones.ink, fontWeight = FontWeight.Medium)
@@ -423,7 +448,29 @@ fun HomeScreen(
             Spacer(Modifier.height(16.dp))
         }
         }
+        if (anchors != null) {
+            HomeTour(shortcuts, anchors, scroll,
+                onCity = { showCityPicker = true },
+                onTheme = { viewModel.setDarkMode(!effectiveDark) },
+                onFinish = onGuideFinished)
+        }
     }
+}
+
+@Composable
+private fun prayerClock(): androidx.compose.runtime.LongState {
+    val time = remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(owner) {
+        owner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val tick = System.currentTimeMillis()
+                time.longValue = tick
+                delay(1_000L - tick % 1_000L)
+            }
+        }
+    }
+    return time
 }
 
 @Composable
@@ -433,11 +480,11 @@ private fun HomeCountdown(deadline: Long, color: Color, now: () -> Long) {
 }
 
 @Composable
-private fun RowScope.HomeTile(label: String, @androidx.annotation.DrawableRes icon: Int, action: () -> Unit) {
+private fun RowScope.HomeTile(label: String, @androidx.annotation.DrawableRes icon: Int, action: () -> Unit, modifier: Modifier) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     Column(
-        modifier = Modifier.weight(1f)
+        modifier = modifier.weight(1f)
             .clip(RoundedCornerShape(13.dp))
             .royalGlass(tones.dark, crown = true)
             .clickable(role = androidx.compose.ui.semantics.Role.Button) {
@@ -526,14 +573,8 @@ fun PrayerTimesScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val settings by viewModel.settings.collectAsState()
     val context = LocalContext.current
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val nowMillis by prayerClock()
     var showCityPicker by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            nowMillis = System.currentTimeMillis()
-            delay(1_000L)
-        }
-    }
     val minute by remember { derivedStateOf(structuralEqualityPolicy()) { nowMillis / 60_000L } }
     val prayerSchedule = remember(settings, minute) {
         PrayerTimesCalculator.computeSchedule(settings.prayerCityName, minute * 60_000L, settings.prayerConfig())
@@ -543,10 +584,17 @@ fun PrayerTimesScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
             horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                 IconButton(onClick=onBack) {Icon(Icons.Default.Close,"رجوع",tint=tones.accent)}
-                Text("مواقيت الصلاة",fontWeight=FontWeight.Bold,fontSize=21.sp)
-                Text("مواقيت محسوبة قد تختلف عن التقويم الرسمي لمدينتك",fontSize=13.sp,textAlign=TextAlign.Center)
-                TextButton(onClick={showCityPicker=true}) {Text(prayerSchedule.city.nameArabic,color=tones.accent)}
+                Text("مواقيت الصلاة", Modifier.weight(1f), fontWeight=FontWeight.Bold,
+                    fontSize=21.sp, textAlign=TextAlign.Center)
+                Spacer(Modifier.width(48.dp))
             }
+            TextButton(onClick={showCityPicker=true}) {
+                Icon(Icons.Default.LocationOn, null, tint=tones.accent)
+                Spacer(Modifier.width(6.dp))
+                Text(prayerSchedule.city.nameArabic, color=tones.accent)
+                Icon(Icons.Default.ArrowDropDown, "تغيير المدينة", tint=tones.accent)
+            }
+            Text("مواقيت محسوبة قد تختلف عن التقويم الرسمي لمدينتك",fontSize=13.sp,textAlign=TextAlign.Center)
             Rosette()
             Box(Modifier.fillMaxWidth().clip(MasjidArch).height(255.dp),contentAlignment=Alignment.TopCenter) {
                 Artwork(R.drawable.prayer_lake,Modifier.fillMaxWidth().height(155.dp).align(Alignment.BottomCenter))
@@ -557,7 +605,7 @@ fun PrayerTimesScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
                 }
             }
             prayerSchedule.prayers.forEach { p ->
-                val active=p.nameArabic==prayerSchedule.nextPrayer.nameArabic
+                val active=p.timeMillis == prayerSchedule.nextPrayer.timeMillis
                 val fg=if(active) Midnight else tones.ink
                 Row(Modifier.fillMaxWidth().clip(CircleShape).background(if(active)Gilt else Brush.horizontalGradient(listOf(tones.paper,tones.surface(Color(0xFF102846)))))
                     .padding(horizontal=20.dp,vertical=13.dp),verticalAlignment=Alignment.CenterVertically) {

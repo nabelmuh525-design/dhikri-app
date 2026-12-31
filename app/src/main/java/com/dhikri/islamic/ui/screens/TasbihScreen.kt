@@ -1,5 +1,7 @@
 package com.dhikri.islamic.ui.screens
 
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import android.content.Context
 import android.media.AudioAttributes
 import android.media.SoundPool
@@ -330,7 +332,7 @@ fun TasbihScreen(
                         }
                         IconButton(onClick = { viewModel.setSoundEnabled(!settings.soundEnabled) }) {
                             Icon(
-                                if (settings.soundEnabled) Icons.Default.VolumeUp else Icons.Default.VolumeOff,
+                                if (settings.soundEnabled) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
                                 contentDescription = "صوت خرز السبحة",
                                 tint = SoftGold
                             )

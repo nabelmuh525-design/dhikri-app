@@ -35,6 +35,7 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
             Intent.ACTION_TIMEZONE_CHANGED -> {
                 PreAdhanReminderWorker.rescheduleIfEnabled(context)
                 DailyQuranReminders.rescheduleAllEnabled(context)
+                com.dhikri.islamic.widget.DhikriPrayerWidgetProvider.refresh(context)
             }
         }
     }

@@ -687,6 +687,7 @@ class PodcastPlaybackService : Service() {
             Notification.Builder(this)
         }
 
+        fun actionIcon(res: Int) = android.graphics.drawable.Icon.createWithResource(this, res)
         val notif = builder
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle(st.episodeTitle.ifBlank { "البودكاست الإسلامي" })
@@ -698,11 +699,11 @@ class PodcastPlaybackService : Service() {
             .setOngoing(st.isPlaying || st.isBuffering)
             .apply {
                 if (!st.isRadio) {
-                    addAction(Notification.Action.Builder(android.R.drawable.ic_media_rew, "-15ث", rewindPi).build())
-                    addAction(Notification.Action.Builder(playPauseIcon, playPauseLabel, togglePi).build())
-                    addAction(Notification.Action.Builder(android.R.drawable.ic_media_ff, "+15ث", forwardPi).build())
+                    addAction(Notification.Action.Builder(actionIcon(android.R.drawable.ic_media_rew), "-15ث", rewindPi).build())
+                    addAction(Notification.Action.Builder(actionIcon(playPauseIcon), playPauseLabel, togglePi).build())
+                    addAction(Notification.Action.Builder(actionIcon(android.R.drawable.ic_media_ff), "+15ث", forwardPi).build())
                 }
-                addAction(Notification.Action.Builder(android.R.drawable.ic_menu_close_clear_cancel,
+                addAction(Notification.Action.Builder(actionIcon(android.R.drawable.ic_menu_close_clear_cancel),
                     if (st.isRadio) "إيقاف البث" else "إغلاق", stopPi).build())
             }
             .setStyle(

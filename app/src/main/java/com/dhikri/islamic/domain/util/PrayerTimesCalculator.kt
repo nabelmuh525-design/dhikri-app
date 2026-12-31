@@ -181,9 +181,12 @@ object PrayerTimesCalculator {
         val todayPrayers = computeForDate(city, cal, config)
 
         val upcomingToday = todayPrayers.firstOrNull { it.timeMillis > nowMillis }
-        val nextPrayer = if (upcomingToday != null) {
-            upcomingToday
-        } else {
+        // Previous evening's Isha can be after local midnight.
+        val latePrayer = if (nowMillis < todayPrayers.first().timeMillis) {
+            val previous = (cal.clone() as Calendar).apply { add(Calendar.DAY_OF_YEAR, -1) }
+            computeForDate(city, previous, config).firstOrNull { it.timeMillis > nowMillis }
+        } else null
+        val nextPrayer = latePrayer ?: upcomingToday ?: run {
             val tomorrow = Calendar.getInstance(tz).apply {
                 timeInMillis = nowMillis
                 add(Calendar.DAY_OF_YEAR, 1)
@@ -379,7 +382,7 @@ object PrayerTimesCalculator {
     }
 
     fun formatCountdown(millis: Long): String {
-        val totalSec = (millis / 1000L).coerceAtLeast(0L)
+        val totalSec = if (millis > 0) (millis - 1) / 1000L + 1 else 0L
         val h = totalSec / 3600L
         val m = (totalSec % 3600L) / 60L
         val s = totalSec % 60L

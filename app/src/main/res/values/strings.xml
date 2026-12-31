@@ -5,5 +5,6 @@
     <string name="widget_city">عمّان</string>
     <string name="widget_prayer">الفجر</string>
     <string name="widget_time">--:--</string>
-    <string name="widget_hint">اضغط لفتح تطبيق ذِكري</string>
+    <string name="widget_remaining">باقي</string>
+    <string name="widget_no_timer">الصلاة القادمة</string>
 </resources>

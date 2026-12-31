@@ -1,11 +1,12 @@
 package com.dhikri.islamic.widget
 
+import android.app.AlarmManager
+import android.os.Build
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
-import android.widget.RemoteViews
 import com.dhikri.islamic.MainActivity
 import com.dhikri.islamic.R
 import com.dhikri.islamic.domain.util.PrayerTimesCalculator
@@ -13,11 +14,24 @@ import com.dhikri.islamic.domain.util.PrayerTimesCalculator
 class DhikriPrayerWidgetProvider : AppWidgetProvider() {
 
     companion object {
+        private const val NEXT = "com.dhikri.islamic.widget.NEXT"
+        private fun tick(context: Context) = PendingIntent.getBroadcast(context, 5102,
+            Intent(context, DhikriPrayerWidgetProvider::class.java).setAction(NEXT),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+
         fun refresh(context: Context) {
             val manager = AppWidgetManager.getInstance(context) ?: return
             val ids = manager.getAppWidgetIds(android.content.ComponentName(context, DhikriPrayerWidgetProvider::class.java))
             if (ids.isNotEmpty()) DhikriPrayerWidgetProvider().onUpdate(context, manager, ids)
         }
+    }
+
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == NEXT) refresh(context) else super.onReceive(context, intent)
+    }
+
+    override fun onDisabled(context: Context) {
+        context.getSystemService(AlarmManager::class.java)?.cancel(tick(context))
     }
 
     override fun onUpdate(
@@ -42,18 +56,25 @@ class DhikriPrayerWidgetProvider : AppWidgetProvider() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        for (widgetId in appWidgetIds) {
-            val views = RemoteViews(context.packageName, R.layout.widget_dhikri_prayer)
-            views.setTextViewText(R.id.widget_city, cityName)
-            if (schedule != null) {
-                views.setTextViewText(R.id.widget_prayer_name, schedule.nextPrayer.nameArabic)
-                views.setTextViewText(R.id.widget_prayer_time, schedule.nextPrayer.formatted12h())
-            } else {
-                views.setTextViewText(R.id.widget_prayer_name, "ذِكري")
-                views.setTextViewText(R.id.widget_prayer_time, "--:--")
+        // The launcher renders seconds. Only request a refresh at the prayer boundary.
+        val alarms = context.getSystemService(AlarmManager::class.java)
+        val precise = if (alarms != null && schedule != null) {
+            val at = schedule.nextPrayer.timeMillis
+            try {
+                if (Build.VERSION.SDK_INT < 31 || alarms.canScheduleExactAlarms()) {
+                    alarms.setExact(AlarmManager.RTC, at, tick(context))
+                    true
+                } else {
+                    alarms.set(AlarmManager.RTC, at, tick(context))
+                    false
+                }
+            } catch (_: SecurityException) {
+                alarms.set(AlarmManager.RTC, at, tick(context))
+                false
             }
-            views.setOnClickPendingIntent(R.id.widget_root, pi)
-            appWidgetManager.updateAppWidget(widgetId, views)
-        }
+        } else false
+        val views = prayerStrip(context, schedule, precise)
+        views.setOnClickPendingIntent(R.id.widget_root, pi)
+        appWidgetManager.updateAppWidget(appWidgetIds, views)
     }
 }

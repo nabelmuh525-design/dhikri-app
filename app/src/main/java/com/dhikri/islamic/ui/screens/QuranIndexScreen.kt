@@ -90,23 +90,6 @@ fun QuranIndexScreen(
         }
     }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
-            if(surahFilter.isBlank() && androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp>=610) {
-                Box(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp)
-                    .clip(RoundedCornerShape(22.dp)).border(1.dp,tones.accent.copy(.65f),RoundedCornerShape(22.dp))
-                    .clickable(onClick=resume)) {
-                    androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(tones.scene),
-                        null,Modifier.matchParentSize().graphicsLayer { scaleX = -1f },
-                        contentScale=androidx.compose.ui.layout.ContentScale.Crop,alignment=Alignment.BottomCenter)
-                    Column(Modifier.fillMaxWidth().background(Brush.horizontalGradient(listOf(Color.Transparent,ink))).padding(16.dp)) {
-                        Text("متابعة القراءة",color=tones.accent,fontSize=12.sp)
-                        Text("سورة $title",fontSize=28.sp,fontFamily=com.dhikri.islamic.ui.theme.HafsFontFamily)
-                        Text("صفحة $page  •  آية ${lr?.ayahNumber ?: 1}",fontSize=12.sp)
-                        Spacer(Modifier.height(6.dp))
-                        Text("افتح المصحف",Modifier.background(SoftGold,RoundedCornerShape(30.dp)).padding(horizontal=16.dp,vertical=5.dp),color=EmeraldDark)
-                    }
-                }
-            }
-            // Quick Surah Filter (shown on Surahs tab)
             if (selectedTab == 0) {
                 OutlinedTextField(
                     value = surahFilter,
@@ -130,6 +113,9 @@ fun QuranIndexScreen(
                         .padding(bottom = 8.dp)
                 )
             }
+            if(surahFilter.isBlank()) Text("متابعة القراءة  •  سورة $title  •  صفحة $page",
+                Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp).background(tones.panel,RoundedCornerShape(14.dp)).clickable(onClick=resume).padding(12.dp),
+                color=tones.accent,fontSize=13.sp)
 
             // Sleek Pill Tabs
             LazyRow(

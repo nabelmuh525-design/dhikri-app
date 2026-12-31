@@ -17,6 +17,8 @@ import android.util.LruCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 class DhikriViewModel(
     private val repository: DhikriRepository,
@@ -90,6 +92,10 @@ class DhikriViewModel(
     private var lastSuccessfulCheck: Long? = null
 
     fun checkForAppUpdate(silent: Boolean = false, context: Context? = null) {
+        if (!AppUpdater.updatesEnabled) {
+            if (!silent) _updateStatusMsg.value = "نسخة تجريبية مستقلة. التحديثات الرسمية تخص النسخة الأساسية."
+            return
+        }
         if (checking || _updateProgress.value != null) return
         if (silent && lastSuccessfulCheck?.let { android.os.SystemClock.elapsedRealtime() - it < 60000L } == true) return
         checking = true
@@ -257,61 +263,37 @@ class DhikriViewModel(
     fun versesOf(id: Int) = repository.versesOf(id)
     fun setTimedScene(value: Boolean) = viewModelScope.launch { settingsRepository.setTimedScene(value) }
     fun setThemeMode(mode: String) = viewModelScope.launch { settingsRepository.setThemeMode(mode) }
-    fun setPrayerCityName(context: Context, cityName: String) = viewModelScope.launch {
-        settingsRepository.setPrayerCityName(cityName)
-        PreAdhanReminderWorker.syncWithSettings(context, settings.value.copy(prayerCityName = cityName))
-    }
-    fun setPreAdhanReminderEnabled(context: Context, enabled: Boolean) = viewModelScope.launch {
-        settingsRepository.setPreAdhanReminderEnabled(enabled)
-        PreAdhanReminderWorker.syncWithSettings(context, settingsRepository.settings.first())
-    }
-    fun setCalculationMethod(context: Context, methodKey: String) = viewModelScope.launch {
-        settingsRepository.setCalculationMethod(methodKey)
-        PreAdhanReminderWorker.syncWithSettings(context, settings.value.copy(calculationMethodKey = methodKey))
-    }
-    fun setAsrMadhab(context: Context, madhabKey: String) = viewModelScope.launch {
-        settingsRepository.setAsrMadhab(madhabKey)
-        PreAdhanReminderWorker.syncWithSettings(context, settings.value.copy(asrMadhabKey = madhabKey))
-    }
-    fun setHighLatitudeRule(context: Context, ruleKey: String) = viewModelScope.launch {
-        settingsRepository.setHighLatitudeRule(ruleKey)
-        PreAdhanReminderWorker.syncWithSettings(context, settings.value.copy(highLatitudeRuleKey = ruleKey))
-    }
-    fun setPrayerOffsets(context: Context, fajr: Int, dhuhr: Int, asr: Int, maghrib: Int, isha: Int) = viewModelScope.launch {
-        settingsRepository.setPrayerOffsets(fajr, dhuhr, asr, maghrib, isha)
-        PreAdhanReminderWorker.syncWithSettings(
-            context,
-            settings.value.copy(
-                offsetFajrMin = fajr,
-                offsetDhuhrMin = dhuhr,
-                offsetAsrMin = asr,
-                offsetMaghribMin = maghrib,
-                offsetIshaMin = isha
-            )
-        )
-    }
-    fun setPrayerNotificationEnabled(context: Context, prayerName: String, enabled: Boolean) = viewModelScope.launch {
-        settingsRepository.setPrayerNotificationEnabled(prayerName, enabled)
-        val cur = settings.value
-        val updated = when (prayerName) {
-            "الفجر" -> cur.copy(notifyFajr = enabled)
-            "الظهر" -> cur.copy(notifyDhuhr = enabled)
-            "العصر" -> cur.copy(notifyAsr = enabled)
-            "المغرب" -> cur.copy(notifyMaghrib = enabled)
-            "العشاء" -> cur.copy(notifyIsha = enabled)
-            else -> cur
+    // Read back the saved snapshot instead of a possibly stale UI StateFlow.
+    private val prayerWrites = Mutex()
+    private fun changePrayerSettings(context: Context, write: suspend UserSettingsRepository.() -> Unit) =
+        viewModelScope.launch {
+            prayerWrites.withLock {
+                settingsRepository.write()
+                PreAdhanReminderWorker.syncWithSettings(context.applicationContext, settingsRepository.settings.first())
+            }
         }
-        PreAdhanReminderWorker.syncWithSettings(context, updated)
-    }
+
+    fun setPrayerCityName(context: Context, cityName: String) =
+        changePrayerSettings(context) { setPrayerCityName(cityName) }
+    fun setPreAdhanReminderEnabled(context: Context, enabled: Boolean) =
+        changePrayerSettings(context) { setPreAdhanReminderEnabled(enabled) }
+    fun setCalculationMethod(context: Context, methodKey: String) =
+        changePrayerSettings(context) { setCalculationMethod(methodKey) }
+    fun setAsrMadhab(context: Context, madhabKey: String) =
+        changePrayerSettings(context) { setAsrMadhab(madhabKey) }
+    fun setHighLatitudeRule(context: Context, ruleKey: String) =
+        changePrayerSettings(context) { setHighLatitudeRule(ruleKey) }
+    fun setPrayerOffsets(context: Context, fajr: Int, dhuhr: Int, asr: Int, maghrib: Int, isha: Int) =
+        changePrayerSettings(context) { setPrayerOffsets(fajr, dhuhr, asr, maghrib, isha) }
+    fun setPrayerNotificationEnabled(context: Context, prayerName: String, enabled: Boolean) =
+        changePrayerSettings(context) { setPrayerNotificationEnabled(prayerName, enabled) }
     fun setNightReadingMode(enabled: Boolean) = viewModelScope.launch { settingsRepository.setNightReadingMode(enabled) }
     fun setReadingTheme(themeKey: String) = viewModelScope.launch { settingsRepository.setReadingTheme(themeKey) }
     fun setMushafFontSize(sizeSp: Float) = viewModelScope.launch { settingsRepository.setMushafFontSize(sizeSp) }
     fun setVibrationEnabled(enabled: Boolean) = viewModelScope.launch { settingsRepository.setVibrationEnabled(enabled) }
     fun setSoundEnabled(enabled: Boolean) = viewModelScope.launch { settingsRepository.setSoundEnabled(enabled) }
-    fun setDhikrReminder(context: Context, istighfar: Boolean, enabled: Boolean) = viewModelScope.launch {
-        settingsRepository.setDhikrReminder(istighfar, enabled)
-        PreAdhanReminderWorker.syncWithSettings(context, settingsRepository.settings.first())
-    }
+    fun setDhikrReminder(context: Context, istighfar: Boolean, enabled: Boolean) =
+        changePrayerSettings(context) { setDhikrReminder(istighfar, enabled) }
     fun setLastTasbihPresetId(id: Int) = viewModelScope.launch { settingsRepository.setLastTasbihPresetId(id) }
     fun startKhatmah(days: Int) = viewModelScope.launch { settingsRepository.startKhatmah(days, 1) }
     fun updateKhatmahPage(page: Int) = viewModelScope.launch { settingsRepository.updateKhatmahPage(page) }

@@ -1,5 +1,6 @@
 package com.dhikri.islamic.ui.components
 
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
@@ -16,7 +17,6 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.*
@@ -49,6 +49,14 @@ data class WhatsNewEntry(
     val badge: String? = null
 )
 
+internal enum class Intro { GUIDE, RELEASE_NOTES, NONE }
+
+internal fun introFor(lastSeen: String?, current: String) = when (lastSeen) {
+    null -> Intro.GUIDE
+    current -> Intro.NONE
+    else -> Intro.RELEASE_NOTES
+}
+
 object WhatsNewTracker {
     private const val PREFS_NAME = "dhikri_whats_new_prefs"
     private const val KEY_SEEN_VERSION = "last_seen_version_name"
@@ -57,11 +65,12 @@ object WhatsNewTracker {
     private const val RELEASE_TAG_API =
         "https://api.github.com/repos/nabelmuh525-design/dhikri-app/releases/tags/v"
 
-    fun shouldShowForCurrentVersion(context: Context): Boolean {
-        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        val seen = prefs.getString(KEY_SEEN_VERSION, null)
-        return seen != BuildConfig.VERSION_NAME
-    }
+    private fun intro(context: Context) = introFor(
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_SEEN_VERSION, null),
+        BuildConfig.VERSION_NAME
+    )
+    fun needsGuide(context: Context) = intro(context) == Intro.GUIDE
+    fun shouldShowForCurrentVersion(context: Context) = intro(context) == Intro.RELEASE_NOTES
 
     fun markCurrentVersionSeen(context: Context) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -133,6 +142,13 @@ object WhatsNewTracker {
     }
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
+        WhatsNewEntry("دليل المستخدم", "تعرّف إلى ميزات ذِكري من الإعدادات، وعاين ويدجت الصلاة الزجاجي الجديد.", Icons.Default.AutoStories),
+        WhatsNewEntry("القائمة والأدوات", "تعلّم التجويد بالصوت، واقرأ قصص الصحابة والسنن اليومية ومحطات التاريخ الهجري.", Icons.Default.AutoStories),
+        WhatsNewEntry("رمضان والمناسك", "خطة ختمة مستقلة ومواقيت الصيام، ودليل العمرة وحجّ التمتّع.", Icons.Default.AutoStories),
+        WhatsNewEntry("خصّص ذِكري", "رتّب بطاقات الرئيسية وأضف ويدجت الصلاة أو فعّل الأذكار العائمة من الإعدادات.", Icons.Default.AutoAwesome)
+    )
+
+    private fun previousRadio(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(title = "الإذاعات الإسلامية", description = "مشغّل جديد ينتقل إلى بث بديل للقارئ نفسه عند انقطاع الاتصال.", icon = Icons.Default.AutoAwesome),
         WhatsNewEntry(title = "الدول العربية", description = "تصفّح المحطات ونسخ المدن والبدائل الدولية، واحفظ محطاتك المفضّلة.", icon = Icons.Default.AutoAwesome)
     )
@@ -152,7 +168,7 @@ object WhatsNewTracker {
         WhatsNewEntry(title = "التنبيهات والمظهر", description = "تحكّم بتنبيهات الأذكار والصلاة والاستغفار بشكل مستقل، وجرّب الإشعارات أو فعّل تغيّر الخلفية حسب الوقت من الإعدادات.", icon = Icons.Default.AutoAwesome)
     )
 
-    fun previousEntries(): List<WhatsNewEntry> = release540() + release535() + release443() + olderEntries()
+    fun previousEntries(): List<WhatsNewEntry> = previousRadio() + release540() + release535() + release443() + olderEntries()
 
     private fun release443(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(
@@ -184,7 +200,7 @@ object WhatsNewTracker {
         WhatsNewEntry(
             title = "إعادة تصميم صفحات القرآن و«ما الجديد»",
             description = "فهرس مطوّر ومصحف بإطار ذهبي وشريط خط/ألوان، ونافذة «ما الجديد» ببطاقات منظمة.",
-            icon = Icons.Default.MenuBook
+            icon = Icons.AutoMirrored.Filled.MenuBook
         ),
         WhatsNewEntry(
             title = "تبويب الختمة وخطة الأسبوع",
@@ -231,7 +247,7 @@ fun WhatsNewDialog(
     var showPrevious by remember { mutableStateOf(false) }
 
     LaunchedEffect(version, highlights) {
-        if (highlights == null) {
+        if (highlights == null && com.dhikri.islamic.data.update.AppUpdater.updatesEnabled) {
             val savedVer = context.getSharedPreferences("dhikri_whats_new_prefs", Context.MODE_PRIVATE)
                 .getString("dynamic_notes_version", null)
             if (savedVer == version.trim().removePrefix("v")) {

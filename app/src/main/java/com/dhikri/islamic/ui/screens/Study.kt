@@ -117,13 +117,13 @@ internal fun sceneTint(phase:String?): ColorFilter? {
     })
 }
 
-@Composable private fun verses(vm:DhikriViewModel,id:Int):List<AyahEntity> = key(id) {
+@Composable internal fun verses(vm:DhikriViewModel,id:Int):List<AyahEntity> = key(id) {
     remember(id){vm.versesOf(id)}.collectAsState(initial=emptyList()).value
 }
 
 internal const val Basmala = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ"
 
-@Composable private fun Session(
+@Composable internal fun Session(
     lines:List<AyahEntity>, repeats:Int=1, study:Boolean=false, bookmark:String?=null,
     ruqyah:Boolean=false, readerIndex:Int=0, onReader:((Int)->Unit)?=null
 ) {

@@ -1,4 +1,5 @@
 package com.dhikri.islamic.ui.screens
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 
 import android.content.Intent
 import androidx.compose.foundation.border
@@ -141,7 +142,7 @@ fun MushafReaderScreen(
     var selectedAyah by remember { mutableStateOf<AyahEntity?>(null) }
     var selectedTafsirEntries by remember { mutableStateOf<List<TafsirEntryEntity>>(emptyList()) }
     var showThemePicker by remember { mutableStateOf(false) }
-    var isFullScreen by remember { mutableStateOf(false) }
+    var isFullScreen by remember { mutableStateOf(true) }
     var showAyahPlayer by remember { mutableStateOf(false) }
     var isPlayingAyahAudio by remember { mutableStateOf(false) }
     var isPausedAyahAudio by remember { mutableStateOf(false) }
@@ -160,7 +161,8 @@ fun MushafReaderScreen(
     val scope = rememberCoroutineScope()
     val currentView = LocalView.current
     val preferred = readingThemeByKey(settings.readingThemeKey)
-    val palette = if (preferred.isDark == tones.dark) preferred else
+    var readerOverride by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf<String?>(null) }
+    val palette = readerOverride?.let { readingThemeByKey(it) } ?: if (preferred.isDark == tones.dark) preferred else
         readingThemeByKey(if (tones.dark) "amoled_dark" else "parchment")
 
     DisposableEffect(currentView) {
@@ -458,7 +460,7 @@ fun MushafReaderScreen(
         }
     }
 
-    BackHandler(enabled = showAyahPlayer || selectedAyah != null || showThemePicker || isFullScreen) {
+    BackHandler(enabled = showAyahPlayer || selectedAyah != null || showThemePicker || !isFullScreen) {
         when {
             showAyahPlayer -> {
                 stopAllAudio()
@@ -469,7 +471,7 @@ fun MushafReaderScreen(
                 stopAllAudio()
                 selectedAyah = null
             }
-            isFullScreen -> isFullScreen = false
+            !isFullScreen -> isFullScreen = true
         }
     }
 
@@ -512,12 +514,16 @@ fun MushafReaderScreen(
     Scaffold(
         containerColor = palette.background,
         topBar = {
-            if (!isFullScreen) {
-                DhikriCompactTopBar(
-                    title = headerSurah?.let { "سورة ${it.nameArabic}" } ?: "المصحف الشريف",
-                    subtitle = null,
-                    onBack = onBack,
-                    actions = {
+            Row(Modifier.fillMaxWidth().statusBarsPadding().height(48.dp),verticalAlignment=Alignment.CenterVertically) {
+                IconButton(onClick=onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack,"رجوع",tint=palette.accentColor) }
+                Text(headerSurah?.let { "سورة ${it.nameArabic}" } ?: "المصحف الشريف",Modifier.weight(1f).padding(start=48.dp),fontSize=14.sp,color=palette.textColor,textAlign=TextAlign.Center)
+                IconButton(onClick={
+                    readerOverride=if(palette.isDark) "parchment" else "amoled_dark"
+                    viewModel.setReadingTheme(readerOverride!!)
+                }) { Icon(if(palette.isDark) Icons.Default.LightMode else Icons.Default.DarkMode,"تبديل وضع القراءة",tint=palette.accentColor) }
+                IconButton(onClick={isFullScreen=!isFullScreen}) { Icon(if(isFullScreen) Icons.Default.MoreVert else Icons.Default.Fullscreen,"أدوات القراءة",tint=palette.accentColor) }
+            }
+            if(!isFullScreen) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top=48.dp),horizontalArrangement=Arrangement.Center) {
                         IconButton(onClick = {
                             if (bookmark != null) viewModel.deleteBookmark(bookmark)
                             else activeAyah?.let { viewModel.addBookmark(it.surahId,it.ayahNumber,currentPage,"صفحة $currentPage") }
@@ -528,11 +534,6 @@ fun MushafReaderScreen(
                         IconButton(onClick = { showThemePicker = true }) {
                             Icon(Icons.Default.Palette, contentDescription = "ألوان القراءة لراحة العين")
                         }
-                        IconButton(onClick = { isFullScreen = true }) {
-                            Icon(Icons.Default.Fullscreen, contentDescription = "ملء الشاشة")
-                        }
-                    }
-                )
             }
         },
         bottomBar = {
@@ -545,16 +546,12 @@ fun MushafReaderScreen(
                     }
                     HorizontalDivider(color=palette.dividerColor)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
-                        TextButton(onClick={ viewModel.setReadingTheme(if (palette.isDark) "parchment" else "amoled_dark") }) {
-                            Text(if (palette.isDark) "نهاري" else "ليلي",color=palette.accentColor)
-                        }
                         Button(onClick={ onListen(displaySurahId) },enabled=activeAyah!=null,
                             colors=ButtonDefaults.buttonColors(containerColor=SoftGold,contentColor=EmeraldDark),
                             contentPadding=PaddingValues(horizontal=12.dp)) {
                             Icon(Icons.Default.PlayArrow,null)
                             Text("استمع للسورة")
                         }
-                        TextButton(onClick=onIndex) { Text("الفهرس",color=palette.accentColor) }
                     }
                 }
             }
@@ -614,7 +611,7 @@ fun MushafReaderScreen(
                                 val name=surahs.firstOrNull { it.id==first.surahId }?.nameArabic.orEmpty()
                                 HorizontalDivider(color=palette.dividerColor)
                                 Text("✧   سورة $name   ✧",Modifier.fillMaxWidth().background(palette.surface).padding(vertical=8.dp),
-                                    color=palette.accentColor,textAlign=TextAlign.Center,fontSize=22.sp)
+                                    color=palette.accentColor,textAlign=TextAlign.Center,fontSize=16.sp)
                                 HorizontalDivider(color=palette.dividerColor)
                                 if(first.surahId!=1 && first.surahId!=9) {
                                     Text("بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ",Modifier.fillMaxWidth().padding(top=8.dp),
@@ -648,27 +645,6 @@ fun MushafReaderScreen(
                     }
                 }
 
-                if (isFullScreen) {
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .statusBarsPadding()
-                            .padding(10.dp)
-                            .clickable { isFullScreen = false },
-                        shape = RoundedCornerShape(14.dp),
-                        color = tones.panel.copy(alpha = 0.82f),
-                        border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.7f))
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Icon(Icons.Default.FullscreenExit, contentDescription = "إظهار الأشرطة", tint = tones.accent, modifier = Modifier.size(16.dp))
-                            Text("إظهار الأشرطة", color = tones.ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                }
             }
         }
     }
@@ -684,6 +660,7 @@ fun MushafReaderScreen(
                     val isSelected = theme.key == palette.key
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable {
+                            readerOverride=theme.key
                             viewModel.setReadingTheme(theme.key)
                             showThemePicker = false
                         },

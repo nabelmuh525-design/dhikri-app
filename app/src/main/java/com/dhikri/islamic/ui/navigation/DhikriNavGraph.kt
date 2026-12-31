@@ -1,6 +1,11 @@
 package com.dhikri.islamic.ui.navigation
 
+import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.fadeIn
@@ -15,7 +20,6 @@ import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material3.*
@@ -54,10 +58,10 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 
 sealed class BottomTab(val route: String, val label: String, val icon: ImageVector) {
     data object Home : BottomTab("home", "الرئيسية", Icons.Default.Home)
-    data object Quran : BottomTab("quran", "القرآن", Icons.Default.MenuBook)
+    data object Quran : BottomTab("quran", "القرآن", Icons.AutoMirrored.Filled.MenuBook)
     data object Khatmah : BottomTab("khatmah_tab", "الختمة", Icons.Default.AutoStories)
     data object Adhkar : BottomTab("adhkar", "الأذكار", Icons.Default.VolunteerActivism)
-    data object Hadith : BottomTab(Routes.HADITH, "الأحاديث", Icons.Default.MenuBook)
+    data object Hadith : BottomTab(Routes.HADITH, "الأحاديث", Icons.AutoMirrored.Filled.MenuBook)
     data object Prayer : BottomTab("prayer_times", "المواقيت", Icons.Default.Schedule)
     data object Qibla : BottomTab("qibla_tab", "القبلة", Icons.Default.Explore)
 }
@@ -102,7 +106,8 @@ private fun TabViewport(insets: PaddingValues, content: @Composable () -> Unit) 
 fun DhikriAppShell(
     viewModel: DhikriViewModel,
     deepLinkTarget: Triple<Int, Int, Int>? = null,
-    onDeepLinkConsumed: () -> Unit = {}
+    onDeepLinkConsumed: () -> Unit = {},
+    onReady: () -> Unit = {}
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val navController = rememberNavController()
@@ -111,6 +116,12 @@ fun DhikriAppShell(
     val tabs = listOf(BottomTab.Home, BottomTab.Hadith, BottomTab.Khatmah, BottomTab.Prayer, BottomTab.Qibla)
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
+    var guiding by rememberSaveable { mutableStateOf(WhatsNewTracker.needsGuide(context)) }
+    val tourVisible = guiding && currentDestination?.route == BottomTab.Home.route
+    val homeReady = !guiding && !showWhatsNew && currentDestination?.route == BottomTab.Home.route
+    LaunchedEffect(homeReady) {
+        if (homeReady) onReady()
+    }
     val citySettings by viewModel.settings.collectAsState()
     val updateProgress by viewModel.updateProgress.collectAsState()
     val availableUpdate by viewModel.availableUpdate.collectAsState()
@@ -162,16 +173,20 @@ fun DhikriAppShell(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (showBottomBar) {
-                DhikriElegantBottomBar(
-                    tabs = tabs,
-                    currentRoute = currentDestination?.route,
-                    onSelect = { tab ->
-                        val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-                        if (tab == BottomTab.Home || !selected) {
-                            navigateToTab(tab)
+                Box(if (tourVisible) Modifier.clearAndSetSemantics {} else Modifier) {
+                    DhikriElegantBottomBar(
+                        tabs = tabs,
+                        currentRoute = currentDestination?.route,
+                        onSelect = { tab ->
+                            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+                            if (tab == BottomTab.Home || !selected) {
+                                navigateToTab(tab)
+                            }
                         }
-                    }
-                )
+                    )
+                    if (tourVisible) Box(Modifier.matchParentSize().background(Color.Black.copy(.62f))
+                        .pointerInput(Unit) { detectTapGestures {} })
+                }
             }
         }
     ) { innerPadding ->
@@ -191,6 +206,12 @@ fun DhikriAppShell(
                 composable(BottomTab.Home.route) {
                     TabViewport(innerPadding) {
                         HomeScreen(
+                            guiding = tourVisible,
+                            onGuideFinished = { openTools ->
+                                WhatsNewTracker.markCurrentVersionSeen(context)
+                                guiding = false
+                                if (openTools) navController.navigate(Routes.MORE) { launchSingleTop = true }
+                            },
                             viewModel = viewModel,
                             onOpenQuran = { navigateToTab(BottomTab.Quran) },
                             onOpenAdhkarTab = { navigateToTab(BottomTab.Adhkar) },
@@ -204,6 +225,7 @@ fun DhikriAppShell(
                             onOpenSettings = { navController.navigate(Routes.SETTINGS) },
                             onOpenMore = { navController.navigate(Routes.MORE) },
                             onOpenRadio = { navController.navigate("radio") },
+                            onRamadan = { navController.navigate(DailyPage.RAMADAN.route) },
                             onOpenHijri = { navController.navigate(Routes.HIJRI) }
                         )
                     }
@@ -289,8 +311,17 @@ fun DhikriAppShell(
                         QiblaCompassScreen(cityName=citySettings.prayerCityName,onCity={viewModel.setPrayerCityName(context,it)},onBack = { navigateToTab(BottomTab.Home) })
                     }
                 }
+                DailyPage.entries.forEach { page ->
+                    composable(page.route) {
+                        DailyScreen(page, viewModel, { navController.navigate(Routes.mushafPage(it)) },
+                            { navController.popBackStack() })
+                    }
+                }
                 composable(Routes.MORE) {
                     MoreScreen(
+                        onDaily = { navController.navigate(it.route) },
+                        onOpenQuran = { navigateToTab(BottomTab.Quran) },
+                        onPodcasts = { navController.navigate(Routes.PODCASTS) },
                         onOpenRadio = { navController.navigate("radio") },
                         onAchievements = { navController.navigate("achievements") },
                         onStudy = { navController.navigate("study") },
@@ -378,6 +409,11 @@ fun DhikriAppShell(
                 }
                 composable(Routes.SETTINGS) {
                     SettingsScreen(
+                        onGuide = {
+                            guiding = true
+                            navigateToTab(BottomTab.Home)
+                        },
+                        onDaily = { navController.navigate(it.route) },
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() },
                         onOpenDownloads = { navController.navigate(Routes.DOWNLOADS) },

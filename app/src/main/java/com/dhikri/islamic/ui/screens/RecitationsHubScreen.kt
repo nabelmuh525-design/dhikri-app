@@ -1,5 +1,6 @@
 package com.dhikri.islamic.ui.screens
 
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.foundation.border
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -102,6 +103,26 @@ private val recitersCatalog = listOf(
         quranicAudioPathHint = "mahmood_khaleel_al-husaree",
         quranicAudioDirectUrl = "https://download.quranicaudio.com/quran/mahmood_khaleel_al-husaree/",
         mp3QuranFallbackUrl = "https://server13.mp3quran.net/husr/",
+        gradient = listOf(Color(0xFF1F6A8A), Color(0xFF0E3E56))
+    ),
+    QuranReciterCard(
+        id = "shatri",
+        nameArabic = "أبو بكر الشاطري",
+        styleArabic = "المصحف المرتّل",
+        requiredArabicTokens = listOf("الشاطري"),
+        quranicAudioPathHint = "abu_bakr_ash-shaatree",
+        quranicAudioDirectUrl = "https://download.quranicaudio.com/quran/abu_bakr_ash-shaatree/",
+        mp3QuranFallbackUrl = "https://server11.mp3quran.net/shatri/",
+        gradient = listOf(Color(0xFF1F6A8A), Color(0xFF0E3E56))
+    ),
+    QuranReciterCard(
+        id = "badr",
+        nameArabic = "بدر التركي",
+        styleArabic = "حفص عن عاصم • مرتّل",
+        requiredArabicTokens = listOf("بدر","التركي"),
+        quranicAudioPathHint = "badr-turki",
+        quranicAudioDirectUrl = "https://cdn.mp3quran.net/audio/badr-turki/r1/",
+        mp3QuranFallbackUrl = "https://cdn.mp3quran.net/audio/badr-turki/r1/",
         gradient = listOf(Color(0xFF1F6A8A), Color(0xFF0E3E56))
     ),
     QuranReciterCard(
@@ -275,10 +296,12 @@ private fun fetchMp3QuranMurattalServers(): Map<String, String> {
                         val server = mObj.optString("server")
                         if (!server.startsWith("https://")) continue
                         val mName = normalizeArabicForMatch(mObj.optString("name"))
-                        if (isExcludedStyle(mName)) continue
+                        if (isExcludedStyle(mName) || !mName.contains("حفص") || !mName.contains("مرتل")) continue
                         val surahTotal = mObj.optInt("surah_total", 0)
                         var score = 0
-                        if (surahTotal >= 114) score += 10
+                        if (surahTotal != 114) continue
+                        val chapters = mObj.optString("surah_list").split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
+                        if (chapters != (1..114).toSet()) continue
                         if (mName.contains("حفص")) score += 5
                         if (mName.contains("مرتل")) score += 5
                         if (score > bestScore) {
@@ -382,7 +405,10 @@ fun RecitationsHubScreen(
 
     fun candidateUrls(reciter: QuranReciterCard, surahId: Int): List<String> {
         val fileName = "%03d.mp3".format(java.util.Locale.ROOT, surahId)
+        val preferred = reciter.id in setOf("husr","shur","shatri","badr")
         val bases = listOfNotNull(
+            mp3QuranServers[reciter.id]?.takeIf { preferred },
+            reciter.mp3QuranFallbackUrl.takeIf { preferred },
             quranicAudioServers[reciter.id],
             reciter.quranicAudioDirectUrl,
             mp3QuranServers[reciter.id],
@@ -632,8 +658,28 @@ fun RecitationsHubScreen(
                         Artwork(tones.scene, Modifier.matchParentSize())
                         Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
                             tones.surface(Color(0x22031930)), tones.surface(Color(0xF0031930))))).padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Icon(Icons.Default.Headphones, null, tint = tones.accent, modifier = Modifier.size(32.dp))
-                            Spacer(Modifier.height(32.dp))
+                            val portrait = when(reader.id) {
+                                "badr" -> com.dhikri.islamic.R.drawable.rec_badr
+                                "ayyub" -> com.dhikri.islamic.R.drawable.rec_ayyub
+                                "ajm" -> com.dhikri.islamic.R.drawable.rec_ajm
+                                "basit" -> com.dhikri.islamic.R.drawable.rec_basit
+                                "husr" -> com.dhikri.islamic.R.drawable.rec_husr
+                                "shatri" -> com.dhikri.islamic.R.drawable.rec_shatri
+                                "minsh" -> com.dhikri.islamic.R.drawable.rec_minsh
+                                "maher" -> com.dhikri.islamic.R.drawable.rec_maher
+                                "yasser" -> com.dhikri.islamic.R.drawable.rec_yasser
+                                "s_gmd" -> com.dhikri.islamic.R.drawable.rec_s_gmd
+                                "shur" -> com.dhikri.islamic.R.drawable.rec_shur
+                                "frs_a" -> com.dhikri.islamic.R.drawable.rec_frs_a
+                                "ali_jaber" -> com.dhikri.islamic.R.drawable.rec_ali_jaber
+                                else -> null
+                            }
+                            if (portrait != null) androidx.compose.foundation.Image(
+                                androidx.compose.ui.res.painterResource(portrait), null,
+                                Modifier.size(76.dp).clip(CircleShape).border(1.dp, tones.accent, CircleShape),
+                                contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                            )
+                            Spacer(Modifier.height(8.dp))
                             Text(reader.nameArabic, fontFamily = com.dhikri.islamic.ui.theme.CairoTitle, textAlign = TextAlign.Center, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = tones.ink)
                             Text("${reader.styleArabic}  •  تصفّح السور", textAlign = TextAlign.Center, color = tones.accent, fontSize = 14.sp)
                         }
@@ -643,9 +689,9 @@ fun RecitationsHubScreen(
         }
     } else {
         // STAGE 2: Dedicated Surah List for the Selected Reciter
-        val filteredSurahs = remember(surahs, searchSurah) {
+        val filteredSurahs = remember(surahs, searchSurah,currentReciter.id) {
             val q = searchSurah.trim().removePrefix("سورة ").trim()
-            surahs.filter { it.nameArabic.contains(q) || it.id == q.toIntOrNull() }
+            surahs.filter { (it.nameArabic.contains(q) || it.id == q.toIntOrNull()) }
         }
         Scaffold(containerColor = tones.paper,
             bottomBar = {
@@ -705,7 +751,7 @@ fun RecitationsHubScreen(
                             tones.surface(Color(0x77021226)), tones.paper))).statusBarsPadding().padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton({ selectedReciter = null; searchSurah = "" }) {
-                                    Icon(Icons.Default.ArrowForward, "رجوع", tint = tones.accent)
+                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, "رجوع", tint = tones.accent)
                                 }
                                 Text("مكتبة التلاوات", Modifier.weight(1f), textAlign = TextAlign.Center, color = tones.accent)
                                 if (playingSurahId != null) IconButton({ stopPlayback() }) {
