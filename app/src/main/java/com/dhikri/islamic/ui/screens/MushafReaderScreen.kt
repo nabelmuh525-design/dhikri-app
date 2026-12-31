@@ -578,27 +578,28 @@ fun MushafReaderScreen(
                     Text(part,Modifier.weight(1f),color=trim,fontSize=14.sp)
                     Text(title,color=trim,fontSize=14.sp)
                 }
-            } else
-            Row(Modifier.fillMaxWidth().statusBarsPadding().height(48.dp),verticalAlignment=Alignment.CenterVertically) {
-                IconButton(onClick=onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack,"رجوع",tint=palette.accentColor) }
-                Text(headerSurah?.let { "سورة ${it.nameArabic}" } ?: "المصحف الشريف",Modifier.weight(1f).padding(start=48.dp),fontSize=14.sp,color=palette.textColor,textAlign=TextAlign.Center)
-                IconButton(onClick={
-                    readerOverride=if(palette.isDark) "parchment" else "amoled_dark"
-                    viewModel.setReadingTheme(readerOverride!!)
-                }) { Icon(if(palette.isDark) Icons.Default.LightMode else Icons.Default.DarkMode,"تبديل وضع القراءة",tint=palette.accentColor) }
-                IconButton(onClick={isFullScreen=!isFullScreen}) { Icon(if(isFullScreen) Icons.Default.MoreVert else Icons.Default.Fullscreen,"أدوات القراءة",tint=palette.accentColor) }
-            }
-            if(!isFullScreen) Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top=48.dp),horizontalArrangement=Arrangement.Center) {
-                        IconButton(onClick = {
-                            if (bookmark != null) viewModel.deleteBookmark(bookmark)
-                            else activeAyah?.let { viewModel.addBookmark(it.surahId,it.ayahNumber,currentPage,"صفحة $currentPage") }
-                        }) {
-                            Icon(if (bookmark == null) Icons.Default.BookmarkBorder else Icons.Default.Bookmark,
-                                if (bookmark == null) "حفظ الصفحة" else "إزالة حفظ الصفحة")
-                        }
-                        IconButton(onClick = { showThemePicker = true }) {
-                            Icon(Icons.Default.Palette, contentDescription = "ألوان القراءة لراحة العين")
-                        }
+            } else {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().height(48.dp),verticalAlignment=Alignment.CenterVertically) {
+                    IconButton(onClick=onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack,"رجوع",tint=palette.accentColor) }
+                    Text(headerSurah?.let { "سورة ${it.nameArabic}" } ?: "المصحف الشريف",Modifier.weight(1f).padding(start=48.dp),fontSize=14.sp,color=palette.textColor,textAlign=TextAlign.Center)
+                    IconButton(onClick={
+                        readerOverride=if(palette.isDark) "parchment" else "amoled_dark"
+                        viewModel.setReadingTheme(readerOverride!!)
+                    }) { Icon(if(palette.isDark) Icons.Default.LightMode else Icons.Default.DarkMode,"تبديل وضع القراءة",tint=palette.accentColor) }
+                    IconButton(onClick={isFullScreen=!isFullScreen}) { Icon(if(isFullScreen) Icons.Default.MoreVert else Icons.Default.Fullscreen,"أدوات القراءة",tint=palette.accentColor) }
+                }
+                Row(Modifier.fillMaxWidth().statusBarsPadding().padding(top=48.dp),horizontalArrangement=Arrangement.Center) {
+                    IconButton(onClick = {
+                        if (bookmark != null) viewModel.deleteBookmark(bookmark)
+                        else activeAyah?.let { viewModel.addBookmark(it.surahId,it.ayahNumber,currentPage,"صفحة $currentPage") }
+                    }) {
+                        Icon(if (bookmark == null) Icons.Default.BookmarkBorder else Icons.Default.Bookmark,
+                            if (bookmark == null) "حفظ الصفحة" else "إزالة حفظ الصفحة")
+                    }
+                    IconButton(onClick = { showThemePicker = true }) {
+                        Icon(Icons.Default.Palette, contentDescription = "ألوان القراءة لراحة العين")
+                    }
+                }
             }
         },
         bottomBar = {
