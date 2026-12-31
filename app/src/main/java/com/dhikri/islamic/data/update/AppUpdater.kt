@@ -335,26 +335,46 @@ object AppUpdater {
         }
     }.getOrDefault(false)
 
+    internal enum class InstallStep { SETTINGS, STOP, DOWNLOAD }
+
+    internal fun nextInstallStep(allowed: Boolean, returning: Boolean) = when {
+        allowed -> InstallStep.DOWNLOAD
+        returning -> InstallStep.STOP
+        else -> InstallStep.SETTINGS
+    }
+
+    fun mayInstall(context: Context): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
+
+    fun requestInstallPermission(context: Context) {
+        val target = Uri.fromParts("package", context.packageName, null)
+        context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, target)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
     private fun launchApkInstaller(context: Context, apkFile: File) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-            val permIntent = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}")
-            ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
-            context.startActivity(permIntent)
-            return
-        }
+        check(mayInstall(context)) { "يلزم السماح بتثبيت التطبيقات من ذِكري ثم إعادة المحاولة" }
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", apkFile)
         val installIntent = Intent(Intent.ACTION_VIEW).apply {
             setDataAndType(uri, "application/vnd.android.package-archive")
             clipData = ClipData.newRawUri("DHIKRI APK", uri)
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
-                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         }
-        context.startActivity(installIntent)
+        try {
+            context.startActivity(installIntent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            @Suppress("DEPRECATION")
+            val fallback = Intent(Intent.ACTION_INSTALL_PACKAGE, uri)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try {
+                context.startActivity(fallback)
+            } catch (_: android.content.ActivityNotFoundException) {
+                error("تعذّر فتح مثبّت الحزم. تأكد أنه مفعّل في إعدادات الجهاز")
+            }
+        }
     }
 
     fun isNewerVersion(remote: String, current: String): Boolean {

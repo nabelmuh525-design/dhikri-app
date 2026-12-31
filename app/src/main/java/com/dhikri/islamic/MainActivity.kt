@@ -82,7 +82,7 @@ class MainActivity : ComponentActivity() {
             val shouldAutoUpdate by autoUpdateRequested
 
             androidx.lifecycle.compose.LifecycleResumeEffect(vm) {
-                vm.checkForAppUpdate(silent = true, context = applicationContext)
+                if (!vm.resumePendingInstall(this@MainActivity)) vm.checkForAppUpdate(silent = true, context = applicationContext)
                 onPauseOrDispose { }
             }
 

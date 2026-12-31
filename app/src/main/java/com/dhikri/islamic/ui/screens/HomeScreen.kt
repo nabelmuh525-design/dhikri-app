@@ -181,7 +181,7 @@ fun HomeScreen(
                     Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Default.SystemUpdate, null, tint = EmeraldDark)
-                        Text("تحديث جديد متاح  v${update.latestVersion}", Modifier.weight(1f),
+                        Text(updateMessage ?: "تحديث جديد متاح  v${update.latestVersion}", Modifier.weight(1f),
                             color = EmeraldDark, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Button(onClick = { viewModel.installAppUpdate(context) }, enabled = updateProgress == null,
                             colors = ButtonDefaults.buttonColors(containerColor = EmeraldDark, contentColor = Color.White)) {
@@ -211,7 +211,7 @@ fun HomeScreen(
                         Column(Modifier.padding(top = 2.dp, bottom = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Rosette()
-                            Text("باقي على صلاة ${next.nameArabic}", fontFamily = com.dhikri.islamic.ui.theme.CairoTitle, color = tones.ink, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            Text("باقي على صلاة ${next.nameArabic}", fontFamily = com.dhikri.islamic.ui.theme.CairoTitle, color = tones.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 HomeCountdown(next.timeMillis, tones.ink) { nowMillis }
                             }
@@ -475,8 +475,13 @@ private fun prayerClock(): androidx.compose.runtime.LongState {
 
 @Composable
 private fun HomeCountdown(deadline: Long, color: Color, now: () -> Long) {
-    Text(PrayerTimesCalculator.formatCountdown((deadline - now()).coerceAtLeast(0L)),
-        color = color, fontSize = 36.sp, fontWeight = FontWeight.Bold)
+    val clock = PrayerTimesCalculator.formatCountdown((deadline - now()).coerceAtLeast(0L))
+    val digits = buildString(clock.length) {
+        clock.forEach { ch -> append(ch.digitToIntOrNull()?.let { '٠' + it } ?: ch) }
+    }
+    Text(digits, color = color, fontSize = 32.sp, fontWeight = FontWeight.Bold,
+        fontFamily = com.dhikri.islamic.ui.theme.ReadingFont, maxLines = 1,
+        style = androidx.compose.ui.text.TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr))
 }
 
 @Composable

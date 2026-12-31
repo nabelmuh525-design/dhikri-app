@@ -142,10 +142,8 @@ object WhatsNewTracker {
     }
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
-        WhatsNewEntry("دليل المستخدم", "تعرّف إلى ميزات ذِكري من الإعدادات، وعاين ويدجت الصلاة الزجاجي الجديد.", Icons.Default.AutoStories),
-        WhatsNewEntry("القائمة والأدوات", "تعلّم التجويد بالصوت، واقرأ قصص الصحابة والسنن اليومية ومحطات التاريخ الهجري.", Icons.Default.AutoStories),
-        WhatsNewEntry("رمضان والمناسك", "خطة ختمة مستقلة ومواقيت الصيام، ودليل العمرة وحجّ التمتّع.", Icons.Default.AutoStories),
-        WhatsNewEntry("خصّص ذِكري", "رتّب بطاقات الرئيسية وأضف ويدجت الصلاة أو فعّل الأذكار العائمة من الإعدادات.", Icons.Default.AutoAwesome)
+        WhatsNewEntry("عدّاد الصلاة", "أرقام عربية بخط النسخ وحجم أصغر للعدّاد واسم الصلاة.", Icons.Default.AutoAwesome),
+        WhatsNewEntry("التحديثات", "يستأنف ذِكري التحديث عند العودة بعد السماح بالتثبيت، ويعرض حالة التحديث على الرئيسية.", Icons.Default.AutoStories)
     )
 
     private fun previousRadio(): List<WhatsNewEntry> = listOf(

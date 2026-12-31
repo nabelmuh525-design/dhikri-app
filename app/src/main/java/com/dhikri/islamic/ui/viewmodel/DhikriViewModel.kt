@@ -132,9 +132,36 @@ class DhikriViewModel(
         }
     }
 
+    private var pendingPermission: AppUpdateInfo? = null
+
+    fun resumePendingInstall(context: Context): Boolean {
+        val info = pendingPermission ?: return false
+        pendingPermission = null
+        startInstall(context, info, returning = true)
+        return true
+    }
+
     fun installAppUpdate(context: Context) {
         val info = _availableUpdate.value ?: return
-        if (_updateProgress.value != null) return
+        startInstall(context, info, returning = false)
+    }
+
+    private fun startInstall(context: Context, info: AppUpdateInfo, returning: Boolean) {
+        if (_updateProgress.value != null || pendingPermission != null) return
+        val step = AppUpdater.nextInstallStep(runCatching { AppUpdater.mayInstall(context) }.getOrDefault(false), returning)
+        if (step != AppUpdater.InstallStep.DOWNLOAD) {
+            _updateStatusMsg.value = "اسمح بالتثبيت من ذِكري في إعدادات الجهاز، ثم ارجع للتطبيق"
+            if (step == AppUpdater.InstallStep.SETTINGS) {
+                pendingPermission = info
+                try {
+                    AppUpdater.requestInstallPermission(context)
+                } catch (_: Exception) {
+                    pendingPermission = null
+                    _updateStatusMsg.value = "افتح إعدادات الجهاز ← تثبيت تطبيقات غير معروفة ← ذِكري، ثم أعد المحاولة"
+                }
+            }
+            return
+        }
         viewModelScope.launch {
             _updateProgress.value = 0
             _updateStatusMsg.value = "جاري تحميل التحديث (${info.latestVersion})..."
@@ -146,7 +173,7 @@ class DhikriViewModel(
                 val reason = res.exceptionOrNull()?.message?.takeIf { it.isNotBlank() }
                 _updateStatusMsg.value = reason ?: "تعذّر تحميل التحديث — تأكد من الاتصال بالإنترنت"
             } else {
-                _updateStatusMsg.value = "تم تجهيز التحديث — اضغط تثبيت إذا ظهرت نافذة النظام"
+                _updateStatusMsg.value = "تم فتح مثبّت النظام. اضغط على تثبيت لإكمال التحديث"
             }
         }
     }

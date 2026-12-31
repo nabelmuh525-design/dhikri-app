@@ -10,6 +10,14 @@ import java.util.Calendar
 import java.util.TimeZone
 
 class PodcastStorageAndUpdaterTest {
+    @Test
+    fun permissionReturnContinuesOnlyAfterGrantWithoutLoop() {
+        assertEquals(AppUpdater.InstallStep.SETTINGS, AppUpdater.nextInstallStep(false, false))
+        assertEquals(AppUpdater.InstallStep.STOP, AppUpdater.nextInstallStep(false, true))
+        assertEquals(AppUpdater.InstallStep.DOWNLOAD, AppUpdater.nextInstallStep(true, true))
+        assertEquals(AppUpdater.InstallStep.DOWNLOAD, AppUpdater.nextInstallStep(true, false))
+    }
+
 
     @Test
     fun appUpdater_constantTimeSha256_acceptsValidAndRejectsTampered() {
