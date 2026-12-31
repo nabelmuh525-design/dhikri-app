@@ -127,8 +127,7 @@ fun MushafReaderScreen(
     val paragraphs = remember(ayahs,currentPage) {
         val groups=mutableListOf<MutableList<AyahEntity>>()
         for(a in ayahs) {
-            if(groups.lastOrNull()?.firstOrNull()?.surahId!=a.surahId ||
-                (currentPage==initialPage && a.surahId==initialSurahId && a.ayahNumber==initialAyahNumber)) {
+            if(groups.lastOrNull()?.firstOrNull()?.surahId!=a.surahId) {
                 groups.add(mutableListOf())
             }
             groups.last().add(a)
@@ -475,7 +474,7 @@ fun MushafReaderScreen(
         }
     }
 
-    val visibleAyah by remember(ayahs) {
+    val visibleAyah by remember(ayahs, paragraphs) {
         derivedStateOf {
             if (ayahs.isEmpty()) null
             else paragraphs.getOrNull(listState.firstVisibleItemIndex)?.firstOrNull()
@@ -511,9 +510,75 @@ fun MushafReaderScreen(
             } finally { fold = 0f; turning = false }
         }
     }
+    fun arabic(n:Int) = n.toString().map { '٠' + it.digitToInt() }.joinToString("")
+    val paper = palette.background
+    val ink = palette.textColor
+    val trim = palette.accentColor
+    val opening = currentPage <= 2
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val paperDensity = androidx.compose.ui.platform.LocalDensity.current
+    val juz = activeAyah?.juzNumber ?: 1
+    val part = if(juz==1) "الجزء الأول" else "الجزء ${arabic(juz)}"
+    val title = headerSurah?.nameArabic.orEmpty()
+    var menuVisible by remember { mutableStateOf(false) }
+    if(menuVisible) {
+        var search by remember { mutableStateOf("") }
+        fun clean(value:String) = value.trim().removePrefix("سورة").trim()
+            .replace('أ','ا').replace('إ','ا').replace('آ','ا')
+        val q=clean(search)
+        val results=surahs.filter { clean(it.nameArabic).contains(q) || q.toIntOrNull()==it.id }
+        ModalBottomSheet(onDismissRequest={menuVisible=false},containerColor=paper,contentColor=ink,
+            sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
+            Column(Modifier.fillMaxWidth().fillMaxHeight(.85f).padding(horizontal=16.dp).imePadding()) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+                    TextButton(onClick={
+                        val key=if(palette.isDark) "parchment" else "amoled_dark"
+                        readerOverride=key
+                        viewModel.setReadingTheme(key)
+                    }) {
+                        Icon(if(palette.isDark) Icons.Default.LightMode else Icons.Default.DarkMode,null,tint=trim)
+                        Text(if(palette.isDark) " نهاري" else " ليلي",color=ink)
+                    }
+                    TextButton(onClick={viewModel.setMushafFontSize(settings.mushafFontSizeSp+2f)},enabled=settings.mushafFontSizeSp<42f) {Text("أ+ تكبير",color=ink)}
+                    TextButton(onClick={viewModel.setMushafFontSize(settings.mushafFontSizeSp-2f)},enabled=settings.mushafFontSizeSp>18f) {Text("أ− تصغير",color=ink)}
+                }
+                OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
+                    leadingIcon={Icon(Icons.Default.Search,null,tint=trim)},placeholder={Text("ابحث باسم السورة أو رقمها",color=trim)},
+                    colors=OutlinedTextFieldDefaults.colors(focusedTextColor=ink,unfocusedTextColor=ink,cursorColor=trim,
+                        focusedBorderColor=trim,unfocusedBorderColor=trim.copy(.6f)),shape=RoundedCornerShape(14.dp))
+                Text("فهرس السور",Modifier.padding(vertical=10.dp),color=trim,fontWeight=FontWeight.Bold)
+                if(results.isEmpty()) Text("لا توجد سورة بهذا الاسم أو الرقم",color=ink)
+                LazyColumn(Modifier.weight(1f)) {
+                    items(results,key={it.id}) { surah ->
+                        Row(Modifier.fillMaxWidth().clickable {
+                            selectedSurahOverride=surah.id
+                            pendingSurahId=surah.id
+                            pendingAyahNumber=1
+                            hasScrolledToTarget=false
+                            currentPage=surah.startPage
+                            menuVisible=false
+                        }.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
+                            Text(arabic(surah.id),Modifier.width(42.dp),color=trim)
+                            Text(surah.nameArabic,Modifier.weight(1f),fontFamily=HafsFontFamily,fontSize=22.sp,color=ink)
+                            Text("ص ${arabic(surah.startPage)}",color=trim)
+                        }
+                        HorizontalDivider(color=trim.copy(.18f))
+                    }
+                }
+            }
+        }
+    }
     Scaffold(
-        containerColor = palette.background,
+        containerColor = paper,
         topBar = {
+            if (isFullScreen) {
+                Row(Modifier.fillMaxWidth().statusBarsPadding().height(44.dp).clickable { isFullScreen=false }.padding(horizontal=12.dp),
+                    verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
+                    IconButton(onClick={menuVisible=true}) { Icon(Icons.Default.Menu,"فهرس السور وأدوات القراءة",tint=trim) }
+                    Text(part,Modifier.weight(1f),color=trim,fontSize=14.sp)
+                    Text(title,color=trim,fontSize=14.sp)
+                }
+            } else
             Row(Modifier.fillMaxWidth().statusBarsPadding().height(48.dp),verticalAlignment=Alignment.CenterVertically) {
                 IconButton(onClick=onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack,"رجوع",tint=palette.accentColor) }
                 Text(headerSurah?.let { "سورة ${it.nameArabic}" } ?: "المصحف الشريف",Modifier.weight(1f).padding(start=48.dp),fontSize=14.sp,color=palette.textColor,textAlign=TextAlign.Center)
@@ -537,7 +602,15 @@ fun MushafReaderScreen(
             }
         },
         bottomBar = {
-            if (!isFullScreen) {
+            if (isFullScreen) {
+                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=12.dp,vertical=4.dp),
+                    horizontalArrangement=if(currentPage%2==1) Arrangement.Start else Arrangement.End) {
+                    Box(Modifier.clickable { isFullScreen=false }.padding(vertical=6.dp)
+                        .border(1.dp,trim.copy(.7f),RoundedCornerShape(24.dp)).padding(horizontal=18.dp,vertical=2.dp)) {
+                        Text(arabic(currentPage),fontSize=13.sp,color=trim)
+                    }
+                }
+            } else {
                 Column(Modifier.fillMaxWidth().background(palette.background).navigationBarsPadding()) {
                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
                         TextButton(onClick={ turnPage(1) },enabled=currentPage<604) { Text("التالية ‹",color=palette.accentColor) }
@@ -570,7 +643,7 @@ fun MushafReaderScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(horizontal = if (isFullScreen) 8.dp else 12.dp, vertical = if (isFullScreen) 8.dp else 10.dp)
+                    .padding(horizontal=10.dp)
             ) {
                 Surface(
                     modifier = Modifier.fillMaxSize()
@@ -597,29 +670,50 @@ fun MushafReaderScreen(
                                 val stops = listOf(shadow, tones.ink.copy(alpha=.13f),Color.Transparent)
                                 drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(if (fold > 0f) stops else stops.reversed()))
                             }
-                        }.illumination(palette.accentColor),
+                        }.illumination(trim),
                     shape = RoundedCornerShape(28.dp,6.dp,28.dp,6.dp),
-                    color = palette.background,
-                    border = BorderStroke(1.dp, palette.accentColor)
+                    border = BorderStroke(1.dp,trim),
+                    color = paper
                 ) {
-                    LazyColumn(state=listState,modifier=Modifier.fillMaxSize().padding(6.dp)
-                            .border(1.dp,palette.accentColor.copy(.55f),RoundedCornerShape(22.dp,4.dp,22.dp,4.dp)),
-                        contentPadding=PaddingValues(horizontal=15.dp,vertical=18.dp),verticalArrangement=Arrangement.Center) {
+                    BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)
+                        .border(1.dp,trim.copy(.55f),RoundedCornerShape(22.dp,4.dp,22.dp,4.dp))
+                        .padding(horizontal=15.dp,vertical=18.dp)) {
+                    val pageWidth=constraints.maxWidth
+                    val pageHeight=constraints.maxHeight
+                    val requested=settings.mushafFontSizeSp
+                    val font = remember(paragraphs,pageWidth,pageHeight,requested,paperDensity,opening,measurer) {
+                        val body=paragraphs.map { group -> group.joinToString(" ") { v ->
+                            v.textHafsV20+" ﴿"+arabic(v.ayahNumber)+"﴾"+(if(v.isSajdah==1) " ۩" else "")
+                        } }
+                        val headers=ayahs.filter { it.ayahNumber==1 }
+                        val room=pageHeight-with(paperDensity) { (headers.size*48 + headers.count { it.surahId!=1 && it.surahId!=9 }*46 + body.size*8).dp.roundToPx() }
+                        var low=14f
+                        var high=with(paperDensity){ (pageWidth.toDp().value / 13.5f).coerceIn(22f,34f) }
+                        repeat(6) {
+                            val mid=(low+high)/2f
+                            val h=body.sumOf { line -> measurer.measure(line,
+                                style=androidx.compose.ui.text.TextStyle(fontFamily=HafsFontFamily,fontSize=mid.sp,lineHeight=(mid*1.85f).sp),
+                                constraints=androidx.compose.ui.unit.Constraints(maxWidth=pageWidth)).size.height }
+                            if(h<=room) low=mid else high=mid
+                        }
+                        (low+requested-26f).coerceIn(14f,48f)
+                    }
+                    LazyColumn(state=listState,modifier=Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center) {
                         items(paragraphs,key={it.first().id}) { verses ->
                             val first=verses.first()
                             if(first.ayahNumber==1) {
                                 val name=surahs.firstOrNull { it.id==first.surahId }?.nameArabic.orEmpty()
                                 HorizontalDivider(color=palette.dividerColor)
                                 Text("✧   سورة $name   ✧",Modifier.fillMaxWidth().background(palette.surface).padding(vertical=8.dp),
-                                    color=palette.accentColor,textAlign=TextAlign.Center,fontSize=16.sp)
+                                    color=trim,textAlign=TextAlign.Center,fontSize=16.sp)
                                 HorizontalDivider(color=palette.dividerColor)
                                 if(first.surahId!=1 && first.surahId!=9) {
                                     Text("بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ",Modifier.fillMaxWidth().padding(top=8.dp),
-                                        fontFamily=HafsFontFamily,fontSize=(settings.mushafFontSizeSp-2f).sp,
+                                        fontFamily=HafsFontFamily,fontSize=22.sp,
                                         color=palette.textColor,textAlign=TextAlign.Center)
                                 }
                             }
-                            val text=remember(verses,favoriteAyahs,palette) {
+                            val text=remember(verses,favoriteAyahs,palette,trim) {
                                 buildAnnotatedString {
                                     verses.forEachIndexed { index,verse ->
                                         if(index>0) append(" ")
@@ -629,7 +723,7 @@ fun MushafReaderScreen(
                                         }) {
                                             append(verse.textHafsV20)
                                             val number=verse.ayahNumber.toString().map { '٠' + it.digitToInt() }.joinToString("")
-                                            withStyle(SpanStyle(color=palette.accentColor)) {
+                                            withStyle(SpanStyle(color=trim)) {
                                                 append(" ﴿$number﴾")
                                                 if(verse.isSajdah==1) append(" ۩")
                                                 if(favoriteAyahs.any { it.ayahId==verse.id }) append(" ★")
@@ -638,9 +732,10 @@ fun MushafReaderScreen(
                                     }
                                 }
                             }
-                            Text(text,Modifier.fillMaxWidth().padding(vertical=10.dp),fontFamily=HafsFontFamily,
-                                fontSize=settings.mushafFontSizeSp.sp,lineHeight=(settings.mushafFontSizeSp*1.92f).sp,
-                                color=palette.textColor,textAlign=TextAlign.Justify)
+                            Text(text,Modifier.fillMaxWidth().padding(vertical=4.dp),fontFamily=HafsFontFamily,
+                                fontSize=font.sp,lineHeight=(font*1.85f).sp,
+                                color=ink,textAlign=if(opening) TextAlign.Center else TextAlign.Justify)
+                        }
                         }
                     }
                 }
