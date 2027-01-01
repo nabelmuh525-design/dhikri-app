@@ -142,6 +142,12 @@ object WhatsNewTracker {
     }
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
+        WhatsNewEntry("صفحة التحديث", "عرض رقم الإصدار المثبّت مرة واحدة في وسط بطاقة التحديث."),
+        WhatsNewEntry("ما الجديد؟", "إضافة قسم «ما الجديد؟» لعرض تغييرات النسخة الحالية أو تفاصيل التحديث المتاح قبل تنزيله."),
+        WhatsNewEntry("متابعة التنزيل", "توضيح حالة الفحص ونسبة التنزيل مع زر رئيسي يتغيّر حسب توفّر تحديث.")
+    )
+
+    private fun release553(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry("المصحف", "صفحة كاملة وقائمة جانبية أصغر وبحث مختصر."),
         WhatsNewEntry("المفضلة", "بطاقات للآيات والعلامات والأذكار والتلاوات."),
         WhatsNewEntry("الإذاعات", "فصل البث الدولي عن محطات البلدان."),
@@ -168,7 +174,7 @@ object WhatsNewTracker {
         WhatsNewEntry(title = "التنبيهات والمظهر", description = "تحكّم بتنبيهات الأذكار والصلاة والاستغفار بشكل مستقل، وجرّب الإشعارات أو فعّل تغيّر الخلفية حسب الوقت من الإعدادات.", icon = Icons.Default.AutoAwesome)
     )
 
-    fun previousEntries(): List<WhatsNewEntry> = previousRadio() + release540() + release535() + release443() + olderEntries()
+    fun previousEntries(): List<WhatsNewEntry> = release553() + previousRadio() + release540() + release535() + release443() + olderEntries()
 
     private fun release443(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(

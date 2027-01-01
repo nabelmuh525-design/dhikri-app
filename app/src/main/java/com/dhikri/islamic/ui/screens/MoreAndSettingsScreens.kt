@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.dhikri.islamic.ui.components.WhatsNewTracker
 import com.dhikri.islamic.BuildConfig
 import com.dhikri.islamic.data.update.DailyQuranReminders
 import com.dhikri.islamic.ui.components.DhikriCompactTopBar
@@ -650,102 +651,84 @@ internal fun SettingsScreen(
                     }
                 }
                 item {Artwork(com.dhikri.islamic.R.drawable.filigree,Modifier.fillMaxWidth().height(55.dp))}
-            } else if(group=="تحديث التطبيق" && !com.dhikri.islamic.data.update.AppUpdater.updatesEnabled) {
-                item {
-                    ToolCard {
-                        ToolTitle("نسخة تجريبية مستقلة")
-                        Text("ذِكري  •  ${BuildConfig.VERSION_NAME}")
-                        Text("تحديثات التطبيق الأساسي لا تُثبَّت على هذه النسخة التجريبية.")
-                    }
-                }
             } else if(group=="تحديث التطبيق") {
-            item {
-                Surface(
-                    modifier = Modifier.fillMaxWidth().shadow(5.dp, RoundedCornerShape(22.dp)),
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.2.dp, tones.accent.copy(alpha = 0.75f))
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(tones.surface(Color(0xFF0B2848)), tones.surface(Color(0xFF020F21))))).illumination()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier.size(38.dp).clip(CircleShape).background(SoftGold.copy(alpha = 0.2f)),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Default.SystemUpdate, contentDescription = null, tint = tones.accent, modifier = Modifier.size(20.dp))
+                val next = availableUpdate
+                val official = com.dhikri.islamic.data.update.AppUpdater.updatesEnabled
+                item {
+                    val busy = updateProgress != null || updateStatusMsg == "جارٍ البحث عن تحديث…"
+                    val status = when {
+                        !official -> "نسخة تجريبية مستقلة عن التحديثات الرسمية"
+                        else -> updateStatusMsg ?: "تحقّق من توفر إصدار أحدث"
+                    }
+                    Surface(shape=RoundedCornerShape(26.dp),color=tones.panel,
+                        border=BorderStroke(1.dp,tones.accent.copy(alpha=.36f))) {
+                        Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(
+                            tones.accent.copy(alpha=.09f),Color.Transparent))).padding(20.dp),
+                            horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                            Box(Modifier.size(58.dp).background(tones.accent.copy(alpha=.12f),CircleShape),
+                                contentAlignment=Alignment.Center) {
+                                if(busy) CircularProgressIndicator(Modifier.size(28.dp),color=tones.accent,strokeWidth=2.dp)
+                                else Icon(if(next!=null) Icons.Default.SystemUpdate else Icons.Default.PhoneAndroid,
+                                    null,Modifier.size(30.dp),tint=tones.accent)
+                            }
+                            Text("الإصدار المثبّت",color=tones.ink.copy(alpha=.78f),fontSize=13.sp)
+                            Text(BuildConfig.VERSION_NAME,style=androidx.compose.ui.text.TextStyle(
+                                textDirection=androidx.compose.ui.text.style.TextDirection.Ltr),
+                                fontSize=26.sp,fontWeight=FontWeight.Bold,color=tones.accent,maxLines=1,softWrap=false)
+                            Text(status,Modifier.fillMaxWidth(),color=tones.ink,fontSize=14.sp,
+                                lineHeight=24.sp,textAlign=TextAlign.Center)
+                            updateProgress?.let { pct ->
+                                LinearProgressIndicator(progress={pct.coerceIn(0,100)/100f},
+                                    modifier=Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                                    color=tones.accent,trackColor=tones.ink.copy(alpha=.12f))
+                                Text("$pct%",color=tones.ink)
+                            }
+                            if(official) {
+                                Button(onClick={
+                                    if(next==null) viewModel.checkForAppUpdate(silent=false)
+                                    else viewModel.installAppUpdate(context)
+                                },enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=50.dp),
+                                    shape=RoundedCornerShape(16.dp),
+                                    colors=ButtonDefaults.buttonColors(containerColor=SoftGold,contentColor=Color(0xFF07182C))) {
+                                    Icon(if(next==null) Icons.Default.Refresh else Icons.Default.Download,null,Modifier.size(20.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(if(next==null) "فحص التحديثات" else "تنزيل التحديث",fontFamily=CairoTitle,fontWeight=FontWeight.Bold)
                                 }
-                                Column {
-                                    Text("ذِكْرِي  •  ${com.dhikri.islamic.BuildConfig.VERSION_NAME}", color = tones.ink, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                    Text(
-                                        updateStatusMsg ?: "اضغط لفحص التحديثات",
-                                        color = tones.ink.copy(alpha = 0.80f),
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            }
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = tones.accent.copy(alpha = 0.22f),
-                                border = BorderStroke(0.8.dp, tones.accent)
-                            ) {
-                                Text(
-                                    "v${BuildConfig.VERSION_NAME}",
-                                    color = tones.accent,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-
-                        updateProgress?.let { pct ->
-                            LinearProgressIndicator(
-                                progress = { pct / 100f },
-                                modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)),
-                                color = tones.accent,
-                                trackColor = tones.ink.copy(alpha = 0.2f)
-                            )
-                        }
-
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            OutlinedButton(
-                                onClick = { viewModel.checkForAppUpdate(silent = false) },
-                                modifier = Modifier.weight(1f),
-                                shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.7f)),
-                                colors = ButtonDefaults.outlinedButtonColors(contentColor = tones.ink)
-                            ) {
-                                Text("فحص التحديثات", fontWeight = FontWeight.SemiBold)
-                            }
-                            if (availableUpdate != null) {
-                                Button(
-                                    onClick = { viewModel.installAppUpdate(context) },
-                                    enabled = updateProgress == null,
-                                    modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(12.dp),
-                                    colors = ButtonDefaults.buttonColors(containerColor = SoftGold, contentColor = Color(0xFF1F1604))
-                                ) {
-                                    Text("تحديث v${availableUpdate?.latestVersion}", fontWeight = FontWeight.Bold)
+                                if(next!=null) TextButton(enabled=!busy,onClick={viewModel.checkForAppUpdate(silent=false)}) {
+                                    Text("إعادة الفحص",color=tones.accent)
                                 }
                             }
                         }
                     }
                 }
-            }
+                item {
+                    val notes = remember(next,context) {
+                        if(next==null) WhatsNewTracker.highlightsForCurrentVersion(context)
+                        else WhatsNewTracker.parseBullets(next.releaseNotes).ifEmpty {
+                            listOf("لم تُرفق تفاصيل بهذا التحديث.")
+                        }
+                    }
+                    Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Icon(Icons.Default.AutoAwesome,null,tint=tones.accent,modifier=Modifier.size(21.dp))
+                            Text("ما الجديد؟",fontFamily=CairoTitle,fontSize=19.sp,color=tones.ink,fontWeight=FontWeight.Bold)
+                        }
+                        Text(if(next==null) "في الإصدار المثبّت" else "في التحديث المتاح  ⁦${next.latestVersion}⁩",
+                            color=tones.accent,fontSize=13.sp)
+                        Surface(shape=RoundedCornerShape(20.dp),color=tones.panel) {
+                            Column(Modifier.fillMaxWidth().padding(horizontal=16.dp)) {
+                                notes.forEachIndexed { index, note ->
+                                    if(index>0) HorizontalDivider(color=tones.ink.copy(alpha=.09f))
+                                    Row(Modifier.fillMaxWidth().padding(vertical=14.dp),horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+                                        Box(Modifier.padding(top=8.dp).size(8.dp).background(tones.accent,CircleShape))
+                                        Text(note,Modifier.weight(1f),color=tones.ink,fontSize=15.sp,lineHeight=26.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             } else if(group=="التخزين والمعلومات") {
             item { ModernSectionHeader("التخزين والمعلومات") }
 
