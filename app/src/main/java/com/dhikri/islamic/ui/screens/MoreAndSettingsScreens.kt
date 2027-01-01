@@ -714,7 +714,7 @@ internal fun SettingsScreen(
                             Icon(Icons.Default.AutoAwesome,null,tint=tones.accent,modifier=Modifier.size(21.dp))
                             Text("ما الجديد؟",fontFamily=CairoTitle,fontSize=19.sp,color=tones.ink,fontWeight=FontWeight.Bold)
                         }
-                        Text(if(next==null) "في الإصدار المثبّت" else "في التحديث المتاح  ⁦${next.latestVersion}⁩",
+                        Text(if(next==null) "في الإصدار المثبّت" else "في التحديث المتاح  ${android.text.BidiFormatter.getInstance(true).unicodeWrap(next.latestVersion, android.text.TextDirectionHeuristics.LTR)}",
                             color=tones.accent,fontSize=13.sp)
                         Surface(shape=RoundedCornerShape(20.dp),color=tones.panel) {
                             Column(Modifier.fillMaxWidth().padding(horizontal=16.dp)) {
