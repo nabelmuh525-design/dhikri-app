@@ -33,42 +33,6 @@ import com.dhikri.islamic.widget.DhikriPrayerWidgetProvider
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun ShortcutOptions(store: SharedPreferences) {
-    var list by remember { mutableStateOf(Shortcut.decode(store.getString("order",null))) }
-    fun save(next: List<Shortcut>) {
-        list = next
-        store.edit().putString("order",next.joinToString(",") { it.name }).apply()
-    }
-    ToolCard {
-        ToolTitle("بطاقات الشاشة الرئيسية")
-        Text("حرّك البطاقة بالسهمين أو أخفها. تبقى القائمة والأدوات متاحة دائمًا. تُحفظ التغييرات فورًا على هاتفك.")
-        (list + Shortcut.entries.filterNot { it in list }).forEach { tile ->
-            val pos = list.indexOf(tile)
-            fun move(delta: Int) = save(list.moveCard(tile, delta))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(tile.label, Modifier.weight(1f), fontSize = 14.sp)
-                if (pos >= 0) {
-                    IconButton({ move(-1) }, enabled = pos > 0) {
-                        Icon(Icons.Default.KeyboardArrowUp, "تقديم ${tile.label}")
-                    }
-                    IconButton({ move(1) }, enabled = pos < list.lastIndex) {
-                        Icon(Icons.Default.KeyboardArrowDown, "تأخير ${tile.label}")
-                    }
-                }
-                if (tile != Shortcut.MORE) {
-                    IconButton({ save(if (tile in list) list - tile else list + tile) }) {
-                        Icon(if (pos >= 0) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                            (if (pos >= 0) "إخفاء " else "إظهار ") + tile.label,
-                            tint = if (pos >= 0) LocalTones.current.accent else LocalTones.current.ink)
-                    }
-                } else Spacer(Modifier.size(48.dp))
-            }
-        }
-        OutlinedButton({ save(Shortcut.entries.toList()) }) { Text("استعادة الترتيب الأصلي") }
-    }
-}
-
-@Composable
 internal fun FloatingOptions() {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current

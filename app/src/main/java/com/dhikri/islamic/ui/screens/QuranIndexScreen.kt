@@ -37,7 +37,6 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuranIndexScreen(
-    onStudy: () -> Unit,
     onListen: () -> Unit,
     onSaved: () -> Unit,
     viewModel: DhikriViewModel,
@@ -85,7 +84,6 @@ fun QuranIndexScreen(
     },bottomBar={
         Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
             TextButton(onClick={showJumpDialog=true}) {Text("رقم الصفحة",color=tones.accent)}
-            TextButton(onClick=onStudy) {Text("الحفظ والتكرار",color=tones.accent)}
             TextButton(onClick=onSaved) {Text("المحفوظ",color=tones.accent)}
         }
     }) { padding ->
@@ -94,7 +92,7 @@ fun QuranIndexScreen(
                 OutlinedTextField(
                     value = surahFilter,
                     onValueChange = { surahFilter = it },
-                    placeholder = { Text("ابحث باسم السورة أو رقم الصفحة...") },
+                    placeholder = { Text("اسم السورة أو رقم الصفحة",fontSize=13.sp,maxLines=1) }, textStyle=androidx.compose.ui.text.TextStyle(fontSize=14.sp),
                     colors = OutlinedTextFieldDefaults.colors(focusedTextColor=tones.ink,unfocusedTextColor=tones.ink,
                         focusedBorderColor=tones.accent,unfocusedBorderColor=Color(0xFF40536B),unfocusedPlaceholderColor=tones.muted(Color.LightGray),focusedPlaceholderColor=tones.muted(Color.LightGray)),
                     leadingIcon = { IconButton(onClick=onOpenSearch) { Icon(Icons.Default.Search,"بحث في الآيات",tint=tones.accent) } },
@@ -110,12 +108,15 @@ fun QuranIndexScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = 8.dp)
+                        .padding(bottom = 8.dp).height(52.dp)
                 )
             }
-            if(surahFilter.isBlank()) Text("متابعة القراءة  •  سورة $title  •  صفحة $page",
-                Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp).background(tones.panel,RoundedCornerShape(14.dp)).clickable(onClick=resume).padding(12.dp),
-                color=tones.accent,fontSize=13.sp)
+            if(surahFilter.isBlank()) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp).background(tones.panel,RoundedCornerShape(14.dp)).clickable(onClick=resume).heightIn(min=50.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
+                Icon(Icons.Default.Bookmark,null,tint=tones.accent,modifier=Modifier.size(19.dp))
+                Text("متابعة القراءة",Modifier.padding(horizontal=6.dp),color=tones.accent,fontSize=13.sp)
+                Text("سورة $title",Modifier.weight(1f),color=tones.ink,fontSize=13.sp)
+                Text("ص $page",Modifier.background(tones.accent.copy(alpha=.13f),RoundedCornerShape(10.dp)).padding(horizontal=8.dp,vertical=3.dp),color=tones.accent,fontSize=12.sp)
+            }
 
             // Sleek Pill Tabs
             LazyRow(

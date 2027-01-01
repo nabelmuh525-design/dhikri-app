@@ -239,10 +239,7 @@ object AppUpdater {
             }
 
             // 2. Verify package name, non-downgrade versionCode, and full SHA-256 signing cert match
-            if (!verifyApkSignatureAndVersion(context, outFile)) {
-                outFile.delete()
-                error("فشل التحقق من شهادة التوقيع أو رقم الإصدار — تم إلغاء التثبيت حفاظاً على أمانك")
-            }
+            verifyApkSignatureAndVersion(context, outFile)
 
             withContext(Dispatchers.Main) {
                 launchApkInstaller(context, outFile)
@@ -299,41 +296,48 @@ object AppUpdater {
         }
     }
 
-    private fun verifyApkSignatureAndVersion(context: Context, apkFile: File): Boolean = runCatching {
-        val pm = context.packageManager
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val installedInfo = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNING_CERTIFICATES)
-            val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNING_CERTIFICATES)
-                ?: return@runCatching false
-            if (archiveInfo.packageName != context.packageName) return@runCatching false
-            if (!isVersionCodeAllowed(archiveInfo.longVersionCode, installedInfo.longVersionCode)) {
-                return@runCatching false
-            }
-            val installedSigs = extractSignerDigests(installedInfo.signingInfo?.apkContentsSigners)
-                ?: return@runCatching false
-            val archiveSigs = extractSignerDigests(archiveInfo.signingInfo?.apkContentsSigners)
-                ?: return@runCatching false
-            allDigestsMatchConstantTime(installedSigs, archiveSigs)
-        } else {
-            @Suppress("DEPRECATION")
-            val installedInfo = pm.getPackageInfo(context.packageName, PackageManager.GET_SIGNATURES)
-            @Suppress("DEPRECATION")
-            val archiveInfo = pm.getPackageArchiveInfo(apkFile.absolutePath, PackageManager.GET_SIGNATURES)
-                ?: return@runCatching false
-            if (archiveInfo.packageName != context.packageName) return@runCatching false
-            @Suppress("DEPRECATION")
-            if (!isVersionCodeAllowed(archiveInfo.versionCode.toLong(), installedInfo.versionCode.toLong())) {
-                return@runCatching false
-            }
-            @Suppress("DEPRECATION")
-            val installedSigs = extractSignerDigests(installedInfo.signatures)
-                ?: return@runCatching false
-            @Suppress("DEPRECATION")
-            val archiveSigs = extractSignerDigests(archiveInfo.signatures)
-                ?: return@runCatching false
-            allDigestsMatchConstantTime(installedSigs, archiveSigs)
+    // Pie's PackageManager.getPackageArchiveInfo calls collectCertificates only
+    // with GET_SIGNATURES. Still read current signers from SigningInfo on API 28+.
+    @Suppress("DEPRECATION")
+    internal fun archiveFlags(sdk: Int): Int = when {
+        sdk < 28 -> PackageManager.GET_SIGNATURES
+        sdk == 28 -> PackageManager.GET_SIGNATURES or PackageManager.GET_SIGNING_CERTIFICATES
+        else -> PackageManager.GET_SIGNING_CERTIFICATES
+    }
+
+    internal fun validateUpdate(
+        expectedPackage: String, candidatePackage: String?, installedCode: Long, candidateCode: Long,
+        installed: Set<String>?, archive: Set<String>?
+    ) {
+        require(candidatePackage == expectedPackage) { "ملف التحديث لا يخص تطبيق ذِكري" }
+        require(isVersionCodeAllowed(candidateCode, installedCode)) {
+            "التحديث ليس أحدث من النسخة المثبّتة (المثبّت $installedCode، الملف $candidateCode)"
         }
-    }.getOrDefault(false)
+        require(!installed.isNullOrEmpty()) { "تعذّرت قراءة شهادة النسخة المثبّتة" }
+        require(!archive.isNullOrEmpty()) { "تعذّرت قراءة شهادة ملف التحديث. أُلغي التثبيت" }
+        require(allDigestsMatchConstantTime(installed, archive)) {
+            "شهادة ملف التحديث مختلفة عن شهادة النسخة المثبّتة. أُلغي التثبيت"
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun verifyApkSignatureAndVersion(context: Context, apkFile: File) {
+        val pm = context.packageManager
+        val flags = archiveFlags(Build.VERSION.SDK_INT)
+        val installed = pm.getPackageInfo(context.packageName, flags)
+        val archive = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
+            ?: error("تعذّرت قراءة ملف التحديث أو التحقق من سلامته. أُلغي التثبيت")
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            validateUpdate(context.packageName, archive.packageName,
+                installed.longVersionCode, archive.longVersionCode,
+                extractSignerDigests(installed.signingInfo?.apkContentsSigners),
+                extractSignerDigests(archive.signingInfo?.apkContentsSigners))
+        } else {
+            validateUpdate(context.packageName, archive.packageName,
+                installed.versionCode.toLong(), archive.versionCode.toLong(),
+                extractSignerDigests(installed.signatures), extractSignerDigests(archive.signatures))
+        }
+    }
 
     internal enum class InstallStep { SETTINGS, STOP, DOWNLOAD }
 

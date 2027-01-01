@@ -50,6 +50,9 @@ interface QuranDao {
     @Delete
     suspend fun deleteBookmark(bookmark: BookmarkEntity)
 
+    @Query("SELECT a.* FROM ayahs a JOIN favorite_ayahs f ON f.ayah_id=a.id ORDER BY f.created_at DESC")
+    fun observeSavedVerses(): Flow<List<AyahEntity>>
+
     @Query("SELECT * FROM favorite_ayahs ORDER BY created_at DESC")
     fun observeFavoriteAyahs(): Flow<List<FavoriteAyahEntity>>
 

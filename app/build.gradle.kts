@@ -24,8 +24,8 @@ android {
         applicationId = "com.dhikri.islamic"
         minSdk = 24
         targetSdk = 35
-        versionCode = 76
-        versionName = "5.5.2"
+        versionCode = 77
+        versionName = "5.5.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -59,8 +59,8 @@ android {
         }
         debug {
             // Keep the preview separate from the signed installation and its local data.
-            applicationIdSuffix = ".preview2"
-            versionNameSuffix = "-preview"
+            applicationIdSuffix = ".preview3"
+            versionNameSuffix = "-trial1"
             isMinifyEnabled = false
         }
     }

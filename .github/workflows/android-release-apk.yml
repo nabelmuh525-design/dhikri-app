@@ -80,17 +80,6 @@ jobs:
             app/build/reports/lint-results-debug.html
           retention-days: 14
 
-      # 11. Build Debug APK
-      - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
-
-      - name: Upload DHIKRI Debug APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: DHIKRI-Debug-APK
-          path: app/build/outputs/apk/debug/*.apk
-          retention-days: 14
-
       # 12. Validate Release Signing Secrets (without echoing values)
       - name: Validate Release Signing Secrets
         env:
@@ -128,6 +117,7 @@ jobs:
         run: |
           APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n1)
           APKSIGNER="$ANDROID_HOME/build-tools/34.0.0/apksigner"
+          "$APKSIGNER" verify --min-sdk-version 28 --max-sdk-version 28 "$APK_FILE"
           CERT_OUT=$("$APKSIGNER" verify --print-certs "$APK_FILE")
           echo "$CERT_OUT"
           if echo "$CERT_OUT" | grep -qi "Android Debug"; then
@@ -191,9 +181,12 @@ jobs:
           name: "ذِكري v${{ steps.meta.outputs.version }}"
           body: |
             ذِكري v${{ steps.meta.outputs.version }}
-            - عرض صفحات المصحف الـ٦٠٤ بألوان ذِكري وإطاراته في الوضعين الليلي والنهاري، مع التقليب بالسحب.
-            - افتح قائمة ☰ لتغيير حجم الخط ووضع القراءة والبحث باسم السورة أو رقمها في فهرس السور الـ١١٤.
-            - اضغط على الآية للاستماع بصوت الحصري وعرض المعاني والتفسير.
+            - عرض صفحة المصحف كاملة مع قائمة جانبية أصغر وبحث مختصر.
+            - المفضلة بأربع بطاقات للآيات والعلامات والأذكار والتلاوات، مع نجمة لحفظ السورة بصوت القارئ.
+            - تبسيط الرئيسية والأدوات وفصل البث الدولي عن محطات البلدان وتحسين إعادة الاتصال.
+            - إصلاح قراءة شهادة ملف التحديث على أندرويد ٩ مع استمرار التحقق من التوقيع ورقم الإصدار.
+            - توضيح سبب رفض التحديث عند تعذّر قراءة الشهادة أو اختلافها أو عدم وجود إصدار أحدث.
+            - إذا رفضت النسخة القديمة التحديث على أندرويد ٩، نزّل الملف الرسمي وثبّته فوق النسخة الحالية دون حذفها.
           files: |
             DHIKRI-v${{ steps.meta.outputs.version }}.apk
             DHIKRI-v${{ steps.meta.outputs.version }}.apk.sha256

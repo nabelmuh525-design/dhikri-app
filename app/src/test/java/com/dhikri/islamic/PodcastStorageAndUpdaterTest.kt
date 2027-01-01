@@ -10,6 +10,35 @@ import java.util.Calendar
 import java.util.TimeZone
 
 class PodcastStorageAndUpdaterTest {
+    @Suppress("DEPRECATION")
+    @Test fun pieCollectsCertificatesAndReturnsCurrentSigners() {
+        val collect = android.content.pm.PackageManager.GET_SIGNATURES
+        val current = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
+        assertEquals(collect, AppUpdater.archiveFlags(27))
+        assertEquals(collect or current, AppUpdater.archiveFlags(28))
+        assertEquals(current, AppUpdater.archiveFlags(29))
+        assertEquals(current, AppUpdater.archiveFlags(35))
+    }
+
+    @Test fun updateRequiresNewerSamePackageAndAllCurrentSigners() {
+        val a = "a".repeat(64)
+        val b = "b".repeat(64)
+        fun checkUpdate(code: Long = 77L, name: String = "app", old: Set<String>? = setOf(a),
+                        file: Set<String>? = setOf(a)) = runCatching {
+            AppUpdater.validateUpdate("app",name,76L,code,old,file)
+        }.isSuccess
+        assertTrue(checkUpdate())
+        assertTrue(checkUpdate(old=setOf(a,b),file=setOf(b,a)))
+        assertFalse(checkUpdate(code=76))
+        assertFalse(checkUpdate(code=75))
+        assertFalse(checkUpdate(name="other"))
+        assertFalse(checkUpdate(old=null))
+        assertFalse(checkUpdate(file=null))
+        assertFalse(checkUpdate(file=emptySet()))
+        assertFalse(checkUpdate(file=setOf(b)))
+        assertFalse(checkUpdate(file=setOf(a,b)))
+    }
+
     @Test
     fun permissionReturnContinuesOnlyAfterGrantWithoutLoop() {
         assertEquals(AppUpdater.InstallStep.SETTINGS, AppUpdater.nextInstallStep(false, false))

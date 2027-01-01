@@ -330,6 +330,7 @@ fun RecitationsHubScreen(
     viewModel: DhikriViewModel,
     openActivePlayer: Boolean = false,
     initialSurah: Int = 0,
+    initialReader: String = "",
     onRead: (Int,Int) -> Unit,
     onBack: () -> Unit
 ) {
@@ -337,6 +338,8 @@ fun RecitationsHubScreen(
     val surahs by viewModel.surahs.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val starPrefs = context.getSharedPreferences("saved_audio",0)
+    var stars by remember { mutableStateOf(starPrefs.getStringSet("tracks",emptySet()).orEmpty().toSet()) }
 
     var selectedReciter by remember { mutableStateOf<QuranReciterCard?>(null) }
     var quranicAudioServers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
@@ -619,7 +622,7 @@ fun RecitationsHubScreen(
     LaunchedEffect(initialSurah,surahs) {
         if (!handledAutoOpenPlayer && surahs.isNotEmpty() && (initialSurah in 1..114 || (openActivePlayer && !bgPlayback.showId.startsWith("quran_")))) {
             val chapter = surahs.firstOrNull { it.id==initialSurah } ?: surahs.first()
-            val reader = recitersCatalog.firstOrNull { "quran_${it.id}" == bgPlayback.showId }
+            val reader = recitersCatalog.firstOrNull { it.id == initialReader } ?: recitersCatalog.firstOrNull { "quran_${it.id}" == bgPlayback.showId }
                 ?: recitersCatalog.first { it.id=="maher" }
             handledAutoOpenPlayer = true
             selectedReciter = reader
@@ -808,18 +811,24 @@ fun RecitationsHubScreen(
                         val isDownloading = downloadingSurahId == surah.id
                     Row(Modifier.fillMaxWidth().background(if (isPlaying) tones.surface(Color(0xFF123556)) else tones.paper)
                         .clickable { playSurah(currentReciter, surah.id, surah.nameArabic) }
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                        .padding(horizontal = 8.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(44.dp).border(1.dp, tones.accent.copy(alpha = .65f),
                             RoundedCornerShape(22.dp,22.dp,8.dp,8.dp)), contentAlignment = Alignment.Center) {
                             Text(surah.id.toString(), color = tones.accent)
                         }
-                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                        Column(Modifier.weight(1f).padding(horizontal = 5.dp)) {
                             Text("سورة ${surah.nameArabic}", color = tones.ink, fontSize = 20.sp,
                                 fontFamily = com.dhikri.islamic.ui.theme.HafsFontFamily)
                             Text(if (isPlaying) "قيد التشغيل" else "${surah.ayahCount} آية",
                                 color = if (isPlaying) tones.accent else tones.muted(Color(0xFFB3C9E0)), fontSize = 13.sp)
                         }
+                        val starKey = "${currentReciter.id}:${surah.id}"
+                        val saved = starKey in stars
+                        IconButton(onClick = {
+                            stars = if(saved) stars-starKey else stars+starKey
+                            starPrefs.edit().putStringSet("tracks",stars).apply()
+                        }) { Icon(if(saved) Icons.Default.Star else Icons.Default.StarBorder, if(saved) "إزالة التلاوة من المفضلة" else "حفظ التلاوة بالمفضلة",tint=tones.accent) }
                                 if (isDownloading) {
                                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = tones.accent)
                                 } else {
@@ -963,4 +972,10 @@ fun RecitationsHubScreen(
             }
         }
     }
+}
+
+internal fun savedTracks(stars:Set<String>) = stars.sorted().mapNotNull { key ->
+    val chapter = key.substringAfter(':').toIntOrNull() ?: return@mapNotNull null
+    val reader = recitersCatalog.firstOrNull { it.id==key.substringBefore(':') } ?: return@mapNotNull null
+    if(chapter in 1..114) Triple(key,reader.nameArabic,chapter) else null
 }

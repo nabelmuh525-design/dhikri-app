@@ -32,7 +32,6 @@ fun StoriesListScreen(
     val cats = listOf(
         "all" to "الكل",
         "prophets" to "قصص الأنبياء",
-        "companions" to "قصص الصحابة",
         "seerah" to "السيرة النبوية",
         "quranic" to "القصص القرآنية",
         "sunnah" to "السنة الصحيحة",
@@ -40,7 +39,7 @@ fun StoriesListScreen(
     )
 
     val filtered = stories.filter { s ->
-        (selectedCategory == "all" || s.categoryKey == selectedCategory) &&
+        s.categoryKey != "companions" && (selectedCategory == "all" || s.categoryKey == selectedCategory) &&
             (search.isBlank() || s.titleArabic.contains(search.trim()) || s.summaryArabic.contains(search.trim()))
     }
 

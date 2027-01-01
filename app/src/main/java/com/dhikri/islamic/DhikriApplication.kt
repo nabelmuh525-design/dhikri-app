@@ -17,6 +17,15 @@ class DhikriApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) Thread.getDefaultUncaughtExceptionHandler()?.let { previous ->
+            Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+                try {
+                    val cause = error.cause ?: error
+                    val frame = cause.stackTrace.firstOrNull { it.className.startsWith("com.dhikri.islamic.") }
+                    getSharedPreferences("diagnostics",0).edit().putString("last", "${cause.javaClass.simpleName} @ ${frame ?: "Android"}").commit()
+                } finally { previous.uncaughtException(thread,error) }
+            }
+        }
         database = DhikriDatabase.getInstance(this)
         DhikriDatabase.syncBundledTafsirsInBackground(this, database)
         repository = DhikriRepository(this, database)

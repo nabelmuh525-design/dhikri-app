@@ -53,13 +53,7 @@ internal fun RadioScreen(onBack: () -> Unit) {
         live.reconnectAttempt > 0 -> "إعادة الاتصال • ${live.reconnectAttempt} من 3"
         else -> "جارٍ الاتصال…"
     }
-    val stations = QuranRadio.stations.filter {
-        when (tab) {
-            1 -> it.country != null
-            2 -> it.trackId in favorites
-            else -> it.country == null
-        }
-    }
+    val stations = QuranRadio.stations.filter { it.inRadioTab(tab, favorites) }
     val previous = current ?: QuranRadio.find(prefs.getString("last", null).orEmpty())
     val selected = current?.takeIf { active } ?: previous?.takeIf { it in stations }
         ?: stations.firstOrNull() ?: QuranRadio.stations.first()
@@ -93,7 +87,7 @@ internal fun RadioScreen(onBack: () -> Unit) {
                     Column(Modifier.weight(1f)) {
                         Text(connectionLabel,
                             color = tones.accent, fontSize = 13.sp)
-                        Text(selected.name, color = tones.ink, fontWeight = FontWeight.Bold)
+                        Text(listOfNotNull(selected.country,selected.name).joinToString(" • "), color = tones.ink, fontWeight = FontWeight.Bold)
                     }
                     Gilded("إيقاف البث") { toggle(selected) }
                 }
@@ -102,7 +96,7 @@ internal fun RadioScreen(onBack: () -> Unit) {
     ) { inset ->
         LazyColumn(Modifier.fillMaxSize().padding(inset), state = list,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            item {
+            if(active || stations.isNotEmpty()) item {
                 ReadingBanner(if (tones.dark) R.drawable.prayer_lake else R.drawable.dawn,
                     when {
                         live?.isBuffering == true || live?.waitingForFocus == true -> connectionLabel
@@ -127,12 +121,12 @@ internal fun RadioScreen(onBack: () -> Unit) {
             }
             item {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                    listOf("القرّاء", "الدول العربية", "المفضلة").forEachIndexed { index, title ->
+                    listOf("القرّاء", "البلدان", "المفضلة", "دولي").forEachIndexed { index, title ->
                         FilterChip(selected = tab == index, onClick = { tab = index },
                             label = { Text(title) })
                     }
                 }
-                if (tab == 1) Text("تشمل محطات محلية ونسخًا للمدن. البدائل الدولية مميّزة أدناه.",
+                if (tab == 1) Text("تشمل محطات محلية ونسخًا للمدن. البث الدولي في تبويب مستقل.",
                     color = tones.ink, fontSize = 13.sp)
             }
             if (stations.isEmpty()) item {
@@ -172,4 +166,11 @@ internal fun RadioScreen(onBack: () -> Unit) {
             }
         }
     }
+}
+
+internal fun RadioStation.inRadioTab(tab: Int, favorites: Set<String>) = when (tab) {
+    1 -> country != null && !regional
+    2 -> trackId in favorites
+    3 -> regional
+    else -> country == null && !regional
 }

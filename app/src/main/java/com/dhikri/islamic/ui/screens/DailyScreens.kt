@@ -31,9 +31,9 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 import kotlinx.coroutines.delay
 
 internal enum class DailyPage(val label: String) {
-    SUNNAH("السنن اليومية"), COMPANIONS("قصص الصحابة"), PILGRIM("الحج والعمرة"),
-    WIDGET("ويدجت الصلاة"), FLOATING("الأذكار العائمة"), SHORTCUTS("ترتيب الرئيسية"),
-    HISTORY("في مثل هذا اليوم"), TAJWEED("تعلّم التجويد"), RAMADAN("وضع رمضان");
+    SUNNAH("السنن اليومية"), PILGRIM("الحج والعمرة"),
+    WIDGET("ويدجت الصلاة"), FLOATING("الأذكار العائمة"),
+    TAJWEED("تعلّم التجويد"), RAMADAN("وضع رمضان");
     val route get() = "daily/$name"
 }
 
@@ -68,7 +68,7 @@ private fun Body(reading: Reading) {
 internal fun DailyScreen(page: DailyPage, vm: DhikriViewModel, openPage: (Int) -> Unit, back: () -> Unit) {
     val store = LocalContext.current.dailyPrefs()
     var selection by rememberSaveable { mutableIntStateOf(-1) }
-    val detail = selection >= 0
+    val detail = page == DailyPage.TAJWEED && selection in lessons.indices
     val leave = { if (detail) selection = -1 else back() }
     BackHandler(enabled = detail) { selection = -1 }
     val tones = LocalTones.current
@@ -76,7 +76,7 @@ internal fun DailyScreen(page: DailyPage, vm: DhikriViewModel, openPage: (Int) -
     val detailState = key(selection) { rememberLazyListState() }
     Scaffold(containerColor = tones.paper, contentColor = tones.ink,
         topBar = { DhikriCompactTopBar(title = page.label, onBack = leave) }) { padding ->
-        val now = if (page in listOf(DailyPage.SUNNAH, DailyPage.HISTORY, DailyPage.RAMADAN)) minuteNow() else 0L
+        val now = if (page in listOf(DailyPage.SUNNAH, DailyPage.RAMADAN)) minuteNow() else 0L
         var tamattu by rememberSaveable { mutableStateOf(false) }
         val date = remember(now) { java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date(now)) }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), state = if (detail) detailState else indexState,
@@ -94,26 +94,6 @@ internal fun DailyScreen(page: DailyPage, vm: DhikriViewModel, openPage: (Int) -
                     }
                     checklist(if (tamattu) hajj else umrah, store, if (tamattu) "hajj" else "umrah",
                         "v1", "خطوات النسك", true)
-                }
-                DailyPage.COMPANIONS -> {
-                    if (detail) {
-                        val story = companions[selection]
-                        item { ToolTitle(story.title) }
-                        items(story.text.split("\n\n")) { paragraph ->
-                            Text(paragraph, fontSize = 19.sp, lineHeight = 36.sp)
-                        }
-                        item { Source(story.source) }
-                        item { OutlinedButton({ selection = -1 }) { Text("العودة إلى القصص") } }
-                    } else {
-                        item { Source("مواقف من حياة الصحابة رضي الله عنهم، بصياغة مبسّطة مع مصادرها.") }
-                        itemsIndexed(companions) { i, story ->
-                            ToolCard(Modifier.clickable { selection = i }) {
-                                ToolTitle(story.title)
-                                Text(story.text.substringBefore(".") + ".")
-                                Source("اقرأ القصة  •  " + story.source)
-                            }
-                        }
-                    }
                 }
                 DailyPage.TAJWEED -> {
                     if (detail) {
@@ -143,29 +123,6 @@ internal fun DailyScreen(page: DailyPage, vm: DhikriViewModel, openPage: (Int) -
                         item { Source("للمراجعة • منهج التجويد، جمعية خيركم بجدة، وكتاب بغية المريد من أحكام التجويد. تصحيح التلاوة يكون بالمشافهة مع معلّم.") }
                     }
                 }
-                DailyPage.HISTORY -> {
-                    val cal = Calendar.getInstance(ULocale("ar@calendar=islamic-umalqura")).apply { timeInMillis = now }
-                    val month = cal.get(Calendar.MONTH) + 1
-                    val day = cal.get(Calendar.DAY_OF_MONTH)
-                    val today = events.find { it.month == month && it.day == day }
-                    item {
-                        ToolCard {
-                            ToolTitle("اليوم  •  $day / $month / ${cal.get(Calendar.YEAR)} هـ")
-                            if (today == null) Text("لا توجد واقعة مسجّلة لهذا اليوم في المختارات.")
-                            else { ToolTitle(today.reading.title); Body(today.reading) }
-                            Source("تقويم أم القرى • قد تختلف الرؤية المحليّة")
-                        }
-                    }
-                    item { ToolTitle("محطّات قادمة حسب التقويم الهجري") }
-                    items(events.filter { it != today }.sortedBy { ((it.month-month)*31+it.day-day+372)%372 }) { e ->
-                        ToolCard {
-                            Source(e.date)
-                            ToolTitle(e.reading.title)
-                            Body(e.reading)
-                        }
-                    }
-                }
-                DailyPage.SHORTCUTS -> item { ShortcutOptions(store) }
                 DailyPage.FLOATING -> item { FloatingOptions() }
                 DailyPage.WIDGET -> item { WidgetOptions(vm) }
                 DailyPage.RAMADAN -> item { RamadanOptions(vm, now, openPage) }

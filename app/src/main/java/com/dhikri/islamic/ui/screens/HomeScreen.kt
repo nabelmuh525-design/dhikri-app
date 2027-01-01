@@ -157,11 +157,10 @@ fun HomeScreen(
         }
         val scroll = rememberScrollState()
         val store = remember(context) { context.dailyPrefs() }
-        var shortcuts by remember { mutableStateOf(Shortcut.decode(store.getString("order",null))) }
+        val shortcuts = Shortcut.entries
         var ramadan by remember { mutableStateOf(store.getBoolean("ramadan",false)) }
         androidx.compose.runtime.DisposableEffect(store) {
             val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
-                if (key == "order") shortcuts = Shortcut.decode(prefs.getString("order",null))
                 if (key == "ramadan") ramadan = prefs.getBoolean("ramadan",false)
             }
             store.registerOnSharedPreferenceChangeListener(listener)
@@ -210,7 +209,7 @@ fun HomeScreen(
                     Box(Modifier.fillMaxWidth().clickable { onOpenPrayerTimes() }, contentAlignment = Alignment.TopCenter) {
                         Column(Modifier.padding(top = 2.dp, bottom = 28.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Rosette()
+                            Text("﴿ أَلَا بِذِكۡرِ ٱللَّهِ تَطۡمَئِنُّ ٱلۡقُلُوبُ ﴾",fontFamily=HafsFontFamily,fontSize=16.sp,color=tones.ink)
                             Text("باقي على صلاة ${next.nameArabic}", fontFamily = com.dhikri.islamic.ui.theme.CairoTitle, color = tones.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                 HomeCountdown(next.timeMillis, tones.ink) { nowMillis }
@@ -401,13 +400,6 @@ fun HomeScreen(
                 }
             }
             Spacer(Modifier.height(9.dp))
-            Text(
-                text = "﴿ أَلَا بِذِكۡرِ ٱللَّهِ تَطۡمَئِنُّ ٱلۡقُلُوبُ ﴾",
-                modifier = strip.padding(horizontal = 24.dp, vertical = 11.dp),
-                fontFamily = HafsFontFamily, fontSize = 20.sp,
-                color = tones.muted(Color(0xFFFFF3D1)), textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(9.dp))
             BoxWithConstraints(strip.clickable(onClick = onOpenPrayerTimes)
                 .padding(horizontal = 14.dp, vertical = 12.dp)) {
                 val roomy = maxWidth >= 280.dp * LocalDensity.current.fontScale
@@ -442,8 +434,6 @@ fun HomeScreen(
                 Spacer(Modifier.height(14.dp))
             }
 
-            Text("كل ذكر لله .. يقرّبك من الله", modifier = strip.padding(horizontal = 24.dp, vertical = 12.dp),
-                textAlign = TextAlign.Center, color = tones.ink, fontWeight = FontWeight.Medium)
 
             Spacer(Modifier.height(16.dp))
         }

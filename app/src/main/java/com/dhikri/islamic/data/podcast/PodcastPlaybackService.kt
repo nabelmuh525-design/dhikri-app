@@ -144,9 +144,10 @@ class PodcastPlaybackService : Service() {
                 reconnectAttempt = state.reconnectAttempt + 1)
             _state.value = next
             updateMediaSessionPlaybackState()
-            updateForegroundNotification()
+            if (!updateForegroundNotification()) return
             val retry = Runnable {
-                if (_state.value === next) startTrack(QuranRadio.GROUP, next.showTitle,
+                val latest = _state.value
+                if (latest.episodeId == next.episodeId && latest.isBuffering && latest.reconnectAttempt == next.reconnectAttempt) startTrack(QuranRadio.GROUP, next.showTitle,
                     station.trackId, station.name, station.source(next.reconnectAttempt), "بث مباشر", null, false, next.reconnectAttempt)
             }
             pendingRetry = retry
@@ -340,7 +341,7 @@ class PodcastPlaybackService : Service() {
 
         updateMediaSessionMetadata()
         updateMediaSessionPlaybackState()
-        updateForegroundNotification()
+        if (!updateForegroundNotification()) return
         if (live && !requestRadioFocus()) {
             radioFailure("الصوت مستخدم حاليًا. حاول مجددًا بعد قليل.")
             return
@@ -448,6 +449,7 @@ class PodcastPlaybackService : Service() {
         runCatching {
             val player = ExoPlayer.Builder(applicationContext).build()
             livePlayer = player
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_VIDEO,true).build()
             player.setWakeMode(androidx.media3.common.C.WAKE_MODE_LOCAL)
             player.addListener(object : Player.Listener {
                 override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -661,7 +663,7 @@ class PodcastPlaybackService : Service() {
         mediaSession?.setPlaybackState(stateObj)
     }
 
-    private fun updateForegroundNotification() {
+    private fun updateForegroundNotification(): Boolean {
         val st = _state.value
         val openAppIntent = PendingIntent.getActivity(
             this,
@@ -716,10 +718,16 @@ class PodcastPlaybackService : Service() {
             )
             .build()
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
-        } else {
-            startForeground(NOTIF_ID, notif)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK)
+            } else {
+                startForeground(NOTIF_ID, notif)
+            }
+            return true
+        } catch (error: RuntimeException) {
+            stopAndClose(st.copy(isPlaying=false,isBuffering=false,errorMessage="تعذّر بدء خدمة الصوت. افتح التطبيق وحاول مجددًا."))
+            return false
         }
     }
 

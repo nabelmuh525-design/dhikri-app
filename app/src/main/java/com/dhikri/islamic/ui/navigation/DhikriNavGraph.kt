@@ -77,7 +77,7 @@ object Routes {
     const val SOURCES = "sources"
     const val FAVORITES = "favorites"
     const val KHATMAH = "khatmah"
-    const val RECITATIONS = "recitations?openPlayer={openPlayer}&listen={listen}"
+    const val RECITATIONS = "recitations?openPlayer={openPlayer}&listen={listen}&reader={reader}"
     const val HADITH = "hadith"
     const val RUQYAH = "ruqyah"
     const val ASMA_UL_HUSNA = "asma_ul_husna"
@@ -87,7 +87,7 @@ object Routes {
 
     fun mushafPage(page: Int, surahId: Int = 0, ayahNumber: Int = 0) =
         "mushaf/${page.coerceIn(1, 604)}?surahId=$surahId&ayahNumber=$ayahNumber"
-    fun recitations(openPlayer: Boolean = false, listen: Int = 0) = "recitations?openPlayer=$openPlayer&listen=$listen"
+    fun recitations(openPlayer: Boolean = false, listen: Int = 0, reader: String = "auto") = "recitations?openPlayer=$openPlayer&listen=$listen&reader=$reader"
     fun adhkarDetail(categoryId: Int, mode: String = "all") = "adhkar_detail/$categoryId/$mode"
 }
 
@@ -232,7 +232,6 @@ fun DhikriAppShell(
                 }
                 composable(BottomTab.Quran.route) {
                     QuranIndexScreen(
-                        onStudy = { navController.navigate("study") },
                         onListen = { navController.navigate(Routes.recitations(false)) },
                         onSaved = { navController.navigate(Routes.FAVORITES) },
                         viewModel = viewModel,
@@ -324,7 +323,6 @@ fun DhikriAppShell(
                         onPodcasts = { navController.navigate(Routes.PODCASTS) },
                         onOpenRadio = { navController.navigate("radio") },
                         onAchievements = { navController.navigate("achievements") },
-                        onStudy = { navController.navigate("study") },
                         onStories = { navController.navigate("prophets") },
                         onOpenKhatmah = { navController.navigate(Routes.KHATMAH) },
                         onOpenRecitations = { navController.navigate(Routes.recitations(false)) },
@@ -350,6 +348,7 @@ fun DhikriAppShell(
                 composable(
                     route = Routes.RECITATIONS,
                     arguments = listOf(
+                        navArgument("reader") { type = NavType.StringType; defaultValue = "auto" },
                         navArgument("listen") { type = NavType.IntType; defaultValue = 0 },
                         navArgument("openPlayer") { type = NavType.BoolType; defaultValue = false }
                     )
@@ -358,6 +357,7 @@ fun DhikriAppShell(
                     RecitationsHubScreen(
                         viewModel = viewModel,
                         openActivePlayer = openPlayer,
+                        initialReader = entry.arguments?.getString("reader").orEmpty(),
                         initialSurah = entry.arguments?.getInt("listen") ?: 0,
                         onRead = { page, sid -> navController.navigate(Routes.mushafPage(page,sid,1)) },
                         onBack = { navController.popBackStack() }
@@ -375,7 +375,6 @@ fun DhikriAppShell(
                 }
                 composable("radio") { RadioScreen { navController.popBackStack() } }
                 composable("achievements") { AchievementsScreen(viewModel) { navController.popBackStack() } }
-                composable("study") { StudyScreen(viewModel) { navController.popBackStack() } }
                 composable("prophets") { ProphetsScreen(viewModel) { navController.popBackStack() } }
                 composable(Routes.RUQYAH) {
                     RuqyahScreen(viewModel, onBack = { navController.popBackStack() })
@@ -400,6 +399,7 @@ fun DhikriAppShell(
                 }
                 composable(Routes.FAVORITES) {
                     FavoritesScreen(
+                        onTrack = { reader, chapter -> navController.navigate(Routes.recitations(listen=chapter,reader=reader)) },
                         viewModel = viewModel,
                         onBack = { navController.popBackStack() },
                         onOpenPage = { page, surahId, ayahNumber ->
@@ -490,7 +490,7 @@ private fun DhikriElegantBottomBar(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                    .padding(horizontal = 10.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 tabs.forEachIndexed { index, tab ->
@@ -500,9 +500,9 @@ private fun DhikriElegantBottomBar(
                             .weight(1f)
                             .clip(RoundedCornerShape(14.dp))
                             .clickable { onSelect(tab) }
-                            .padding(vertical = 5.dp),
+                            .padding(vertical = 2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
                         if (tab == BottomTab.Qibla) {
                             androidx.compose.foundation.Image(
@@ -511,17 +511,12 @@ private fun DhikriElegantBottomBar(
                                     else com.dhikri.islamic.R.drawable.glass_day_qibla
                                 ),
                                 contentDescription = null,
-                                modifier = Modifier.size(if (selected) 25.dp else 22.dp)
+                                modifier = Modifier.size(25.dp)
                             )
-                        } else Icon(
-                            imageVector = tab.icon,
-                            contentDescription = tab.label,
-                            tint = if (selected) tones.accent else tones.ink.copy(alpha = 0.78f),
-                            modifier = Modifier.size(if (selected) 25.dp else 22.dp)
-                        )
+                        } else com.dhikri.islamic.ui.screens.GlassSymbol(tab.icon,25,selected)
                         Text(
                             text = tab.label,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
                             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                             color = if (selected) tones.accent else tones.ink.copy(alpha = 0.80f),
                             maxLines = 1
@@ -529,7 +524,7 @@ private fun DhikriElegantBottomBar(
                         Box(
                             modifier = Modifier
                                 .width(if (selected) 26.dp else 0.dp)
-                                .height(3.dp)
+                                .height(2.dp)
                                 .clip(RoundedCornerShape(2.dp))
                                 .background(SoftGold)
                         )

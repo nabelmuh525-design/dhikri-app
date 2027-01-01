@@ -41,7 +41,7 @@ internal fun tourSteps(shortcuts: List<Shortcut>) = buildList {
     }
     if (shortcuts.size <= 6) add(themeStep)
     add(TourStep(Shortcut.MORE.name, Shortcut.MORE.label,
-        "افتح هذه البطاقة لتجد قصص الأنبياء والحفظ والتكرار والإذاعات الإسلامية وباقي الأدوات."))
+        "افتح هذه البطاقة لتجد قصص الأنبياء والإذاعات الإسلامية وباقي الأدوات."))
 }
 
 private val themeStep = TourStep("theme", "الوضع الليلي والنهاري",

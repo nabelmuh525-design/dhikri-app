@@ -46,6 +46,7 @@ class DhikriViewModel(
     val bookmarks: StateFlow<List<BookmarkEntity>> = repository.observeBookmarks()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    val savedVerses = repository.observeSavedVerses()
     val favoriteAyahs: StateFlow<List<FavoriteAyahEntity>> = repository.observeFavoriteAyahs()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 

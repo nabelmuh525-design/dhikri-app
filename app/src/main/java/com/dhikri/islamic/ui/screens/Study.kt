@@ -262,64 +262,6 @@ internal const val Basmala = "بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰن
     }
 }
 
-@Composable internal fun StudyScreen(vm:DhikriViewModel,back:()->Unit) {
-    val chapters by vm.surahs.collectAsState()
-    var id by rememberSaveable { mutableIntStateOf(1) }
-    var start by rememberSaveable { mutableIntStateOf(1) }
-    var end by rememberSaveable { mutableIntStateOf(7) }
-    var count by rememberSaveable { mutableIntStateOf(3) }
-    var reader by rememberSaveable { mutableIntStateOf(0) }
-    var training by rememberSaveable { mutableStateOf(false) }
-    val all=verses(vm,id)
-    fun leave(){ if(training) training=false else back() }
-    BackHandler(training){leave()}
-    Scaffold(topBar={DhikriCompactTopBar(title="الحفظ والتكرار",onBack={leave()})}) { pad ->
-        val chapter=chapters.find{it.id==id}
-        if(chapter==null) {
-            Box(Modifier.padding(pad).fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
-        } else key(training) {
-            Column(Modifier.padding(pad).fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                if(training) {
-                    Row(verticalAlignment=Alignment.CenterVertically) {
-                        Text("سورة "+chapter.nameArabic,Modifier.weight(1f),fontSize=21.sp)
-                        TextButton({training=false}) {Text("تعديل المقطع")}
-                    }
-                    Panel { Session(all.filter{it.ayahNumber in start..end},repeats=count,study=true,
-                        readerIndex=reader,onReader={reader=it}) }
-                } else {
-                    ReadingBanner(R.drawable.quran_stand,"مقطع الحفظ","سورة "+chapter.nameArabic,
-                        "من الآية $start إلى $end  •  ${ayahReciters[reader.coerceIn(ayahReciters.indices)].shortLabel}")
-                    Panel {
-                        Choose("السورة",chapters.map{it.nameArabic},chapters.indexOf(chapter)){
-                            id=chapters[it].id; start=1; end=chapters[it].ayahCount
-                        }
-                        val numbers=(1..chapter.ayahCount).map{it.toString()}
-                        Row(horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Box(Modifier.weight(1f)){Choose("من",numbers,start-1){start=it+1;end=maxOf(start,end)}}
-                            Box(Modifier.weight(1f)){Choose("إلى",numbers.drop(start-1),end-start){end=start+it}}
-                        }
-                        Choose("القارئ",ayahReciters.map{it.shortLabel},reader){reader=it}
-                        Text("عدد مرات تكرار كل آية",fontSize=17.sp)
-                        Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-                            FilledTonalIconButton({count--},enabled=count>1){Icon(Icons.Default.Remove,"تقليل التكرار")}
-                            Text(count.toString(),fontSize=26.sp)
-                            FilledTonalIconButton({count++},enabled=count<20){Icon(Icons.Default.Add,"زيادة التكرار")}
-                        }
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-                            listOf(1,3,5,7,10).forEach { n ->
-                                FilterChip(count==n,{count=n},{Text(n.toString())})
-                            }
-                        }
-                    }
-                    Gilded("فتح جلسة الحفظ",Modifier.fillMaxWidth()){training=true}
-                    Text("يمكنك التسميع دون اتصال. تشغيل التلاوة يحتاج الإنترنت.",fontSize=14.sp)
-                }
-            }
-        }
-    }
-}
-
 @Composable internal fun RuqyahAudio(vm:DhikriViewModel,seven:Boolean) {
     var choice by rememberSaveable { mutableIntStateOf(0) }
     var reader by rememberSaveable { mutableIntStateOf(0) }

@@ -32,6 +32,7 @@ class DhikriRepository(
     fun observeSajdahAyahs(): Flow<List<AyahEntity>> = db.quranDao().observeSajdahAyahs()
     fun observeLastRead(): Flow<ReadingHistoryEntity?> = db.quranDao().observeLastRead()
     fun observeBookmarks(): Flow<List<BookmarkEntity>> = db.quranDao().observeBookmarks()
+    fun observeSavedVerses() = db.quranDao().observeSavedVerses()
     fun observeFavoriteAyahs(): Flow<List<FavoriteAyahEntity>> = db.quranDao().observeFavoriteAyahs()
 
     suspend fun getSurahById(id: Int): SurahEntity? = db.quranDao().getSurahById(id)

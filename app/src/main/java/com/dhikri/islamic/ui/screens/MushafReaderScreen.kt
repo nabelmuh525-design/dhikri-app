@@ -24,7 +24,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -116,8 +115,6 @@ fun MushafReaderScreen(
     var pendingSurahId by remember { mutableIntStateOf(if(currentPage==initialPage) initialSurahId else 0) }
     var pendingAyahNumber by remember { mutableIntStateOf(initialAyahNumber) }
     var selectedSurahOverride by remember { mutableIntStateOf(if(currentPage==initialPage) initialSurahId else 0) }
-    var hasScrolledToTarget by remember { mutableStateOf(false) }
-    val listState = rememberLazyListState()
     val cachedInitial = remember(currentPage) { viewModel.getCachedPageAyahs(currentPage) }
     val pageFlow = remember(currentPage) { viewModel.observePageAyahs(currentPage) }
     val loaded by pageFlow.collectAsState(initial = cachedInitial)
@@ -371,7 +368,6 @@ fun MushafReaderScreen(
                 pendingSurahId = 0
                 pendingAyahNumber = 0
                 selectedSurahOverride = 0
-                hasScrolledToTarget = false
                 currentPage++
             } else if (step < 0 && currentPage > 1) {
                 stopAllAudio()
@@ -379,16 +375,12 @@ fun MushafReaderScreen(
                 pendingSurahId = 0
                 pendingAyahNumber = 0
                 selectedSurahOverride = 0
-                hasScrolledToTarget = false
                 currentPage--
             }
         }
     }
 
     LaunchedEffect(currentPage) {
-        if (pendingSurahId <= 0) {
-            listState.scrollToItem(0)
-        }
         viewModel.prefetchAdjacentPages(currentPage)
     }
 
@@ -402,28 +394,13 @@ fun MushafReaderScreen(
     }
 
     LaunchedEffect(currentPage, ayahs, pendingSurahId, pendingAyahNumber) {
-        if (pendingSurahId > 0 && ayahs.isNotEmpty() && !hasScrolledToTarget) {
-            val targetIdx = ayahs.indexOfFirst { ayah ->
-                ayah.surahId == pendingSurahId && (pendingAyahNumber <= 0 || ayah.ayahNumber == pendingAyahNumber)
-            }.takeIf { it >= 0 } ?: ayahs.indexOfFirst { it.surahId == pendingSurahId }
-            if (targetIdx >= 0) {
-                listState.scrollToItem(paragraphs.indexOfFirst { ayahs[targetIdx] in it }.coerceAtLeast(0))
-            }
-            hasScrolledToTarget = true
+        if (pendingSurahId > 0 && ayahs.isNotEmpty()) {
+            ayahs.firstOrNull { it.surahId==pendingSurahId && it.ayahNumber==pendingAyahNumber }
+                ?.let { selectedSurahOverride=it.surahId }
             pendingSurahId = 0
             pendingAyahNumber = 0
         }
     }
-
-    LaunchedEffect(listState) {
-        snapshotFlow { listState.isScrollInProgress }
-            .collect { scrolling ->
-                if (scrolling && hasScrolledToTarget) {
-                    selectedSurahOverride = 0
-                }
-            }
-    }
-
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val visiblePage = currentPage.takeIf {
         ayahs.isNotEmpty() && pendingSurahId <= 0 && selectedAyah == null && !showAyahPlayer && !showThemePicker
@@ -474,13 +451,7 @@ fun MushafReaderScreen(
         }
     }
 
-    val visibleAyah by remember(ayahs, paragraphs) {
-        derivedStateOf {
-            if (ayahs.isEmpty()) null
-            else paragraphs.getOrNull(listState.firstVisibleItemIndex)?.firstOrNull()
-        }
-    }
-    val activeAyah = visibleAyah ?: ayahs.firstOrNull()
+    val activeAyah = ayahs.firstOrNull { it.surahId==selectedSurahOverride } ?: ayahs.firstOrNull()
     val displaySurahId = if (selectedSurahOverride > 0) selectedSurahOverride else (activeAyah?.surahId ?: 1)
     val headerSurah = surahs.firstOrNull { it.id == displaySurahId }
 
@@ -501,7 +472,6 @@ fun MushafReaderScreen(
                     pendingSurahId = 0
                     pendingAyahNumber = 0
                     selectedSurahOverride = 0
-                    hasScrolledToTarget = false
                     currentPage = destination
                     flip.snapTo(-direction)
                     fold = -direction
@@ -520,30 +490,39 @@ fun MushafReaderScreen(
     val juz = activeAyah?.juzNumber ?: 1
     val part = if(juz==1) "الجزء الأول" else "الجزء ${arabic(juz)}"
     val title = headerSurah?.nameArabic.orEmpty()
-    var menuVisible by remember { mutableStateOf(false) }
-    if(menuVisible) {
-        var search by remember { mutableStateOf("") }
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    var search by remember { mutableStateOf("") }
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(drawer.currentValue) {
+        if (drawer.isClosed) { search=""; focus.clearFocus() }
+    }
+    BackHandler(enabled=drawer.isOpen) { scope.launch { drawer.close() } }
+    ModalNavigationDrawer(drawerState=drawer,gesturesEnabled=drawer.isOpen,drawerContent={
         fun clean(value:String) = value.trim().removePrefix("سورة").trim()
             .replace('أ','ا').replace('إ','ا').replace('آ','ا')
         val q=clean(search)
         val results=surahs.filter { clean(it.nameArabic).contains(q) || q.toIntOrNull()==it.id }
-        ModalBottomSheet(onDismissRequest={menuVisible=false},containerColor=paper,contentColor=ink,
-            sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
-            Column(Modifier.fillMaxWidth().fillMaxHeight(.85f).padding(horizontal=16.dp).imePadding()) {
+        Surface(Modifier.widthIn(max=360.dp).fillMaxWidth(.70f).fillMaxHeight(),
+            shape=RoundedCornerShape(topEnd=22.dp,bottomEnd=22.dp),color=paper,contentColor=ink) {
+            Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=12.dp)) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
-                    TextButton(onClick={
+                    IconButton(onClick={
                         val key=if(palette.isDark) "parchment" else "amoled_dark"
                         readerOverride=key
                         viewModel.setReadingTheme(key)
                     }) {
-                        Icon(if(palette.isDark) Icons.Default.LightMode else Icons.Default.DarkMode,null,tint=trim)
-                        Text(if(palette.isDark) " نهاري" else " ليلي",color=ink)
+                        Icon(if(palette.isDark) Icons.Default.LightMode else Icons.Default.DarkMode,if(palette.isDark) "نهاري" else "ليلي",tint=trim)
                     }
-                    TextButton(onClick={viewModel.setMushafFontSize(settings.mushafFontSizeSp+2f)},enabled=settings.mushafFontSizeSp<42f) {Text("أ+ تكبير",color=ink)}
-                    TextButton(onClick={viewModel.setMushafFontSize(settings.mushafFontSizeSp-2f)},enabled=settings.mushafFontSizeSp>18f) {Text("أ− تصغير",color=ink)}
+                    IconButton(onClick={viewModel.setMushafFontSize(settings.mushafFontSizeSp+2f)},enabled=settings.mushafFontSizeSp<42f) {
+                        Icon(Icons.Default.ZoomIn,"تكبير الخط",tint=ink)
+                    }
+                    IconButton(onClick={viewModel.setMushafFontSize(settings.mushafFontSizeSp-2f)},enabled=settings.mushafFontSizeSp>18f) {
+                        Icon(Icons.Default.ZoomOut,"تصغير الخط",tint=ink)
+                    }
+                    IconButton(onClick={scope.launch { drawer.close() }}) { Icon(Icons.Default.Close,"إغلاق الفهرس",tint=trim) }
                 }
                 OutlinedTextField(search,{search=it},modifier=Modifier.fillMaxWidth(),singleLine=true,
-                    leadingIcon={Icon(Icons.Default.Search,null,tint=trim)},placeholder={Text("ابحث باسم السورة أو رقمها",color=trim)},
+                    leadingIcon={Icon(Icons.Default.Search,null,tint=trim)},placeholder={Text("اسم السورة أو رقمها",color=trim)},
                     colors=OutlinedTextFieldDefaults.colors(focusedTextColor=ink,unfocusedTextColor=ink,cursorColor=trim,
                         focusedBorderColor=trim,unfocusedBorderColor=trim.copy(.6f)),shape=RoundedCornerShape(14.dp))
                 Text("فهرس السور",Modifier.padding(vertical=10.dp),color=trim,fontWeight=FontWeight.Bold)
@@ -554,9 +533,8 @@ fun MushafReaderScreen(
                             selectedSurahOverride=surah.id
                             pendingSurahId=surah.id
                             pendingAyahNumber=1
-                            hasScrolledToTarget=false
                             currentPage=surah.startPage
-                            menuVisible=false
+                            scope.launch { drawer.close() }
                         }.padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically) {
                             Text(arabic(surah.id),Modifier.width(42.dp),color=trim)
                             Text(surah.nameArabic,Modifier.weight(1f),fontFamily=HafsFontFamily,fontSize=22.sp,color=ink)
@@ -567,14 +545,14 @@ fun MushafReaderScreen(
                 }
             }
         }
-    }
+    }) {
     Scaffold(
         containerColor = paper,
         topBar = {
             if (isFullScreen) {
                 Row(Modifier.fillMaxWidth().statusBarsPadding().height(44.dp).clickable { isFullScreen=false }.padding(horizontal=12.dp),
                     verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                    IconButton(onClick={menuVisible=true}) { Icon(Icons.Default.Menu,"فهرس السور وأدوات القراءة",tint=trim) }
+                    IconButton(onClick={scope.launch { drawer.open() }}) { Icon(Icons.Default.Menu,"فهرس السور وأدوات القراءة",tint=trim) }
                     Text(part,Modifier.weight(1f),color=trim,fontSize=14.sp)
                     Text(title,color=trim,fontSize=14.sp)
                 }
@@ -679,42 +657,23 @@ fun MushafReaderScreen(
                     BoxWithConstraints(Modifier.fillMaxSize().padding(6.dp)
                         .border(1.dp,trim.copy(.55f),RoundedCornerShape(22.dp,4.dp,22.dp,4.dp))
                         .padding(horizontal=15.dp,vertical=18.dp)) {
-                    val pageWidth=constraints.maxWidth
-                    val pageHeight=constraints.maxHeight
-                    val requested=settings.mushafFontSizeSp
-                    val font = remember(paragraphs,pageWidth,pageHeight,requested,paperDensity,opening,measurer) {
-                        val body=paragraphs.map { group -> group.joinToString(" ") { v ->
-                            v.textHafsV20+" ﴿"+arabic(v.ayahNumber)+"﴾"+(if(v.isSajdah==1) " ۩" else "")
-                        } }
-                        val headers=ayahs.filter { it.ayahNumber==1 }
-                        val room=pageHeight-with(paperDensity) { (headers.size*48 + headers.count { it.surahId!=1 && it.surahId!=9 }*46 + body.size*8).dp.roundToPx() }
-                        var low=14f
-                        var high=with(paperDensity){ (pageWidth.toDp().value / 13.5f).coerceIn(22f,34f) }
-                        repeat(6) {
-                            val mid=(low+high)/2f
-                            val h=body.sumOf { line -> measurer.measure(line,
-                                style=androidx.compose.ui.text.TextStyle(fontFamily=HafsFontFamily,fontSize=mid.sp,lineHeight=(mid*1.85f).sp),
-                                constraints=androidx.compose.ui.unit.Constraints(maxWidth=pageWidth)).size.height }
-                            if(h<=room) low=mid else high=mid
-                        }
-                        (low+requested-26f).coerceIn(14f,48f)
-                    }
-                    LazyColumn(state=listState,modifier=Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center) {
-                        items(paragraphs,key={it.first().id}) { verses ->
-                            val first=verses.first()
-                            if(first.ayahNumber==1) {
-                                val name=surahs.firstOrNull { it.id==first.surahId }?.nameArabic.orEmpty()
-                                HorizontalDivider(color=palette.dividerColor)
-                                Text("✧   سورة $name   ✧",Modifier.fillMaxWidth().background(palette.surface).padding(vertical=8.dp),
-                                    color=trim,textAlign=TextAlign.Center,fontSize=16.sp)
-                                HorizontalDivider(color=palette.dividerColor)
-                                if(first.surahId!=1 && first.surahId!=9) {
-                                    Text("بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ",Modifier.fillMaxWidth().padding(top=8.dp),
-                                        fontFamily=HafsFontFamily,fontSize=22.sp,
-                                        color=palette.textColor,textAlign=TextAlign.Center)
-                                }
-                            }
-                            val text=remember(verses,favoriteAyahs,palette,trim) {
+                        val widthPx=constraints.maxWidth
+                        val heightPx=constraints.maxHeight
+                        val requested=settings.mushafFontSizeSp
+                        val blocks=remember(paragraphs,surahs,favoriteAyahs,trim,currentPage) {
+                            buildList<Pair<Int,AnnotatedString>> {
+                                for(verses in paragraphs) {
+                                    val first=verses.first()
+                                    if(first.ayahNumber==1) {
+                                        if(currentPage!=2) {
+                                            val name=surahs.firstOrNull { it.id==first.surahId }?.nameArabic.orEmpty()
+                                            add(1 to AnnotatedString("✧   سورة $name   ✧"))
+                                        }
+                                        if(first.surahId!=1 && first.surahId!=9) {
+                                            add(2 to AnnotatedString("بِسۡمِ ٱللَّهِ ٱلرَّحۡمَٰنِ ٱلرَّحِيمِ"))
+                                        }
+                                    }
+                                    val text=
                                 buildAnnotatedString {
                                     verses.forEachIndexed { index,verse ->
                                         if(index>0) append(" ")
@@ -732,17 +691,51 @@ fun MushafReaderScreen(
                                         }
                                     }
                                 }
+                                    add(0 to text)
+                                }
                             }
-                            Text(text,Modifier.fillMaxWidth().padding(vertical=4.dp),fontFamily=HafsFontFamily,
-                                fontSize=font.sp,lineHeight=(font*1.85f).sp,
-                                color=ink,textAlign=if(opening) TextAlign.Center else TextAlign.Justify)
                         }
+                        // Measure exactly what BasicText draws, including headings, links and verse markers.
+                        fun blockStyle(kind:Int,px:Float): androidx.compose.ui.text.TextStyle {
+                            val size=with(paperDensity) { (px * when(kind){1->.78f;2->.86f;else->1f}).toSp() }
+                            val spacing=(1.85f-(requested-26f).coerceAtLeast(0f)*.015f)
+                            return androidx.compose.ui.text.TextStyle(
+                                fontFamily=HafsFontFamily,fontSize=size,lineHeight=size*spacing,
+                                color=if(kind==1) trim else ink,
+                                textAlign=if(opening || kind!=0) TextAlign.Center else TextAlign.Justify)
+                        }
+                        val fontPx=remember(blocks,measurer,widthPx,heightPx,requested,paperDensity,opening) {
+                            val bounds=androidx.compose.ui.unit.Constraints(maxWidth=widthPx)
+                            var low=1f
+                            var high=widthPx/8f
+                            repeat(9) {
+                                val trial=(low+high)/2f
+                                var total=0
+                                for((kind,content) in blocks) {
+                                    val layout=measurer.measure(content,style=blockStyle(kind,trial),constraints=bounds)
+                                    total+=layout.size.height
+                                    if(layout.hasVisualOverflow || total>heightPx) { total=Int.MAX_VALUE; break }
+                                }
+                                if(total<=heightPx-2) low=trial else high=trial
+                            }
+                            low*(requested/26f).coerceIn(.65f,1f)
+                        }
+                        Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center) {
+                            for((kind,content) in blocks) {
+                                androidx.compose.foundation.text.BasicText(
+                                    text=content,style=blockStyle(kind,fontPx),
+                                    modifier=Modifier.fillMaxWidth().then(
+                                        if(kind==1) Modifier.background(palette.surface) else Modifier
+                                    )
+                                )
+                            }
                         }
                     }
                 }
 
             }
         }
+    }
     }
 
     if (showThemePicker) {

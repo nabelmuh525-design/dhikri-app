@@ -64,7 +64,6 @@ internal fun MoreScreen(
     onOpenRecitations: () -> Unit,
     onOpenRuqyah: () -> Unit,
     onStories: () -> Unit,
-    onStudy: () -> Unit,
     onOpenAsmaUlHusna: () -> Unit,
     onOpenTasbih: () -> Unit,
     onOpenHisnAlMuslim: () -> Unit,
@@ -85,7 +84,6 @@ internal fun MoreScreen(
     val tools = listOf(
         MenuTool("الاستماع للقرآن", 1, R.drawable.glass_headphones, R.drawable.glass_day_headphones, onOpenRecitations),
         MenuTool("ختمة القرآن", 1, R.drawable.glass_quran, R.drawable.glass_day_quran, onOpenKhatmah),
-        MenuTool("الحفظ والتكرار", 1, R.drawable.glass_tools, R.drawable.glass_day_tools, onStudy),
         MenuTool("قصص الأنبياء", 1, R.drawable.glass_moon, R.drawable.glass_day_sun, onStories),
         MenuTool("المصحف", 1, R.drawable.glass_quran, R.drawable.glass_day_quran, onOpenQuran),
         daily(DailyPage.TAJWEED, 1, Icons.Default.RecordVoiceOver),
@@ -97,15 +95,12 @@ internal fun MoreScreen(
         daily(DailyPage.SUNNAH, 2, Icons.Default.WbSunny),
         daily(DailyPage.PILGRIM, 2, Icons.Default.Mosque),
         daily(DailyPage.RAMADAN, 2, Icons.Default.NightsStay),
-        daily(DailyPage.COMPANIONS, 2, Icons.Default.AutoStories),
-        daily(DailyPage.HISTORY, 3, Icons.Default.History),
         MenuTool("البودكاست", 3, R.drawable.glass_podcast, R.drawable.glass_day_podcast, onPodcasts),
-        MenuTool("الإذاعات الإسلامية", 3, R.drawable.glass_podcast, R.drawable.glass_day_podcast, onOpenRadio),
+        MenuTool("الإذاعات الإسلامية", 3, 0, 0, onOpenRadio, Icons.Default.Radio),
         MenuTool("إنجازاتي", 3, 0, 0, onAchievements, Icons.Default.Insights),
         MenuTool("المفضلة", 3, R.drawable.glass_star, R.drawable.glass_day_star, onOpenFavorites),
         daily(DailyPage.FLOATING, 3, Icons.Default.ChatBubbleOutline),
         daily(DailyPage.WIDGET, 3, Icons.Default.Widgets),
-        daily(DailyPage.SHORTCUTS, 3, Icons.Default.DashboardCustomize),
         MenuTool("مركز التنزيلات", 3, 0, 0, onOpenDownloads, Icons.Default.CloudDownload),
         MenuTool("الإعدادات", 3, 0, 0, onOpenSettings, Icons.Default.Settings),
     )
@@ -196,7 +191,7 @@ private fun ToolCell(tool: MenuTool, modifier: Modifier) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)) {
             if (tool.symbol != null) {
-                Icon(tool.symbol, null, Modifier.size(46.dp).padding(5.dp), tint = tones.accent)
+                GlassSymbol(tool.symbol,46)
             } else {
                 Image(painterResource(if (tones.dark) tool.night else tool.day), null,
                     Modifier.size(46.dp).clip(CircleShape))
@@ -460,6 +455,7 @@ fun DownloadCenterScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
 @Composable
 fun FavoritesScreen(
     viewModel: DhikriViewModel,
+    onTrack: (String,Int) -> Unit,
     onBack: () -> Unit,
     onOpenPage: (Int, Int, Int) -> Unit
 ) {
@@ -467,60 +463,109 @@ fun FavoritesScreen(
     val favAdhkar by viewModel.favoriteAdhkar.collectAsState()
     val bookmarks by viewModel.bookmarks.collectAsState()
 
-    Scaffold(
-        topBar = { DhikriCompactTopBar(title = "المفضلة والعلامات", onBack = onBack) }
-    ) { padding ->
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(padding),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            item {Rosette()}
-            item { ModernSectionHeader("العلامات المرجعية (${bookmarks.size})") }
-            if (bookmarks.isEmpty()) {
-                item {
-                    Text("لا توجد علامات مرجعية محفوظة بعد.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
+    val verses by viewModel.savedVerses.collectAsState(initial = emptyList())
+    val chapters by viewModel.surahs.collectAsState()
+    val prefs = LocalContext.current.getSharedPreferences("saved_audio",0)
+    var stars by remember { mutableStateOf(prefs.getStringSet("tracks",emptySet()).orEmpty().toSet()) }
+    val tracks = remember(stars) { savedTracks(stars) }
+    var tab by rememberSaveable { mutableStateOf(-1) }
+    val counts = listOf(bookmarks.size, verses.size, favAdhkar.size,tracks.size)
+    val labels = listOf("العلامات","الآيات","الأذكار","التلاوات")
+    val symbols = listOf(Icons.Default.Bookmark,Icons.AutoMirrored.Filled.MenuBook,Icons.Default.Spa,Icons.Default.Headphones)
+    val back:()->Unit = { if(tab>=0) tab=-1 else onBack() }
+    androidx.activity.compose.BackHandler(enabled=tab>=0) { tab=-1 }
+    Scaffold(topBar = { DhikriCompactTopBar(title = labels.getOrNull(tab) ?: "المفضلة", onBack = back) }) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            val folder = tab
+            if(folder !in labels.indices) {
+                LazyColumn(contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                    items(listOf(listOf(1,0),listOf(2,3))) { row ->
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                            row.forEach { i ->
+                                val rim = if(tones.dark) Color(0xFF608CB8) else Color(0xFF9CBBD9)
+                                val shape = RoundedCornerShape(26.dp)
+                                Surface(modifier=Modifier.weight(1f),shape=shape,color=tones.panel,
+                                    border=BorderStroke(1.dp,Brush.linearGradient(listOf(Color.White,rim,rim.copy(alpha=.25f),rim)))) {
+                                    Column(Modifier.clickable { tab=i }
+                                        .background(Brush.linearGradient(listOf(rim.copy(alpha=.55f),tones.panel,tones.panel,rim.copy(alpha=.38f))))
+                                        .padding(vertical=24.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                                        verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                                        if(i==2) Image(painterResource(if(tones.dark) R.drawable.glass_tasbih else R.drawable.glass_day_tasbih),null,Modifier.size(62.dp))
+                                        else Icon(symbols[i],null,Modifier.size(62.dp),tint=tones.accent)
+                                        Text(labels[i],fontFamily=CairoTitle,fontWeight=FontWeight.Bold,fontSize=19.sp,color=tones.ink)
+                                        Text(counts[i].toString(),Modifier.background(rim.copy(alpha=.26f),CircleShape).padding(horizontal=18.dp,vertical=3.dp),color=tones.ink)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
-            } else {
-                items(bookmarks, key = { it.id }) { bm ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenPage(bm.pageNumber, bm.surahId, bm.ayahNumber) },
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(0.8.dp, tones.accent.copy(alpha = 0.4f))
-                    ) {
-                        Row(
-                            Modifier.padding(14.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("${bm.label} — صفحة ${bm.pageNumber}", fontWeight = FontWeight.SemiBold)
-                            Icon(Icons.Default.ChevronLeft, contentDescription = null, tint = tones.accent)
+                return@Column
+            }
+            androidx.compose.runtime.key(folder) {
+                LazyColumn(Modifier.fillMaxSize(), contentPadding=PaddingValues(16.dp),
+                    verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                    if(counts[folder]==0) item {
+                        Text(listOf("احفظ علامة من المصحف لتظهر هنا","أضف آية من صفحة القراءة","اضغط القلب بجانب الذكر لحفظه","اضغط النجمة بجانب السورة في مكتبة التلاوات")[folder],
+                            Modifier.fillMaxWidth().padding(vertical=40.dp),textAlign=TextAlign.Center,color=tones.ink)
+                    }
+                    when(folder) {
+                        0 -> items(bookmarks,key={"bm${it.id}"}) { b ->
+                            SavedCard(b.label,"صفحة ${b.pageNumber}",{viewModel.deleteBookmark(b)}) {
+                                onOpenPage(b.pageNumber,b.surahId,b.ayahNumber)
+                            }
+                        }
+                        1 -> items(verses,key={"v${it.id}"}) { a ->
+                            SavedCard("صفحة ${a.pageNumber}  •  الآية ${a.ayahNumber}",a.textHafsV20,{viewModel.toggleFavoriteAyah(a,true)}) {
+                                onOpenPage(a.pageNumber,a.surahId,a.ayahNumber)
+                            }
+                        }
+                        3 -> items(tracks,key={"track${it.first}"}) { (key,reader,chapter) ->
+                            val name = chapters.firstOrNull { it.id==chapter }?.nameArabic ?: chapter.toString()
+                            SavedCard("سورة $name",reader,{
+                                stars=stars-key
+                                prefs.edit().putStringSet("tracks",stars).apply()
+                            }) { onTrack(key.substringBefore(':'),chapter) }
+                        }
+                        else -> items(favAdhkar,key={"d${it.id}"}) { d ->
+                            SavedCard("ذِكر",d.textArabic,{viewModel.toggleAdhkarFavorite(d.id,true)})
                         }
                     }
                 }
             }
+        }
+    }
+}
 
-            item {
-                Spacer(Modifier.height(4.dp))
-                ModernSectionHeader("الأذكار المفضلة (${favAdhkar.size})")
+@Composable
+private fun SavedCard(title:String, body:String, remove:()->Unit, open:(()->Unit)?=null) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
+    var expanded by remember { mutableStateOf(false) }
+    var confirm by remember { mutableStateOf(false) }
+    Surface(shape=RoundedCornerShape(18.dp),color=tones.panel) {
+        Row(Modifier.fillMaxWidth().clickable { if(open!=null) open() else expanded=!expanded }.padding(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(title,color=tones.accent,fontWeight=FontWeight.Bold,fontSize=14.sp)
+                Text(body,color=tones.ink,lineHeight=29.sp,maxLines=if(expanded) Int.MAX_VALUE else 3,
+                    overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)
             }
-            if (favAdhkar.isEmpty()) {
-                item {
-                    Text("اضغط على أيقونة القلب في أي ذكر لحفظه هنا.", color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp)
-                }
-            } else {
-                items(favAdhkar, key = { it.id }) { d ->
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        color = MaterialTheme.colorScheme.surface,
-                        border = BorderStroke(0.8.dp, tones.accent.copy(alpha = 0.4f))
-                    ) {
-                        Text(d.textArabic.take(180), Modifier.padding(14.dp), lineHeight = 24.sp)
-                    }
-                }
-            }
+            IconButton(onClick={confirm=true}) { Icon(Icons.Default.Star,"إزالة من المفضلة",tint=tones.accent) }
+        }
+    }
+    if(confirm) AlertDialog(onDismissRequest={confirm=false},title={Text("إزالة من المفضلة؟")},
+        confirmButton={TextButton(onClick={confirm=false;remove()}){Text("إزالة")}},
+        dismissButton={TextButton(onClick={confirm=false}){Text("إلغاء")}})
+}
+
+@Composable
+internal fun GlassSymbol(symbol:ImageVector, size:Int, highlighted:Boolean=true) {
+    val t = com.dhikri.islamic.ui.theme.LocalTones.current
+    val shine = if(t.dark) Color(0xFF466589) else Color.White
+    val shape=RoundedCornerShape(30)
+    Surface(shape=shape, color=t.panel, border=BorderStroke(.8.dp,t.accent.copy(alpha=if(highlighted) .64f else .22f))) {
+        Box(Modifier.size(size.dp).background(Brush.verticalGradient(listOf(shine,t.panel,t.panel,shine.copy(alpha=.45f)))),
+            contentAlignment=Alignment.Center) {
+            Icon(symbol,null,Modifier.fillMaxSize(.68f),tint=if(highlighted) t.accent else t.ink)
         }
     }
 }
@@ -554,12 +599,11 @@ internal fun SettingsScreen(
         LazyColumn(state=list,modifier=Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             if(group.isEmpty()) {
                 item {Rosette()}
+                if(BuildConfig.DEBUG) context.getSharedPreferences("diagnostics",0).getString("last",null)?.let { report -> item { Text("آخر توقف مسجّل • $report") } }
                 item {ModernSectionHeader("عام")}
                 item {
                     ModernGroupedCard {
                         ModernMenuRow("دليل المستخدم","جولة في ميزات ذِكري وطريقة استخدامها",Icons.AutoMirrored.Filled.HelpOutline,onGuide)
-                        ModernDivider()
-                        ModernMenuRow("ترتيب الرئيسية","إخفاء البطاقات وتغيير ترتيبها",Icons.Default.DashboardCustomize){onDaily(DailyPage.SHORTCUTS)}
                         ModernDivider()
                         ModernMenuRow("وضع رمضان","مواقيت الصيام وخطة الختمة",Icons.Default.NightsStay){onDaily(DailyPage.RAMADAN)}
                         ModernDivider()
@@ -978,7 +1022,7 @@ fun SourcesAndLicensesScreen(onBack: () -> Unit) {
             }
             item {
                 SourceCard(
-                    title = "7. السنن وقصص الصحابة والمناسك",
+                    title = "7. السنن والمناسك",
                     body = "السرد والتوجيهات صياغة مبسّطة للمعنى. لكلّ فقرة مرجع من القرآن أو الصحيحين أو فتاوى الشيخ ابن باز المنشورة على binbaz.org.sa. أرقام الأحاديث في هذه الأقسام بحسب ترقيم الصحيحين المتداول وقد تختلف عن ترقيم مكتبة الأحاديث. دليل الحج خاص بالتمتّع."
                 )
             }

@@ -142,8 +142,10 @@ object WhatsNewTracker {
     }
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
-        WhatsNewEntry("صفحات المصحف", "قلّب الصفحات بالسحب واقرأ بألوان ذِكري المعتادة في الوضعين الليلي والنهاري.", Icons.Default.AutoStories),
-        WhatsNewEntry("فهرس السور", "افتح قائمة ☰ للبحث باسم السورة أو رقمها وتغيير حجم الخط ووضع القراءة.", Icons.Default.AutoAwesome)
+        WhatsNewEntry("المصحف", "صفحة كاملة وقائمة جانبية أصغر وبحث مختصر."),
+        WhatsNewEntry("المفضلة", "بطاقات للآيات والعلامات والأذكار والتلاوات."),
+        WhatsNewEntry("الإذاعات", "فصل البث الدولي عن محطات البلدان."),
+        WhatsNewEntry("تحديثات أندرويد ٩", "تحسين قراءة شهادة التحديث وإظهار سبب رفض التثبيت مع الحفاظ على فحوصات الأمان.", Icons.Default.AutoAwesome)
     )
 
     private fun previousRadio(): List<WhatsNewEntry> = listOf(
