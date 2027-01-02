@@ -31,7 +31,7 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 import kotlinx.coroutines.delay
 
 internal enum class DailyPage(val label: String) {
-    SUNNAH("السنن اليومية"), PILGRIM("الحج والعمرة"),
+    PILGRIM("الحج والعمرة"),
     WIDGET("ويدجت الصلاة"), FLOATING("الأذكار العائمة"),
     TAJWEED("تعلّم التجويد"), RAMADAN("وضع رمضان");
     val route get() = "daily/$name"
@@ -76,13 +76,11 @@ internal fun DailyScreen(page: DailyPage, vm: DhikriViewModel, openPage: (Int) -
     val detailState = key(selection) { rememberLazyListState() }
     Scaffold(containerColor = tones.paper, contentColor = tones.ink,
         topBar = { DhikriCompactTopBar(title = page.label, onBack = leave) }) { padding ->
-        val now = if (page in listOf(DailyPage.SUNNAH, DailyPage.RAMADAN)) minuteNow() else 0L
+        val now = if (page == DailyPage.RAMADAN) minuteNow() else 0L
         var tamattu by rememberSaveable { mutableStateOf(false) }
-        val date = remember(now) { java.text.SimpleDateFormat("yyyyMMdd", java.util.Locale.US).format(java.util.Date(now)) }
         LazyColumn(Modifier.padding(padding).fillMaxSize(), state = if (detail) detailState else indexState,
             contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (page) {
-                DailyPage.SUNNAH -> checklist(practices, store, "sunnah", date, "متابعة اليوم", false)
                 DailyPage.PILGRIM -> {
                     item {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

@@ -142,6 +142,15 @@ object WhatsNewTracker {
     }
 
     fun currentEntries(): List<WhatsNewEntry> = listOf(
+        WhatsNewEntry("المصحف", "تقليب الصفحات بزرّي رجوع والتالي أو بالسحب، وتحسين البحث باسم السورة ورقم الصفحة."),
+        WhatsNewEntry("الصوت", "تحسين المشغّل المصغّر وإيقاف الصوت بسحبه يمينًا أو يسارًا."),
+        WhatsNewEntry("التلاوات", "تحسين استجابة قائمة السور ومعالجة إلغاء التنزيل والملفات الناقصة."),
+        WhatsNewEntry("القبلة", "مراعاة دوران الشاشة وتحسين استجابة البوصلة والتنبيه عند إمالة الهاتف."),
+        WhatsNewEntry("الإعدادات والأدوات", "حفظ موضع القائمة عند الرجوع وإزالة السنن اليومية."),
+        WhatsNewEntry("الأذكار", "تقليل احتساب اللمسات المتكررة بالخطأ.")
+    )
+
+    private fun release554(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry("صفحة التحديث", "عرض رقم الإصدار المثبّت مرة واحدة في وسط بطاقة التحديث."),
         WhatsNewEntry("ما الجديد؟", "إضافة قسم «ما الجديد؟» لعرض تغييرات النسخة الحالية أو تفاصيل التحديث المتاح قبل تنزيله."),
         WhatsNewEntry("متابعة التنزيل", "توضيح حالة الفحص ونسبة التنزيل مع زر رئيسي يتغيّر حسب توفّر تحديث.")
@@ -174,7 +183,7 @@ object WhatsNewTracker {
         WhatsNewEntry(title = "التنبيهات والمظهر", description = "تحكّم بتنبيهات الأذكار والصلاة والاستغفار بشكل مستقل، وجرّب الإشعارات أو فعّل تغيّر الخلفية حسب الوقت من الإعدادات.", icon = Icons.Default.AutoAwesome)
     )
 
-    fun previousEntries(): List<WhatsNewEntry> = release553() + previousRadio() + release540() + release535() + release443() + olderEntries()
+    fun previousEntries(): List<WhatsNewEntry> = release554() + release553() + previousRadio() + release540() + release535() + release443() + olderEntries()
 
     private fun release443(): List<WhatsNewEntry> = listOf(
         WhatsNewEntry(

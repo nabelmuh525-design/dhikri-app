@@ -1,6 +1,9 @@
 package com.dhikri.islamic.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.dhikri.islamic.domain.util.ArabicTextNormalizer
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.material.icons.filled.Headphones
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.graphicsLayer
@@ -45,25 +48,27 @@ fun QuranIndexScreen(
     onBack: (() -> Unit)? = null
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val surahs by viewModel.surahs.collectAsState()
-    val juzs by viewModel.juzs.collectAsState()
-    val hizbs by viewModel.hizbQuarters.collectAsState()
-    val sajdahs by viewModel.sajdahs.collectAsState()
-    val lastRead by viewModel.lastRead.collectAsState()
+    val surahs by viewModel.surahs.collectAsStateWithLifecycle()
+    val juzs by viewModel.juzs.collectAsStateWithLifecycle()
+    val hizbs by viewModel.hizbQuarters.collectAsStateWithLifecycle()
+    val sajdahs by viewModel.sajdahs.collectAsStateWithLifecycle()
+    val lastRead by viewModel.lastRead.collectAsStateWithLifecycle()
 
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showJumpDialog by remember { mutableStateOf(false) }
     var jumpInput by remember { mutableStateOf("") }
-    var surahFilter by remember { mutableStateOf("") }
+    var surahFilter by rememberSaveable { mutableStateOf("") }
 
     val tabTitles = listOf("السور", "الأجزاء", "الأحزاب", "السجدات")
+    val pageQuery = mushafPageQuery(surahFilter)
+    val searchNames = remember(surahs) {
+        surahs.associate { it.id to ArabicTextNormalizer.normalizeForSearch(it.nameArabic) }
+    }
     val filteredSurahs = remember(surahs, surahFilter) {
-        val q = surahFilter.trim().map { it.digitToIntOrNull()?.digitToChar() ?: it }.joinToString("")
+        val q = ArabicTextNormalizer.normalizeForSearch(surahFilter).removePrefix("سوره ")
         if (q.isBlank()) surahs
         else surahs.filter {
-            it.nameArabic.contains(q, ignoreCase = true) ||
-                it.id.toString() == q ||
-                it.startPage.toString() == q
+            searchNames[it.id].orEmpty().contains(q) || it.id == q.toIntOrNull() || it.startPage == pageQuery
         }
     }
 
@@ -78,7 +83,7 @@ fun QuranIndexScreen(
     Scaffold(containerColor=ink,contentColor=tones.ink,topBar={
         Row(Modifier.fillMaxWidth().statusBarsPadding(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
             IconButton(onClick=resume) { Icon(Icons.Default.Bookmark,"متابعة القراءة",tint=tones.accent) }
-            Text("القرآن الكريم",fontSize=20.sp)
+            Text("القرآن الكريم",Modifier.weight(1f),fontFamily=com.dhikri.islamic.ui.theme.CairoTitle,textAlign=TextAlign.Center,fontSize=20.sp)
             IconButton(onClick=onListen) { Icon(Icons.Default.Headphones,"التلاوات",tint=tones.accent) }
         }
     },bottomBar={
@@ -108,7 +113,7 @@ fun QuranIndexScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp)
-                        .padding(bottom = 8.dp).height(52.dp)
+                        .padding(bottom = 8.dp).heightIn(min=52.dp)
                 )
             }
             if(surahFilter.isBlank()) Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp).background(tones.panel,RoundedCornerShape(14.dp)).clickable(onClick=resume).heightIn(min=50.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){
@@ -151,7 +156,13 @@ fun QuranIndexScreen(
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    if (filteredSurahs.isEmpty()) {
+                    if (pageQuery != null) item(key="page-$pageQuery") {
+                        Surface(Modifier.fillMaxWidth(), shape=RoundedCornerShape(14.dp),color=tones.panel) {
+                            Text("الانتقال إلى صفحة $pageQuery", Modifier.fillMaxWidth()
+                                .clickable { onOpenPage(pageQuery,0,0) }.padding(14.dp),color=tones.accent)
+                        }
+                    }
+                    if (filteredSurahs.isEmpty() && pageQuery==null) {
                         item {
                             Text(
                                 text = "لا توجد سورة مطابقة لبحثك.",
@@ -285,3 +296,7 @@ fun QuranIndexScreen(
         )
     }
 }
+
+
+internal fun mushafPageQuery(value:String):Int? =
+    value.trim().toIntOrNull()?.takeIf { it in 1..604 }

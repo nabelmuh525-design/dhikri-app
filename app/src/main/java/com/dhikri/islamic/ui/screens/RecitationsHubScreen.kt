@@ -44,7 +44,9 @@ import com.dhikri.islamic.ui.theme.SoftGold
 import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.async
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -335,7 +337,7 @@ fun RecitationsHubScreen(
     onBack: () -> Unit
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val surahs by viewModel.surahs.collectAsState()
+    val surahs by viewModel.surahs.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val starPrefs = context.getSharedPreferences("saved_audio",0)
@@ -344,7 +346,14 @@ fun RecitationsHubScreen(
     var selectedReciter by remember { mutableStateOf<QuranReciterCard?>(null) }
     var quranicAudioServers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     var mp3QuranServers by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
-    val bgPlayback by PodcastPlaybackService.state.collectAsState()
+    var showSurahPlayer by remember { mutableStateOf(false) }
+    val playback = PodcastPlaybackService.state.collectAsStateWithLifecycle()
+    val bgPlayback by remember(playback) {
+        derivedStateOf(structuralEqualityPolicy()) {
+            val state = playback.value
+            state.copy(currentPositionMs = if (showSurahPlayer) state.currentPositionMs / 1000 * 1000 else 0)
+        }
+    }
     val playingSurahId: Int? = if (bgPlayback.showId.startsWith("quran_") && (bgPlayback.isPlaying || bgPlayback.isBuffering)) {
         bgPlayback.episodeId.substringAfterLast("_").toIntOrNull()
     } else null
@@ -353,12 +362,9 @@ fun RecitationsHubScreen(
     var statusMessage by remember { mutableStateOf<String?>(null) }
     var refreshTick by remember { mutableIntStateOf(0) }
     var searchSurah by remember { mutableStateOf("") }
-    var showSurahPlayer by remember { mutableStateOf(false) }
     var requestedSurahId by remember { mutableStateOf<Int?>(null) }
     var requestedSurahName by remember { mutableStateOf<String?>(null) }
     var isBatchDownloading by remember { mutableStateOf(false) }
-    var batchDoneCount by remember { mutableIntStateOf(0) }
-    var batchTotalCount by remember { mutableIntStateOf(37) }
     var batchJob by remember { mutableStateOf<Job?>(null) }
     var handledAutoOpenPlayer by remember { mutableStateOf(false) }
 
@@ -378,12 +384,10 @@ fun RecitationsHubScreen(
 
     // Resolve live official QuranicAudio.com (Quran.com) + strict MP3Quran Murattal fallbacks once
     LaunchedEffect(Unit) {
-        withContext(Dispatchers.IO) {
-            val qa = fetchQuranicAudioServers()
-            val mp3 = fetchMp3QuranMurattalServers()
-            quranicAudioServers = qa
-            mp3QuranServers = mp3
-        }
+        val qa = async(Dispatchers.IO) { fetchQuranicAudioServers() }
+        val mp3 = async(Dispatchers.IO) { fetchMp3QuranMurattalServers() }
+        quranicAudioServers = qa.await()
+        mp3QuranServers = mp3.await()
     }
 
     fun stopPlayback() {
@@ -398,7 +402,7 @@ fun RecitationsHubScreen(
     }
 
     fun localAudioFile(reciter: QuranReciterCard, surahId: Int): File {
-        val dir = File(context.filesDir, "recitations_v2/${reciter.id}").apply { mkdirs() }
+        val dir = File(context.filesDir, "recitations_v2/${reciter.id}")
         val standard = File(dir, "%03d.mp3".format(java.util.Locale.ROOT, surahId))
         if (standard.exists()) return standard
         // Preserve offline files named using the device locale in older builds.
@@ -434,10 +438,10 @@ fun RecitationsHubScreen(
                     readTimeout = 6_000
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
                 }
-                val code = c.responseCode
-                val resolved = c.url.toString()
-                c.disconnect()
-                if (code in 200..299) resolved else null
+                try {
+                    if (c.responseCode == 200 && c.url.protocol == "https" &&
+                        c.contentType?.startsWith("text/",true) != true) c.url.toString() else null
+                } finally { c.disconnect() }
             }.getOrNull()
             if (finalUrl != null) return finalUrl
         }
@@ -467,13 +471,9 @@ fun RecitationsHubScreen(
         statusMessage = "جاري تشغيل سورة $surahName (تعمل بالخلفية وعند قفل الشاشة)..."
 
         resolveJob = scope.launch {
-            val localFile = localAudioFile(reciter, surahId)
-            val resolvedTarget: String = if (localFile.exists() && localFile.length() > 10_000L) {
-                localFile.absolutePath
-            } else {
-                withContext(Dispatchers.IO) {
-                    resolveWorkingAudioUrl(reciter, surahId)
-                }
+            val resolvedTarget = withContext(Dispatchers.IO) {
+                val local = localAudioFile(reciter,surahId)
+                if (local.length() > 10_000L) local.absolutePath else resolveWorkingAudioUrl(reciter,surahId)
             }
 
             val resolvedBase = if (resolvedTarget.startsWith("http")) {
@@ -485,7 +485,7 @@ fun RecitationsHubScreen(
             }
             val orderedSurahs = surahs.sortedBy { it.id }
             val startIdx = orderedSurahs.indexOfFirst { it.id == surahId }.coerceAtLeast(0)
-            val queueItems = orderedSurahs.map { s ->
+            val queueItems = withContext(Dispatchers.IO) { orderedSurahs.map { s ->
                 val f = localAudioFile(reciter, s.id)
                 val targetUrlOrPath = if (s.id == surahId) {
                     resolvedTarget
@@ -502,119 +502,84 @@ fun RecitationsHubScreen(
                     audioPathOrUrl = targetUrlOrPath,
                     saveProgress = false
                 )
-            }
+            } }
             PodcastPlaybackService.playDirectQueue(context, queueItems, startIdx)
             statusMessage = "يُتلى الآن: سورة $surahName — ${reciter.nameArabic}"
         }
     }
 
-    fun downloadSurah(reciter: QuranReciterCard, surahId: Int, surahName: String) {
-        if (downloadingSurahId != null) return
-        downloadingSurahId = surahId
-        statusMessage = "جاري تحميل سورة $surahName للاستماع أوفلاين..."
-        scope.launch(Dispatchers.IO) {
-            val target = localAudioFile(reciter, surahId)
-            val tmpTarget = File(target.parentFile, "${target.name}.tmp")
-            val workingUrl = resolveWorkingAudioUrl(reciter, surahId)
-            val ok = runCatching {
-                val conn = (URL(workingUrl).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 15_000
-                    readTimeout = 30_000
-                    instanceFollowRedirects = true
-                    setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
-                }
-                if (conn.responseCode !in 200..299) {
-                    conn.disconnect()
-                    return@runCatching false
-                }
-                val expectedLen = conn.contentLengthLong
-                conn.inputStream.use { input ->
-                    tmpTarget.outputStream().use { output -> input.copyTo(output) }
-                }
-                conn.disconnect()
-                val valid = tmpTarget.length() > 10_000L && (expectedLen <= 0L || tmpTarget.length() >= expectedLen)
-                if (valid) {
-                    if (target.exists()) target.delete()
-                    tmpTarget.renameTo(target)
-                } else {
-                    tmpTarget.delete()
-                    false
-                }
-            }.getOrElse {
-                runCatching { tmpTarget.delete() }
-                false
-            }
+    var downloadingReader by remember { mutableStateOf<String?>(null) }
 
-            withContext(Dispatchers.Main) {
-                downloadingSurahId = null
-                refreshTick++
-                statusMessage = if (ok) "تم تحميل سورة $surahName بنجاح (تعمل أوفلاين)" else "فشل التحميل — تأكد من الإنترنت"
-            }
-        }
+    suspend fun saveAudio(reciter: QuranReciterCard, id: Int): Boolean = withContext(Dispatchers.IO) {
+        val target = localAudioFile(reciter,id)
+        val dir = target.parentFile ?: return@withContext false
+        if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) return@withContext false
+        val temp = File.createTempFile("surah_", ".part", dir)
+        try {
+            val conn = URL(resolveWorkingAudioUrl(reciter,id)).openConnection() as javax.net.ssl.HttpsURLConnection
+            try {
+                conn.connectTimeout = 15000
+                conn.readTimeout = 30000
+                conn.setRequestProperty("Accept-Encoding","identity")
+                conn.setRequestProperty("User-Agent","Mozilla/5.0 (Android)")
+                ensureActive()
+                if (conn.responseCode != 200 || conn.contentType?.startsWith("text/",true)==true)
+                    return@withContext false
+                val length = conn.contentLengthLong
+                conn.inputStream.buffered().use { input ->
+                    temp.outputStream().buffered().use { output ->
+                        val bytes = ByteArray(32768)
+                        while (true) {
+                            ensureActive()
+                            val n = input.read(bytes)
+                            if (n < 0) break
+                            output.write(bytes,0,n)
+                        }
+                    }
+                }
+                ensureActive()
+                if (!validRecitationLength(temp.length(),length)) return@withContext false
+                if (!hasAudioHeader(temp)) return@withContext false
+                temp.renameTo(target)
+            } finally { conn.disconnect() }
+        } finally { temp.delete() }
     }
 
-    fun downloadJuzAmma(reciter: QuranReciterCard) {
-        if (isBatchDownloading) return
-        val juzAmmaSurahs = surahs.filter { it.id in 78..114 }.sortedBy { it.id }
-        if (juzAmmaSurahs.isEmpty()) return
-        isBatchDownloading = true
-        batchTotalCount = juzAmmaSurahs.size
-        batchDoneCount = juzAmmaSurahs.count { localAudioFile(reciter, it.id).let { f -> f.exists() && f.length() > 10_000L } }
-        statusMessage = "جاري تحميل جزء عمّ ($batchDoneCount / $batchTotalCount)..."
-
-        batchJob = scope.launch(Dispatchers.IO) {
-            var okCount = batchDoneCount
-            for (s in juzAmmaSurahs) {
-                if (!isActive) break
-                val target = localAudioFile(reciter, s.id)
-                if (target.exists() && target.length() > 10_000L) continue
-                withContext(Dispatchers.Main) { downloadingSurahId = s.id }
-                val tmpTarget = File(target.parentFile, "${target.name}.tmp")
-                val workingUrl = resolveWorkingAudioUrl(reciter, s.id)
-                val ok = runCatching {
-                    val conn = (URL(workingUrl).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 15_000
-                        readTimeout = 30_000
-                        instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
-                    }
-                    if (conn.responseCode !in 200..299) {
-                        conn.disconnect()
-                        return@runCatching false
-                    }
-                    val expectedLen = conn.contentLengthLong
-                    conn.inputStream.use { input ->
-                        tmpTarget.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    conn.disconnect()
-                    val valid = tmpTarget.length() > 10_000L && (expectedLen <= 0L || tmpTarget.length() >= expectedLen)
-                    if (valid) {
-                        if (target.exists()) target.delete()
-                        tmpTarget.renameTo(target)
-                    } else {
-                        tmpTarget.delete()
-                        false
-                    }
-                }.getOrElse {
-                    runCatching { tmpTarget.delete() }
-                    false
+    fun download(reciter: QuranReciterCard, ids: List<Int>, title: String, batch: Boolean) {
+        if (downloadingReader != null || ids.isEmpty()) return
+        downloadingReader = reciter.id
+        isBatchDownloading = batch
+        statusMessage = "جارٍ تنزيل $title…"
+        batchJob = scope.launch {
+            var done = 0
+            try {
+                val existing = if (batch) withContext(Dispatchers.IO) {
+                    ids.filter { localAudioFile(reciter,it).length()>10_000L }.toSet()
+                } else emptySet()
+                done = existing.size
+                for (id in ids) {
+                    ensureActive()
+                    if (id in existing) continue
+                    downloadingSurahId = id
+                    val saved = try { saveAudio(reciter,id) }
+                    catch (e: kotlinx.coroutines.CancellationException) { throw e }
+                    catch (_: java.io.IOException) { false }
+                    if (saved) { done++; refreshTick++ }
+                    if (batch) statusMessage = "جارٍ تنزيل $title ($done / ${ids.size})"
                 }
-                if (ok) okCount++
-                withContext(Dispatchers.Main) {
-                    batchDoneCount = okCount
-                    refreshTick++
-                    statusMessage = "جاري تحميل جزء عمّ ($okCount / ${juzAmmaSurahs.size})..."
+                statusMessage = when {
+                    done==ids.size -> "تم تنزيل $title للاستماع دون إنترنت"
+                    batch -> "تم تنزيل $done من ${ids.size} سورة"
+                    else -> "تعذّر التنزيل، تحقّق من الاتصال والمساحة المتاحة"
                 }
-            }
-            withContext(Dispatchers.Main) {
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                statusMessage = "توقف التنزيل • تم حفظ $done من ${ids.size}"
+                throw e
+            } finally {
                 downloadingSurahId = null
+                downloadingReader = null
                 isBatchDownloading = false
                 batchJob = null
-                statusMessage = if (okCount >= juzAmmaSurahs.size) {
-                    "تم تحميل جزء عمّ بالكامل (37/37) للاستماع أوفلاين"
-                } else {
-                    "توقف التحميل عند $okCount / ${juzAmmaSurahs.size} سورة"
-                }
             }
         }
     }
@@ -742,9 +707,17 @@ fun RecitationsHubScreen(
                 }
             }
         ) { padding ->
-                val juzAmmaDownloaded = remember(currentReciter.id, refreshTick, surahs) {
-                    surahs.count { it.id in 78..114 && localAudioFile(currentReciter, it.id).let { f -> f.exists() && f.length() > 10_000L } }
+            val downloads by key(currentReciter.id) {
+                produceState(emptySet<Int>(), refreshTick) {
+                    value = withContext(Dispatchers.IO) {
+                        File(context.filesDir,"recitations_v2/${currentReciter.id}").listFiles().orEmpty()
+                            .filter { it.extension=="mp3" && it.length()>10_000L }
+                            .mapNotNull { it.nameWithoutExtension.toIntOrNull() }.toSet()
+                    }
                 }
+            }
+            val juzAmmaDownloaded = downloads.count { it in 78..114 }
+            val thisBatch = isBatchDownloading && downloadingReader==currentReciter.id
             LazyColumn(Modifier.fillMaxSize().padding(padding).imePadding(),
                 contentPadding = PaddingValues(bottom = 28.dp)) {
                 item {
@@ -786,9 +759,9 @@ fun RecitationsHubScreen(
                                 Text("جزء عمّ", fontSize = 18.sp, color = tones.ink, fontWeight = FontWeight.Bold)
                                 Text("تم تنزيل $juzAmmaDownloaded من 37 سورة", color = tones.muted(Color(0xFFB3C9E0)), fontSize = 13.sp)
                             }
-                            TextButton(onClick = { if (isBatchDownloading) batchJob?.cancel() else downloadJuzAmma(currentReciter) },
-                                enabled = isBatchDownloading || juzAmmaDownloaded < 37) {
-                                Text(if (isBatchDownloading) "إيقاف" else if (juzAmmaDownloaded == 37) "مكتمل" else "تنزيل الكل", color = tones.accent)
+                            TextButton(onClick = { if (thisBatch) batchJob?.cancel() else download(currentReciter,(78..114).toList(),"جزء عمّ",true) },
+                                enabled = thisBatch || (downloadingReader==null && juzAmmaDownloaded < 37)) {
+                                Text(if (thisBatch) "إيقاف" else if (juzAmmaDownloaded == 37) "مكتمل" else "تنزيل الكل", color = tones.accent)
                             }
                         }
                         LinearProgressIndicator(progress = { juzAmmaDownloaded / 37f }, color = tones.accent,
@@ -807,8 +780,8 @@ fun RecitationsHubScreen(
                 }
                 items(filteredSurahs, key = { it.id }) { surah ->
                     val isPlaying = playingSurahId == surah.id && bgPlayback.showId == "quran_${currentReciter.id}"
-                        val isDownloaded = localAudioFile(currentReciter, surah.id).let { it.exists() && it.length() > 10_000L }
-                        val isDownloading = downloadingSurahId == surah.id
+                        val isDownloaded = surah.id in downloads
+                        val isDownloading = downloadingReader==currentReciter.id && downloadingSurahId == surah.id
                     Row(Modifier.fillMaxWidth().background(if (isPlaying) tones.surface(Color(0xFF123556)) else tones.paper)
                         .clickable { playSurah(currentReciter, surah.id, surah.nameArabic) }
                         .padding(horizontal = 8.dp, vertical = 10.dp),
@@ -832,7 +805,7 @@ fun RecitationsHubScreen(
                                 if (isDownloading) {
                                     CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp, color = tones.accent)
                                 } else {
-                                    IconButton(onClick = { downloadSurah(currentReciter, surah.id, surah.nameArabic) }) {
+                                    IconButton(enabled=downloadingReader==null && !isDownloaded, onClick = { download(currentReciter,listOf(surah.id),"سورة ${surah.nameArabic}",false) }) {
                                         Icon(
                                             imageVector = if (isDownloaded) Icons.Default.CheckCircle else Icons.Default.Download,
                                             contentDescription = if (isDownloaded) "تم التنزيل" else "تنزيل",
@@ -978,4 +951,18 @@ internal fun savedTracks(stars:Set<String>) = stars.sorted().mapNotNull { key ->
     val chapter = key.substringAfter(':').toIntOrNull() ?: return@mapNotNull null
     val reader = recitersCatalog.firstOrNull { it.id==key.substringBefore(':') } ?: return@mapNotNull null
     if(chapter in 1..114) Triple(key,reader.nameArabic,chapter) else null
+}
+
+
+internal fun validRecitationLength(actual:Long, expected:Long) =
+    actual > 10_000L && (expected < 0 || actual == expected)
+
+internal fun hasAudioHeader(file:File):Boolean = file.inputStream().buffered().use { input ->
+    var first = input.read()
+    var padding = 0
+    while (first == 0 && padding++ < 4096) first = input.read()
+    val second = input.read()
+    val third = input.read()
+    (first == 0x49 && second == 0x44 && third == 0x33) ||
+        (first == 0xff && second >= 0 && (second and 0xe0) == 0xe0 && third >= 0)
 }

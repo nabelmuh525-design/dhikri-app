@@ -22,7 +22,11 @@ class DhikriApplication : Application() {
                 try {
                     val cause = error.cause ?: error
                     val frame = cause.stackTrace.firstOrNull { it.className.startsWith("com.dhikri.islamic.") }
-                    getSharedPreferences("diagnostics",0).edit().putString("last", "${cause.javaClass.simpleName} @ ${frame ?: "Android"}").commit()
+                    // The system handler can terminate the process immediately after this returns.
+                    val saved = getSharedPreferences("diagnostics", MODE_PRIVATE).edit()
+                        .putString("last", "${cause.javaClass.simpleName} @ ${frame ?: "Android"}")
+                        .commit()
+                    if (!saved) android.util.Log.w("Dhikri", "Crash summary could not be saved")
                 } finally { previous.uncaughtException(thread,error) }
             }
         }

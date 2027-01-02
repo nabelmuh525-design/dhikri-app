@@ -1,5 +1,7 @@
 package com.dhikri.islamic.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.automirrored.filled.LibraryBooks
 import androidx.compose.material.icons.automirrored.filled.MenuBook
@@ -93,7 +95,6 @@ internal fun MoreScreen(
         MenuTool("الأذكار وحصن المسلم", 2, R.drawable.glass_adhkar, R.drawable.glass_day_adhkar, onOpenHisnAlMuslim),
         MenuTool("أسماء الله الحسنى", 2, 0, 0, onOpenAsmaUlHusna, Icons.Default.AutoAwesome),
         MenuTool("اتجاه القبلة", 2, R.drawable.glass_qibla, R.drawable.glass_day_qibla, onOpenQibla),
-        daily(DailyPage.SUNNAH, 2, Icons.Default.WbSunny),
         daily(DailyPage.PILGRIM, 2, Icons.Default.Mosque),
         daily(DailyPage.RAMADAN, 2, Icons.Default.NightsStay),
         MenuTool("البودكاست", 3, R.drawable.glass_podcast, R.drawable.glass_day_podcast, onPodcasts),
@@ -263,7 +264,7 @@ private fun ModernMenuRow(
 @Composable
 fun DownloadCenterScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val allPackages by viewModel.downloadPackages.collectAsState()
+    val allPackages by viewModel.downloadPackages.collectAsStateWithLifecycle()
     // Hide removed Stories package cleanly
     val packages = allPackages.filterNot { it.packageKey.contains("stories", ignoreCase = true) || it.titleArabic.contains("الحكايات") }
     val installedCount = packages.count { it.status == "INSTALLED" }
@@ -461,11 +462,11 @@ fun FavoritesScreen(
     onOpenPage: (Int, Int, Int) -> Unit
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val favAdhkar by viewModel.favoriteAdhkar.collectAsState()
-    val bookmarks by viewModel.bookmarks.collectAsState()
+    val favAdhkar by viewModel.favoriteAdhkar.collectAsStateWithLifecycle()
+    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
 
     val verses by viewModel.savedVerses.collectAsState(initial = emptyList())
-    val chapters by viewModel.surahs.collectAsState()
+    val chapters by viewModel.surahs.collectAsStateWithLifecycle()
     val prefs = LocalContext.current.getSharedPreferences("saved_audio",0)
     var stars by remember { mutableStateOf(prefs.getStringSet("tracks",emptySet()).orEmpty().toSet()) }
     val tracks = remember(stars) { savedTracks(stars) }
@@ -582,20 +583,25 @@ internal fun SettingsScreen(
     onOpenSources: () -> Unit
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val settings by viewModel.settings.collectAsState()
-    val availableUpdate by viewModel.availableUpdate.collectAsState()
-    val updateProgress by viewModel.updateProgress.collectAsState()
-    val updateStatusMsg by viewModel.updateStatusMsg.collectAsState()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+    val updateProgress by viewModel.updateProgress.collectAsStateWithLifecycle()
+    val updateStatusMsg by viewModel.updateStatusMsg.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var wirdEnabled by remember { mutableStateOf(DailyQuranReminders.isWirdEnabled(context)) }
     var kahfEnabled by remember { mutableStateOf(DailyQuranReminders.isKahfEnabled(context)) }
     var mulkEnabled by remember { mutableStateOf(DailyQuranReminders.isMulkEnabled(context)) }
 
-    var group by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    val back:()->Unit={ if(group.isEmpty())onBack() else group="" }
-    androidx.activity.compose.BackHandler(enabled=group.isNotEmpty()){group=""}
-    val list=androidx.compose.foundation.lazy.rememberLazyListState()
-    androidx.compose.runtime.LaunchedEffect(group){list.scrollToItem(0)}
+    var activeGroup by rememberSaveable { mutableStateOf("") }
+    val group = activeGroup
+    val back: () -> Unit = { if (group.isEmpty()) onBack() else activeGroup = "" }
+    androidx.activity.compose.BackHandler(enabled = group.isNotEmpty(), onBack = back)
+
+    // Keep the parent list mounted in memory even when a shorter section is visible.
+    val settingsList = androidx.compose.foundation.lazy.rememberLazyListState()
+    val list = if (group.isEmpty()) settingsList else {
+        androidx.compose.runtime.key(group) { androidx.compose.foundation.lazy.rememberLazyListState() }
+    }
     Scaffold(topBar={DhikriCompactTopBar(title=group.ifEmpty{"الإعدادات"},onBack=back)}) { padding ->
         LazyColumn(state=list,modifier=Modifier.fillMaxSize().padding(padding),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(14.dp)) {
             if(group.isEmpty()) {
@@ -610,11 +616,11 @@ internal fun SettingsScreen(
                         ModernDivider()
                         ModernMenuRow("ويدجت الصلاة","العدّ التنازلي على شاشة الهاتف",Icons.Default.Widgets){onDaily(DailyPage.WIDGET)}
                         ModernDivider()
-                        ModernMenuRow("المظهر","ليلي، نهاري أو تلقائي",Icons.Default.DarkMode){group="المظهر"}
+                        ModernMenuRow("المظهر","ليلي، نهاري أو تلقائي",Icons.Default.DarkMode){activeGroup="المظهر"}
                         ModernDivider()
-                        ModernMenuRow("الخط","حجم خط المصحف وألوان القراءة",Icons.Default.TextFields){group="الخط"}
+                        ModernMenuRow("الخط","حجم خط المصحف وألوان القراءة",Icons.Default.TextFields){activeGroup="الخط"}
                         ModernDivider()
-                        ModernMenuRow("المدينة",settings.prayerCityName,Icons.Default.LocationOn){group="المدينة"}
+                        ModernMenuRow("المدينة",settings.prayerCityName,Icons.Default.LocationOn){activeGroup="المدينة"}
                     }
                 }
                 item {ModernSectionHeader("التنبيهات")}
@@ -636,18 +642,18 @@ internal fun SettingsScreen(
                             }
                         }
                         ModernDivider()
-                        ModernMenuRow("الصلاة","تذكير قبل الصلاة",Icons.Default.Mosque){group="الصلاة"}
+                        ModernMenuRow("الصلاة","تذكير قبل الصلاة",Icons.Default.Mosque){activeGroup="الصلاة"}
                         ModernDivider()
-                        ModernMenuRow("الأذكار والورد","تذكيرات الصباح والمساء والسور",Icons.Default.NotificationsActive){group="الأذكار والورد"}
+                        ModernMenuRow("الأذكار والورد","تذكيرات الصباح والمساء والسور",Icons.Default.NotificationsActive){activeGroup="الأذكار والورد"}
                         ModernDivider()
-                        ModernMenuRow("الصوت والاهتزاز","المسبحة والأذكار",Icons.AutoMirrored.Filled.VolumeUp){group="الصوت والاهتزاز"}
+                        ModernMenuRow("الصوت والاهتزاز","المسبحة والأذكار",Icons.AutoMirrored.Filled.VolumeUp){activeGroup="الصوت والاهتزاز"}
                     }
                 }
                 item {
                     ModernGroupedCard {
-                        ModernMenuRow("تحديث التطبيق",availableUpdate?.let{"متاح v${it.latestVersion}"} ?: BuildConfig.VERSION_NAME,Icons.Default.SystemUpdate){group="تحديث التطبيق"}
+                        ModernMenuRow("تحديث التطبيق",availableUpdate?.let{"متاح v${it.latestVersion}"} ?: BuildConfig.VERSION_NAME,Icons.Default.SystemUpdate){activeGroup="تحديث التطبيق"}
                         ModernDivider()
-                        ModernMenuRow("التخزين والمعلومات","التنزيلات والمصادر والخصوصية",Icons.Default.Storage){group="التخزين والمعلومات"}
+                        ModernMenuRow("التخزين والمعلومات","التنزيلات والمصادر والخصوصية",Icons.Default.Storage){activeGroup="التخزين والمعلومات"}
                     }
                 }
                 item {Artwork(com.dhikri.islamic.R.drawable.filigree,Modifier.fillMaxWidth().height(55.dp))}
@@ -741,7 +747,7 @@ internal fun SettingsScreen(
             }
             } else if(group=="المدينة") {
                 items(com.dhikri.islamic.domain.util.PrayerTimesCalculator.cities) { city ->
-                    OutlinedButton(onClick={viewModel.setPrayerCityName(context,city.nameArabic);group=""},modifier=Modifier.fillMaxWidth()) {
+                    OutlinedButton(onClick={viewModel.setPrayerCityName(context,city.nameArabic);activeGroup=""},modifier=Modifier.fillMaxWidth()) {
                         Text(city.nameArabic+if(settings.prayerCityName==city.nameArabic)"  ✓" else "")
                     }
                 }
@@ -1005,7 +1011,7 @@ fun SourcesAndLicensesScreen(onBack: () -> Unit) {
             }
             item {
                 SourceCard(
-                    title = "7. السنن والمناسك",
+                    title = "7. مناسك الحج والعمرة",
                     body = "السرد والتوجيهات صياغة مبسّطة للمعنى. لكلّ فقرة مرجع من القرآن أو الصحيحين أو فتاوى الشيخ ابن باز المنشورة على binbaz.org.sa. أرقام الأحاديث في هذه الأقسام بحسب ترقيم الصحيحين المتداول وقد تختلف عن ترقيم مكتبة الأحاديث. دليل الحج خاص بالتمتّع."
                 )
             }

@@ -299,10 +299,10 @@ object AppUpdater {
     // Pie's PackageManager.getPackageArchiveInfo calls collectCertificates only
     // with GET_SIGNATURES. Still read current signers from SigningInfo on API 28+.
     @Suppress("DEPRECATION")
-    internal fun archiveFlags(sdk: Int): Int = when {
-        sdk < 28 -> PackageManager.GET_SIGNATURES
-        sdk == 28 -> PackageManager.GET_SIGNATURES or PackageManager.GET_SIGNING_CERTIFICATES
-        else -> PackageManager.GET_SIGNING_CERTIFICATES
+    internal fun archiveFlags(sdk: Int, currentSigners: Int): Int = when {
+        sdk < Build.VERSION_CODES.P -> PackageManager.GET_SIGNATURES
+        sdk == Build.VERSION_CODES.P -> PackageManager.GET_SIGNATURES or currentSigners
+        else -> currentSigners
     }
 
     internal fun validateUpdate(
@@ -323,7 +323,10 @@ object AppUpdater {
     @Suppress("DEPRECATION")
     private fun verifyApkSignatureAndVersion(context: Context, apkFile: File) {
         val pm = context.packageManager
-        val flags = archiveFlags(Build.VERSION.SDK_INT)
+        val currentSigners = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else 0
+        val flags = archiveFlags(Build.VERSION.SDK_INT, currentSigners)
         val installed = pm.getPackageInfo(context.packageName, flags)
         val archive = pm.getPackageArchiveInfo(apkFile.absolutePath, flags)
             ?: error("تعذّرت قراءة ملف التحديث أو التحقق من سلامته. أُلغي التثبيت")
@@ -351,6 +354,7 @@ object AppUpdater {
         Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.packageManager.canRequestPackageInstalls()
 
     fun requestInstallPermission(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val target = Uri.fromParts("package", context.packageName, null)
         context.startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, target)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))

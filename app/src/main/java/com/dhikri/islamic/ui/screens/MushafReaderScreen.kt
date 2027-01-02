@@ -1,5 +1,9 @@
 package com.dhikri.islamic.ui.screens
+
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 
 import android.content.Intent
 import androidx.compose.foundation.border
@@ -15,6 +19,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.TransformOrigin
 import android.media.AudioAttributes
 import android.media.MediaPlayer
+import kotlinx.coroutines.ensureActive
 import com.dhikri.islamic.data.podcast.PodcastPlaybackService
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.BackHandler
@@ -119,7 +124,7 @@ fun MushafReaderScreen(
     val pageFlow = remember(currentPage) { viewModel.observePageAyahs(currentPage) }
     val loaded by pageFlow.collectAsState(initial = cachedInitial)
     val ayahs = loaded.takeIf { it.firstOrNull()?.pageNumber == currentPage } ?: cachedInitial
-    val bookmarks by viewModel.bookmarks.collectAsState()
+    val bookmarks by viewModel.bookmarks.collectAsStateWithLifecycle()
     val bookmark = bookmarks.firstOrNull { it.pageNumber == currentPage && it.label == "صفحة $currentPage" }
     val paragraphs = remember(ayahs,currentPage) {
         val groups=mutableListOf<MutableList<AyahEntity>>()
@@ -131,9 +136,9 @@ fun MushafReaderScreen(
         }
         groups
     }
-    val surahs by viewModel.surahs.collectAsState()
-    val settings by viewModel.settings.collectAsState()
-    val favoriteAyahs by viewModel.favoriteAyahs.collectAsState()
+    val surahs by viewModel.surahs.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val favoriteAyahs by viewModel.favoriteAyahs.collectAsStateWithLifecycle()
 
     var selectedAyah by remember { mutableStateOf<AyahEntity?>(null) }
     var selectedTafsirEntries by remember { mutableStateOf<List<TafsirEntryEntity>>(emptyList()) }
@@ -170,7 +175,7 @@ fun MushafReaderScreen(
         onDispose {
             audioJob?.cancel()
             audioJob = null
-            runCatching { mediaPlayer?.stop(); mediaPlayer?.release() }
+            runCatching { mediaPlayer?.release() }
             runCatching { tts?.stop(); tts?.shutdown() }
         }
     }
@@ -180,7 +185,7 @@ fun MushafReaderScreen(
         speechPending = false
         audioJob?.cancel()
         audioJob = null
-        runCatching { mediaPlayer?.stop(); mediaPlayer?.release() }
+        runCatching { mediaPlayer?.release() }
         mediaPlayer = null
         isPlayingAyahAudio = false
         isPausedAyahAudio = false
@@ -232,16 +237,16 @@ fun MushafReaderScreen(
 
         val reciter = ayahReciters.firstOrNull { it.id == selectedReciterId } ?: ayahReciters.first()
         audioJob = scope.launch {
-            val cacheDir = File(context.cacheDir, "ayah_audio/${reciter.id}").apply { mkdirs() }
+            val cacheDir = File(context.cacheDir, "ayah_audio/${reciter.id}")
             val localFile = File(cacheDir, "${s3}_${a3}.mp3")
-
-            val ready = if (localFile.exists() && localFile.length() > 1500L) {
-                true
-            } else {
-                withContext(Dispatchers.IO) {
+            val ready = withContext(Dispatchers.IO) {
+                cacheDir.mkdirs()
+                if (localFile.length()>1500L && runCatching { hasAudioHeader(localFile) }.getOrDefault(false)) true
+                else {
                     val candidates = ayahAudioCandidates(reciter.id, s3, a3, globalAyahId)
                     var success = false
                     for (urlStr in candidates) {
+                        ensureActive()
                         val downloaded = runCatching {
                             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                                 connectTimeout = 7_000
@@ -249,26 +254,24 @@ fun MushafReaderScreen(
                                 instanceFollowRedirects = true
                                 setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
                             }
-                            if (conn.responseCode == 200) {
+                            try {
+                                conn.setRequestProperty("Accept-Encoding","identity")
+                                if (conn.responseCode != 200 || conn.url.protocol != "https") return@runCatching false
                                 val tmpFile = File.createTempFile("${s3}_${a3}_", ".tmp", cacheDir)
-                                val expectedLen = conn.contentLengthLong
-                                conn.inputStream.use { inp ->
-                                    tmpFile.outputStream().use { out -> inp.copyTo(out) }
-                                }
-                                conn.disconnect()
-                                val validSize = tmpFile.length() > 1500L && (expectedLen <= 0L || tmpFile.length() >= expectedLen)
-                                if (validSize) {
-                                    if (localFile.exists()) localFile.delete()
-                                    tmpFile.renameTo(localFile)
-                                } else {
-                                    tmpFile.delete()
-                                    false
-                                }
-                            } else {
-                                conn.disconnect()
-                                false
-                            }
-                        }.getOrDefault(false)
+                                try {
+                                    val expected = conn.contentLengthLong
+                                    conn.inputStream.use { inp ->
+                                        tmpFile.outputStream().use { out -> inp.copyTo(out) }
+                                    }
+                                    ensureActive()
+                                    tmpFile.length()>1500L && (expected<0L || tmpFile.length()==expected) &&
+                                        hasAudioHeader(tmpFile) && tmpFile.renameTo(localFile)
+                                } finally { tmpFile.delete() }
+                            } finally { conn.disconnect() }
+                        }.getOrElse {
+                            if (it is kotlinx.coroutines.CancellationException) throw it
+                            false
+                        }
                         if (downloaded) {
                             success = true
                             break
@@ -287,7 +290,9 @@ fun MushafReaderScreen(
 
             runCatching {
 
-                val mp = MediaPlayer().apply {
+                val mp = MediaPlayer()
+                mediaPlayer = mp
+                mp.apply {
                     setAudioAttributes(
                         AudioAttributes.Builder()
                             .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -295,8 +300,15 @@ fun MushafReaderScreen(
                             .build()
                     )
                     setDataSource(localFile.absolutePath)
-                    prepare()
+                    setOnErrorListener { failed, _, _ ->
+                        if (mediaPlayer === failed) {
+                            stopAllAudio()
+                            audioStatusText = "تعذّر تشغيل الصوت"
+                        }
+                        true
+                    }
                     setOnCompletionListener { player ->
+                        if (mediaPlayer !== player) return@setOnCompletionListener
                         if (repeatMode == 3) {
                             runCatching {
                                 player.seekTo(0)
@@ -322,15 +334,23 @@ fun MushafReaderScreen(
                             audioStatusText = "انتهت تلاوة الآية"
                         }
                     }
-                    start()
+                    setOnPreparedListener { prepared ->
+                        if (mediaPlayer !== prepared) return@setOnPreparedListener
+                        loadingAyah = false
+                        runCatching { prepared.start() }.onSuccess {
+                            isPlayingAyahAudio = true
+                            isPausedAyahAudio = false
+                            audioStatusText = "يُقرأ الآن بصوت ${reciter.shortLabel}"
+                        }.onFailure {
+                            stopAllAudio()
+                            audioStatusText = "تعذّر تشغيل الصوت"
+                        }
+                    }
+                    loadingAyah = true
+                    prepareAsync()
                 }
-                mediaPlayer = mp
-                isPlayingAyahAudio = true
-                isPausedAyahAudio = false
-                audioStatusText = "يُقرأ الآن بصوت ${reciter.shortLabel}"
             }.onFailure {
-                isPlayingAyahAudio = false
-                isPausedAyahAudio = false
+                stopAllAudio()
                 audioStatusText = "تعذّر تشغيل الصوت"
             }
         }
@@ -581,21 +601,23 @@ fun MushafReaderScreen(
             }
         },
         bottomBar = {
-            if (isFullScreen) {
-                Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal=12.dp,vertical=4.dp),
-                    horizontalArrangement=if(currentPage%2==1) Arrangement.Start else Arrangement.End) {
-                    Box(Modifier.clickable { isFullScreen=false }.padding(vertical=6.dp)
-                        .border(1.dp,trim.copy(.7f),RoundedCornerShape(24.dp)).padding(horizontal=18.dp,vertical=2.dp)) {
-                        Text(arabic(currentPage),fontSize=13.sp,color=trim)
+            Column(Modifier.fillMaxWidth().background(paper).navigationBarsPadding()) {
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
+                    Row(Modifier.fillMaxWidth().padding(horizontal=12.dp),
+                        verticalAlignment=Alignment.CenterVertically,
+                        horizontalArrangement=Arrangement.SpaceBetween) {
+                        PageTurnButton(true, currentPage > 1 && !turning, trim) { turnPage(-1) }
+                        Box(Modifier.sizeIn(minWidth=48.dp,minHeight=48.dp)
+                            .clickable(enabled=isFullScreen, onClickLabel="إظهار أدوات القراءة") { isFullScreen=false },
+                            contentAlignment=Alignment.Center) {
+                            Text(arabic(currentPage), color=trim, fontSize=14.sp, maxLines=1,
+                                modifier=Modifier.border(1.dp,trim.copy(.55f),CircleShape)
+                                    .padding(horizontal=14.dp,vertical=2.dp))
+                        }
+                        PageTurnButton(false, currentPage < 604 && !turning, trim) { turnPage(1) }
                     }
                 }
-            } else {
-                Column(Modifier.fillMaxWidth().background(palette.background).navigationBarsPadding()) {
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
-                        TextButton(onClick={ turnPage(1) },enabled=currentPage<604) { Text("التالية ‹",color=palette.accentColor) }
-                        Text("صفحة $currentPage",color=palette.textColor)
-                        TextButton(onClick={ turnPage(-1) },enabled=currentPage>1) { Text("› السابقة",color=palette.accentColor) }
-                    }
+                if (!isFullScreen) {
                     HorizontalDivider(color=palette.dividerColor)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
                         Button(onClick={ onListen(displaySurahId) },enabled=activeAyah!=null,
@@ -1262,6 +1284,24 @@ private fun AyahActionChip(
                 maxLines = 1,
                 softWrap = false
             )
+        }
+    }
+}
+
+@Composable
+private fun PageTurnButton(previous: Boolean, enabled: Boolean, accent: Color, onClick: () -> Unit) {
+    val tint = accent.copy(alpha = if (enabled) 1f else .36f)
+    Box(Modifier.clip(CircleShape)
+        .clickable(enabled=enabled, role=androidx.compose.ui.semantics.Role.Button,
+            onClickLabel=if (previous) "الصفحة السابقة" else "الصفحة التالية", onClick=onClick)
+        .heightIn(min=48.dp), contentAlignment=Alignment.Center) {
+        Row(Modifier.background(accent.copy(alpha=.08f),CircleShape)
+            .border(1.dp,tint.copy(alpha=tint.alpha*.45f),CircleShape)
+            .padding(horizontal=12.dp,vertical=4.dp),
+            verticalAlignment=Alignment.CenterVertically, horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+            if (previous) Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft,null,Modifier.size(18.dp),tint=tint)
+            Text(if (previous) "رجوع" else "التالي",fontSize=13.sp,color=tint,maxLines=1)
+            if (!previous) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight,null,Modifier.size(18.dp),tint=tint)
         }
     }
 }

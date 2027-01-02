@@ -81,6 +81,7 @@ fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> 
     // Continuous unwrapped azimuth for smooth rotation without 359° -> 0° spin glitch
     var continuousAzimuthDeg by remember { mutableFloatStateOf(0f) }
     var hasSensor by remember { mutableStateOf(true) }
+    var tilted by remember { mutableStateOf(false) }
     var reliable by remember { mutableStateOf(false) }
     var wasAligned by remember { mutableStateOf(false) }
 
@@ -106,6 +107,8 @@ fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> 
     // Lifecycle-bound compass sensor with ROTATION_VECTOR + ACCEL/MAG fallback, tilt compensation & continuous unwrapping
     DisposableEffect(context, lifecycleOwner, magneticDeclination) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+        @Suppress("DEPRECATION")
+        val display = (context.getSystemService(Context.WINDOW_SERVICE) as android.view.WindowManager).defaultDisplay
         val rotSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
         val accelSensor = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
         val magSensor = sensorManager.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD)
@@ -132,9 +135,9 @@ fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> 
                 }
                 val nextSmoothed = QiblaMath.smoothAzimuth(smoothedAzimuth, trueDeg, alpha = 0.15f)
                 val step = QiblaMath.shortestAngleDelta(nextSmoothed, smoothedAzimuth)
-                if (abs(step) >= 0.35f) {
-                    smoothedAzimuth = nextSmoothed
-                    unwrappedAzimuth += step
+                smoothedAzimuth = nextSmoothed
+                unwrappedAzimuth += step
+                if (abs(unwrappedAzimuth - continuousAzimuthDeg) >= 0.15f) {
                     trueAzimuthDeg = nextSmoothed
                     continuousAzimuthDeg = unwrappedAzimuth
                 }
@@ -142,8 +145,7 @@ fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> 
 
             val listener = object : SensorEventListener {
                 val rotMatrix = FloatArray(9)
-                val remappedMatrix = FloatArray(9)
-                val orient = FloatArray(3)
+                var lastRotation = -1
 
                 override fun onSensorChanged(event: SensorEvent) {
                     val isHeadingSensor = event.sensor.type == Sensor.TYPE_ROTATION_VECTOR ||
@@ -187,24 +189,17 @@ fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> 
                         reliable = false
                         return
                     }
-                    if (isHeadingSensor || hasGeomagnetic) reliable = true
-
-                    SensorManager.getOrientation(rotMatrix, orient)
-                    val pitchDeg = Math.toDegrees(orient[1].toDouble())
-                    // If user holds the phone tilted upright (> 55°), remap Z axis so heading stays accurate
-                    val activeMatrix = if (abs(pitchDeg) > 55.0) {
-                        SensorManager.remapCoordinateSystem(
-                            rotMatrix,
-                            SensorManager.AXIS_X,
-                            SensorManager.AXIS_Z,
-                            remappedMatrix
-                        )
-                        remappedMatrix
-                    } else {
-                        rotMatrix
+                    val rotation = display.rotation
+                    val magneticDeg = QiblaMath.screenHeading(rotMatrix, rotation)
+                    tilted = rotMatrix[8] < 0.574f
+                    if (magneticDeg == null || !magneticDeclination.isFinite()) {
+                        reliable = false
+                        smoothedAzimuth = -1f
+                        return
                     }
-                    SensorManager.getOrientation(activeMatrix, orient)
-                    val magneticDeg = ((Math.toDegrees(orient[0].toDouble()) + 360.0) % 360.0).toFloat()
+                    if (lastRotation != rotation || !reliable) smoothedAzimuth = -1f
+                    lastRotation = rotation
+                    reliable = true
                     val trueDeg = QiblaMath.applyMagneticDeclination(magneticDeg, magneticDeclination)
                     publishTrueAzimuth(trueDeg)
                 }
@@ -238,9 +233,7 @@ fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> 
                 }
             }
             lifecycleOwner.lifecycle.addObserver(observer)
-            if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-                registerSensors()
-            }
+
             onDispose {
                 lifecycleOwner.lifecycle.removeObserver(observer)
                 sensorManager.unregisterListener(listener)
@@ -394,6 +387,7 @@ fun QiblaCompassScreen(cityName: String, onCity: (String)->Unit, onBack: (() -> 
                 // Alignment Status Pill
                 val statusText = when {
                     !hasSensor -> "لا يتوفر حساس بوصلة — اتجه نحو الزاوية ${qiblaBearing.roundToInt()}° من الشمال"
+                    tilted -> "ضع الهاتف أفقيًا والشاشة للأعلى لتحديد الاتجاه"
                     !reliable -> "انتظر ثبات القراءة، وأبعد الهاتف عن المعادن وعاير البوصلة"
                     isAligned -> "أنت باتجاه القبلة تقريبًا"
                     diffToQibla > 0 -> "استدر نحو اليمين (${abs(diffToQibla).roundToInt()}°)"

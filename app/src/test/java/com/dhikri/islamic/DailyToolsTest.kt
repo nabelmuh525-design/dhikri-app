@@ -23,15 +23,14 @@ class DailyToolsTest {
         assertEquals(Shortcut.entries.reversed(),Shortcut.decode(Shortcut.entries.reversed().joinToString(","){it.name}))
     }
     @Test fun references() {
-        assertEquals(setOf("daily/SUNNAH","daily/PILGRIM","daily/WIDGET","daily/FLOATING","daily/TAJWEED","daily/RAMADAN"), DailyPage.entries.map{it.route}.toSet())
-        val rows = umrah + hajj + practices
+        assertEquals(setOf("daily/PILGRIM","daily/WIDGET","daily/FLOATING","daily/TAJWEED","daily/RAMADAN"), DailyPage.entries.map{it.route}.toSet())
+        val rows = umrah + hajj
         rows.forEach {
             assertTrue(it.title.isNotBlank() && it.text.isNotBlank())
             assertTrue(it.source.any(Char::isDigit))
         }
         assertEquals(4,umrah.size)
         assertEquals(8,hajj.size)
-        assertEquals(7,practices.size)
     }
     @Test fun tajweedExamples() {
         assertEquals(listOf(13 to 33,99 to 7,2 to 5,2 to 27,113 to 2,108 to 1,112 to 3,112 to 1),

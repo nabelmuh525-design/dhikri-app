@@ -63,7 +63,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.dhikri.islamic.R
@@ -76,7 +75,6 @@ import com.dhikri.islamic.ui.viewmodel.DhikriViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.roundToInt
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -102,15 +100,15 @@ fun HomeScreen(
     onOpenHijri: () -> Unit
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val settings by viewModel.settings.collectAsState()
-    val updateMessage by viewModel.updateStatusMsg.collectAsState()
-    val availableUpdate by viewModel.availableUpdate.collectAsState()
-    // The mini player has no timeline. Ignore position ticks while the same track plays.
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val updateMessage by viewModel.updateStatusMsg.collectAsStateWithLifecycle()
+    val availableUpdate by viewModel.availableUpdate.collectAsStateWithLifecycle()
+    // Only MiniTimeline observes elapsed time.
     val miniPlayer = remember {
         PodcastPlaybackService.state.map { it.copy(currentPositionMs = 0) }.distinctUntilChanged()
     }
     val activePlayback by miniPlayer.collectAsStateWithLifecycle(com.dhikri.islamic.data.podcast.PodcastPlaybackState())
-    val updateProgress by viewModel.updateProgress.collectAsState()
+    val updateProgress by viewModel.updateProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val systemDark = isSystemInDarkTheme()
@@ -254,134 +252,100 @@ fun HomeScreen(
             Box(Modifier.fillMaxWidth()) {
                 // Shared mini-player for recitations, podcasts and live radio.
                 if (activePlayback.episodeId.isNotBlank() && !(activePlayback.isRadio && activePlayback.errorMessage != null)) {
-                    val miniSwipeX = remember(activePlayback.episodeId) { Animatable(0f) }
-                    val miniScope = rememberCoroutineScope()
-                    val dismissThresholdPx = with(LocalDensity.current) { 100.dp.toPx() }
-                    val offscreenTargetPx = with(LocalDensity.current) { 420.dp.toPx() }
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp)
-                            .padding(bottom = 12.dp)
-                            .offset { IntOffset(miniSwipeX.value.roundToInt(), 0) }
-                            .graphicsLayer {
-                                alpha = (1f - abs(miniSwipeX.value) / (dismissThresholdPx * 2.2f)).coerceIn(0.15f, 1f)
-                            }
-                            .pointerInput(activePlayback.episodeId) {
-                                detectHorizontalDragGestures(
-                                    onDragEnd = {
-                                        miniScope.launch {
-                                            if (abs(miniSwipeX.value) >= dismissThresholdPx) {
-                                                val dir = if (miniSwipeX.value >= 0f) 1f else -1f
-                                                miniSwipeX.animateTo(dir * offscreenTargetPx, tween(180))
-                                                PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_STOP)
-                                            } else {
-                                                miniSwipeX.animateTo(0f, tween(180))
-                                            }
-                                        }
-                                    },
-                                    onDragCancel = {
-                                        miniScope.launch { miniSwipeX.animateTo(0f, tween(180)) }
-                                    },
-                                    onHorizontalDrag = { _, dragAmount ->
-                                        miniScope.launch {
-                                            miniSwipeX.snapTo(miniSwipeX.value + dragAmount)
+                    androidx.compose.runtime.key(activePlayback.episodeId) {
+                        var drag by remember { androidx.compose.runtime.mutableFloatStateOf(0f) }
+                        var settling by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+                        var closing by remember { mutableStateOf(false) }
+                        val miniScope = rememberCoroutineScope()
+                        val radio = activePlayback.isRadio
+                        val quran = activePlayback.showId.startsWith("quran_")
+                        val trackId = activePlayback.episodeId
+                        fun stop() {
+                            if (PodcastPlaybackService.state.value.episodeId == trackId)
+                                PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_STOP)
+                        }
+                        Surface(
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                                .padding(horizontal=16.dp).padding(bottom=10.dp)
+                                .pointerInput(trackId) {
+                                    fun finish(cancel: Boolean) {
+                                        if (closing) return
+                                        val width = size.width.toFloat().coerceAtLeast(1f)
+                                        val direction = miniDismissDirection(drag, width, cancel)
+                                        closing = direction != 0
+                                        settling?.cancel()
+                                        settling = miniScope.launch {
+                                            val target = direction * (width + 24.dp.toPx())
+                                            Animatable(drag).animateTo(target, tween(170)) { drag = value }
+                                            if (direction != 0) stop()
                                         }
                                     }
-                                )
-                            }
-                            .clickable {
-                                if (activePlayback.isRadio) {
-                                    onOpenRadio()
-                                } else if (activePlayback.showId.startsWith("quran_")) {
-                                    onOpenRecitationPlayer()
-                                } else {
-                                    onOpenPodcasts()
-                                }
-                            },
-                        shape = RoundedCornerShape(18.dp),
-                        color = tones.panel.copy(alpha = 0.94f),
-                        border = BorderStroke(1.dp, tones.accent.copy(alpha = 0.7f))
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(SoftGold)
-                                    .clickable {
-                                        PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_TOGGLE)
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = if (activePlayback.isRadio) Icons.Default.Stop else if (activePlayback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = if (activePlayback.isRadio) "إيقاف البث" else if (activePlayback.isPlaying) "إيقاف مؤقت" else "تشغيل",
-                                    tint = EmeraldDark,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = activePlayback.episodeTitle,
-                                    color = tones.ink,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = when {
-                                        activePlayback.waitingForFocus -> "بانتظار انتهاء المقاطعة الصوتية"
-                                        activePlayback.isRadio && activePlayback.isBuffering && activePlayback.reconnectAttempt > 0 ->
-                                            "إعادة الاتصال • ${activePlayback.reconnectAttempt} من 3"
-                                        activePlayback.isRadio && activePlayback.isBuffering -> "جارٍ الاتصال بالمحطة…"
-                                        else -> activePlayback.showTitle
-                                    },
-                                    color = tones.accent,
-                                    fontSize = 10.5.sp,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                            }
-                            if (!activePlayback.isRadio) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    ModernSeek15IconButton(
-                                        isForward = false,
-                                        onClick = {
-                                            PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_REWIND)
-                                        }
-                                    )
-                                    ModernSeek15IconButton(
-                                        isForward = true,
-                                        onClick = {
-                                            PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_FORWARD)
+                                    detectHorizontalDragGestures(
+                                        onDragStart = { if (!closing) settling?.cancel() },
+                                        onDragEnd = { finish(false) },
+                                        onDragCancel = { finish(true) },
+                                        onHorizontalDrag = { change, dx ->
+                                            change.consume()
+                                            if (!closing) drag += dx
                                         }
                                     )
                                 }
-                            }
-                            if (!activePlayback.isRadio) IconButton(
-                                onClick = {
-                                    PodcastPlaybackService.sendAction(context, PodcastPlaybackService.ACTION_STOP)
+                                // Physical translation follows the finger in both RTL and LTR.
+                                .graphicsLayer {
+                                    translationX = drag
+                                    alpha = (1f - abs(drag) / size.width.coerceAtLeast(1f)).coerceIn(0f,1f)
+                                }
+                                .clickable(enabled=!closing) {
+                                    when {
+                                        radio -> onOpenRadio()
+                                        quran -> onOpenRecitationPlayer()
+                                        else -> onOpenPodcasts()
+                                    }
                                 },
-                                modifier = Modifier.size(26.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "إغلاق المشغل",
-                                    tint = tones.ink.copy(alpha = 0.85f),
-                                    modifier = Modifier.size(16.dp)
-                                )
+                            shape=RoundedCornerShape(22.dp),color=tones.panel.copy(alpha=.97f),
+                            border=BorderStroke(1.dp,tones.accent.copy(alpha=.45f))
+                        ) {
+                            Column(Modifier.background(Brush.verticalGradient(listOf(
+                                Color(0x174E9DF5),Color.Transparent))).padding(horizontal=12.dp,vertical=8.dp)) {
+                                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                    Box(Modifier.size(40.dp).background(tones.accent.copy(alpha=.12f),CircleShape),contentAlignment=Alignment.Center) {
+                                        Icon(when { radio -> Icons.Default.Podcasts; quran -> Icons.Default.Headphones; else -> Icons.Default.Mic },
+                                            null,tint=tones.accent,modifier=Modifier.size(24.dp))
+                                    }
+                                    Column(Modifier.weight(1f)) {
+                                        Text(activePlayback.episodeTitle,color=tones.ink,fontWeight=FontWeight.Bold,
+                                            fontSize=15.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                        Row(verticalAlignment=Alignment.CenterVertically) {
+                                            if (radio && activePlayback.isPlaying && !activePlayback.isBuffering && !activePlayback.waitingForFocus)
+                                                Box(Modifier.padding(end=6.dp).size(7.dp).background(Color(0xFF37BE87),CircleShape))
+                                            Text(when {
+                                                activePlayback.errorMessage != null -> "تعذّر التشغيل"
+                                                activePlayback.waitingForFocus -> "بانتظار عودة الصوت"
+                                                radio && activePlayback.isBuffering && activePlayback.reconnectAttempt>0 ->
+                                                    "إعادة الاتصال • ${activePlayback.reconnectAttempt} من 3"
+                                                activePlayback.isBuffering -> "جارٍ الاتصال…"
+                                                radio -> if(activePlayback.isPlaying) "بث مباشر" else "بانتظار البث"
+                                                else -> activePlayback.showTitle.removePrefix("القرآن الكريم • ")
+                                            },color=tones.accent,fontSize=12.sp,maxLines=1,overflow=TextOverflow.Ellipsis)
+                                        }
+                                    }
+                                    IconButton(onClick={stop()}) {
+                                        if(radio) Icon(Icons.Default.Stop,"إيقاف البث",Modifier.size(38.dp).background(SoftGold,CircleShape).padding(8.dp),tint=EmeraldDark)
+                                        else Icon(Icons.Default.Close,"إغلاق المشغل",Modifier.size(20.dp),tint=tones.ink.copy(alpha=.76f))
+                                    }
+                                }
+                                if(!radio) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
+                                        ModernSeek15IconButton(false) { PodcastPlaybackService.sendAction(context,PodcastPlaybackService.ACTION_REWIND) }
+                                        IconButton(onClick={PodcastPlaybackService.sendAction(context,PodcastPlaybackService.ACTION_TOGGLE)}) {
+                                            Icon(if(activePlayback.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
+                                                if(activePlayback.isPlaying) "إيقاف مؤقت" else "تشغيل",
+                                                Modifier.size(38.dp).background(SoftGold,CircleShape).padding(8.dp),tint=EmeraldDark)
+                                        }
+                                        ModernSeek15IconButton(true) { PodcastPlaybackService.sendAction(context,PodcastPlaybackService.ACTION_FORWARD) }
+                                        MiniTimeline(trackId,Modifier.weight(1f).padding(start=8.dp))
+                                    }
+                                }
                             }
                         }
                     }
@@ -511,9 +475,9 @@ private fun ModernSeek15IconButton(
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     Box(
         modifier = Modifier
-            .size(30.dp)
+            .size(48.dp)
             .clip(CircleShape)
-            .clickable(onClick = onClick),
+            .clickable(onClickLabel=if(isForward) "تقديم 15 ثانية" else "ترجيع 15 ثانية",onClick=onClick),
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(22.dp)) {
@@ -566,7 +530,7 @@ private fun ModernSeek15IconButton(
 @Composable
 fun PrayerTimesScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val settings by viewModel.settings.collectAsState()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val nowMillis by prayerClock()
     var showCityPicker by remember { mutableStateOf(false) }
@@ -622,7 +586,7 @@ fun PrayerTimesScreen(viewModel: DhikriViewModel, onBack: () -> Unit) {
 @Composable
 private fun PrayerCityPicker(viewModel: DhikriViewModel, dismiss: () -> Unit) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val settings by viewModel.settings.collectAsState()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
     AlertDialog(
         onDismissRequest = { dismiss() },
@@ -658,4 +622,32 @@ private fun PrayerCityPicker(viewModel: DhikriViewModel, dismiss: () -> Unit) {
             TextButton(onClick = { dismiss() }) { Text("إغلاق") }
         }
     )
+}
+
+internal fun miniDismissDirection(dx:Float,width:Float,cancel:Boolean):Int = when {
+    cancel || width<=0f || abs(dx)<width*.25f -> 0
+    dx>0f -> 1
+    else -> -1
+}
+
+@Composable
+private fun MiniTimeline(trackId:String,modifier:Modifier) {
+    val tones = com.dhikri.islamic.ui.theme.LocalTones.current
+    val ticks = remember(trackId) {
+        PodcastPlaybackService.state.map {
+            if(it.episodeId==trackId) it.currentPositionMs.coerceAtLeast(0)/1000 to it.durationMs.coerceAtLeast(0)/1000
+            else 0 to 0
+        }.distinctUntilChanged()
+    }
+    val clock by ticks.collectAsStateWithLifecycle(0 to 0)
+    val (elapsed,total) = clock
+    fun time(n:Int) = "${n/60}:${(n%60).toString().padStart(2,'0')}"
+    Column(modifier,verticalArrangement=Arrangement.spacedBy(3.dp)) {
+        LinearProgressIndicator(progress={if(total>0) (elapsed.toFloat()/total).coerceIn(0f,1f) else 0f},
+            modifier=Modifier.fillMaxWidth().height(3.dp).clip(CircleShape),color=tones.accent,trackColor=tones.ink.copy(alpha=.18f))
+        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+            Text(time(elapsed),color=tones.ink,fontSize=10.sp,maxLines=1)
+            Text(if(total>0) time(total) else "--:--",color=tones.ink.copy(alpha=.75f),fontSize=10.sp,maxLines=1)
+        }
+    }
 }

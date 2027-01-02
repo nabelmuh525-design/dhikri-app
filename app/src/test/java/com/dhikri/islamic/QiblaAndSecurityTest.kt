@@ -6,6 +6,22 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class QiblaAndSecurityTest {
+    @Test fun headingTracksDisplayAndRejectsInvalidReadings() {
+        val flat = floatArrayOf(1f,0f,0f, 0f,1f,0f, 0f,0f,1f)
+        listOf(0f,270f,180f,90f).forEachIndexed { rotation, expected ->
+            assertEquals(expected, QiblaMath.screenHeading(flat,rotation)!!,0.001f)
+        }
+        assertNull(QiblaMath.screenHeading(flat.copyOf().apply { this[8]=0f },0))
+        assertNull(QiblaMath.screenHeading(flat.copyOf().apply { this[1]=Float.NaN },0))
+        assertNull(QiblaMath.screenHeading(FloatArray(9),0))
+    }
+
+    @Test fun slowTurnAcrossNorthConverges() {
+        var heading=359f
+        repeat(40) { heading=QiblaMath.smoothAzimuth(heading,1f,0.15f) }
+        assertEquals(1f,heading,0.01f)
+    }
+
 
     @Test
     fun qiblaBearing_knownCities_matchesSphericalGeodesy() {

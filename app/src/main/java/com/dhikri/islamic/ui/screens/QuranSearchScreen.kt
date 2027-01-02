@@ -1,5 +1,7 @@
 package com.dhikri.islamic.ui.screens
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.dhikri.islamic.ui.components.DhikriCompactTopBar
 
 import androidx.compose.foundation.clickable
@@ -23,11 +25,11 @@ fun QuranSearchScreen(
     onBack: () -> Unit,
     onOpenPage: (Int, Int, Int) -> Unit
 ) {
-    var query by remember { mutableStateOf("") }
-    var searchInTafsir by remember { mutableStateOf(false) }
-    val ayahResults by viewModel.searchResults.collectAsState()
-    val tafsirResults by viewModel.tafsirSearchResults.collectAsState()
-    val surahs by viewModel.surahs.collectAsState()
+    var query by rememberSaveable { mutableStateOf("") }
+    var searchInTafsir by rememberSaveable { mutableStateOf(false) }
+    val ayahResults by viewModel.searchResults.collectAsStateWithLifecycle()
+    val tafsirResults by viewModel.tafsirSearchResults.collectAsStateWithLifecycle()
+    val surahs by viewModel.surahs.collectAsStateWithLifecycle()
 
     Scaffold(
         topBar = {

@@ -1,5 +1,7 @@
 package com.dhikri.islamic.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import com.dhikri.islamic.domain.util.AdhkarReading
 import android.content.Context
@@ -136,7 +138,7 @@ fun AdhkarListScreen(
     onBack: (() -> Unit)? = null
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val categories by viewModel.adhkarCategories.collectAsState()
+    val categories by viewModel.adhkarCategories.collectAsStateWithLifecycle()
     var searchQuery by remember { mutableStateOf("") }
     var activeGroup by remember { mutableStateOf("all") }
 
@@ -475,8 +477,8 @@ fun AdhkarDetailScreen(
     onBack: () -> Unit
 ) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
-    val categories by viewModel.adhkarCategories.collectAsState()
-    val settings by viewModel.settings.collectAsState()
+    val categories by viewModel.adhkarCategories.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
     val rawItems by viewModel.observeAdhkarItems(categoryId).collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
@@ -582,9 +584,10 @@ fun AdhkarDetailScreen(
         }
     }
 
+    val taps = remember(categoryId,mode) { DhikrTapGate() }
     fun handleCardTap(card: DisplayDhikrCard) {
         val currentTapped = progressMap[card.uniqueKey] ?: 0
-        if (currentTapped >= card.repeatCount) return
+        if (currentTapped >= card.repeatCount || !taps.accept(android.os.SystemClock.elapsedRealtime())) return
         val nextTapped = currentTapped + 1
         val isDone = nextTapped >= card.repeatCount
         vibrateDhikr(isDone)
@@ -923,5 +926,14 @@ fun AdhkarDetailScreen(
                 }
             }
         }
+    }
+}
+
+internal class DhikrTapGate {
+    private var lastTap = -1L
+    fun accept(now:Long):Boolean {
+        if (lastTap >= 0 && now-lastTap in 0L..89L) return false
+        lastTap = now
+        return true
     }
 }

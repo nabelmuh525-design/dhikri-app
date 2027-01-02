@@ -1,5 +1,7 @@
 package com.dhikri.islamic.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -44,7 +46,7 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
     val tones = com.dhikri.islamic.ui.theme.LocalTones.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val playback by PodcastPlaybackService.state.collectAsState()
+    val playback by PodcastPlaybackService.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) {
         PodcastPlaybackService.setAutoPlayNext(context, PodcastPlaybackService.isAutoPlayNextEnabled(context))
     }
@@ -536,8 +538,8 @@ fun IslamicPodcastScreen(onBack: () -> Unit) {
                                 val downloaded = remember(ep.id, storageVersion) {
                                     PodcastStorage.isDownloaded(context, ep.id)
                                 }
-                                val savedPosMs = remember(ep.id, playback.currentPositionMs, playback.isPlaying) {
-                                    if (isCurrent) playback.currentPositionMs else PodcastStorage.getSavedPosition(context, ep.id)
+                                val savedPosMs = if (isCurrent) playback.currentPositionMs else remember(ep.id,storageVersion) {
+                                    PodcastStorage.getSavedPosition(context, ep.id)
                                 }
                                 val dlPct = downloadProgress[ep.id]
 

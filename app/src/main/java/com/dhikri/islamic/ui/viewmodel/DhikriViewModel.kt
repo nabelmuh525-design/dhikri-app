@@ -208,14 +208,24 @@ class DhikriViewModel(
     suspend fun getTafsirForAyah(surahId: Int, ayahNumber: Int): List<TafsirEntryEntity> =
         repository.getTafsirForAyah(surahId, ayahNumber)
 
+    private var quranSearchJob: kotlinx.coroutines.Job? = null
     fun searchQuran(query: String) {
-        viewModelScope.launch {
+        quranSearchJob?.cancel()
+        _searchResults.value = emptyList()
+        if (query.trim().length < 2) return
+        quranSearchJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(180)
             _searchResults.value = repository.searchQuran(query)
         }
     }
 
+    private var tafsirSearchJob: kotlinx.coroutines.Job? = null
     fun searchTafsir(query: String) {
-        viewModelScope.launch {
+        tafsirSearchJob?.cancel()
+        _tafsirSearchResults.value = emptyList()
+        if (query.trim().length < 2) return
+        tafsirSearchJob = viewModelScope.launch {
+            kotlinx.coroutines.delay(180)
             _tafsirSearchResults.value = repository.searchTafsir(query)
         }
     }

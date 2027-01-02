@@ -14,10 +14,10 @@ class PodcastStorageAndUpdaterTest {
     @Test fun pieCollectsCertificatesAndReturnsCurrentSigners() {
         val collect = android.content.pm.PackageManager.GET_SIGNATURES
         val current = android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
-        assertEquals(collect, AppUpdater.archiveFlags(27))
-        assertEquals(collect or current, AppUpdater.archiveFlags(28))
-        assertEquals(current, AppUpdater.archiveFlags(29))
-        assertEquals(current, AppUpdater.archiveFlags(35))
+        for (api in 24..27) assertEquals(collect, AppUpdater.archiveFlags(api, 0))
+        assertEquals(collect, AppUpdater.archiveFlags(27, current))
+        assertEquals(collect or current, AppUpdater.archiveFlags(28, current))
+        for (api in 29..36) assertEquals(current, AppUpdater.archiveFlags(api, current))
     }
 
     @Test fun updateRequiresNewerSamePackageAndAllCurrentSigners() {

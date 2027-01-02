@@ -10,6 +10,18 @@ object QiblaMath {
     // Verified WGS-84 coordinates of the Holy Kaaba, Masjid al-Haram, Makkah
     const val KAABA_LAT = 21.422487
     const val KAABA_LON = 39.826206
+    // The first two rows of the Android rotation matrix project device axes onto east and north.
+    fun screenHeading(matrix: FloatArray, rotation: Int): Float? {
+        if (matrix.size != 9 || rotation !in 0..3 || !matrix[8].isFinite() || matrix[8] < 0.574f) return null
+        // Screen top follows +Y, -X, -Y, +X at the four Surface rotations.
+        val axis = if (rotation % 2 == 0) 1 else 0
+        val sign = if (rotation == 1 || rotation == 2) -1f else 1f
+        val east = sign * matrix[axis]
+        val north = sign * matrix[3 + axis]
+        if (!east.isFinite() || !north.isFinite() || east*east + north*north < 0.01f) return null
+        return ((Math.toDegrees(atan2(east.toDouble(), north.toDouble())) + 360.0) % 360.0).toFloat()
+    }
+
     private const val EARTH_RADIUS_KM = 6371.0088
 
     /**
